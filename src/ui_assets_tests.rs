@@ -347,3 +347,24 @@ fn using_an_asset_still_switches_the_tool() {
     use_asset(&mut ed, &asset(Kind::Spline, "Splines\\r.sli", Category::Roads, (1, 1, 0)));
     assert_eq!(ed.tool, Tool::Roads);
 }
+
+#[test]
+fn road_folder_visibility_filters_only_splines() {
+    let mut road = asset(Kind::Spline, "Splines\\Marcel\\r.sli", Category::Roads, (1, 1, 0));
+    road.dir = "Marcel".into();
+    let mut object = asset(Kind::Object, "Sceneryobjects\\Marcel\\a.sco", Category::Objects, (0, 0, 0));
+    object.dir = "Marcel".into();
+    assert!(!road_folder_visible(&["marcel".into()], &road));
+    assert!(road_folder_visible(&["marcel".into()], &object));
+    assert!(road_folder_visible(&[], &road));
+}
+
+#[test]
+fn latest_asset_pick_distinguishes_roads_from_objects() {
+    let mut ed = Editor::default();
+    pick_asset(&mut ed, &asset(Kind::Spline, "Splines\\r.sli", Category::Roads, (1, 1, 0)));
+    assert!(ed.road_pick_active);
+    assert_eq!(ed.tool, Tool::Select);
+    pick_asset(&mut ed, &asset(Kind::Object, "Sceneryobjects\\a.sco", Category::Objects, (0, 0, 0)));
+    assert!(!ed.road_pick_active);
+}

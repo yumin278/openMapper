@@ -83,6 +83,32 @@ impl Default for AssetBrowser {
     }
 }
 
+/// Hiding a folder changes only catalogues, not the library or map data.
+pub fn road_folder_visible(hidden: &[String], a: &Asset) -> bool {
+    a.kind != Kind::Spline || !hidden.iter().any(|dir| dir.eq_ignore_ascii_case(&a.dir))
+}
+
+/// One checkbox per actual folder, shared by both road catalogues.
+pub fn road_folder_controls(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
+    ui.menu_button(tr("Visible road folders", "Видимые папки дорог"), |ui| {
+        let mut dirs: Vec<_> = lib.assets.iter().filter(|a| a.kind == Kind::Spline).map(|a| a.dir.as_str()).collect();
+        dirs.sort_by_key(|d| d.to_lowercase());
+        dirs.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+        egui::ScrollArea::vertical().id_salt("visible road folders").max_height(320.0).show(ui, |ui| {
+            for dir in dirs {
+                let mut visible = !ed.hidden_road_folders.iter().any(|d| d.eq_ignore_ascii_case(dir));
+                let label = if dir.is_empty() { tr("(not in a folder)", "(вне папок)") } else { dir };
+                if ui.checkbox(&mut visible, label).changed() {
+                    ed.hidden_road_folders.retain(|d| !d.eq_ignore_ascii_case(dir));
+                    if !visible {
+                        ed.hidden_road_folders.push(dir.to_lowercase());
+                    }
+                }
+            }
+        });
+    });
+}
+
 /// An asset's folder path as the tree shows it.
 fn folder_of(a: &Asset) -> &str {
     if a.dir.is_empty() { crate::i18n::tr("(not in a folder)", "(вне папок)") } else { &a.dir }
@@ -110,12 +136,12 @@ impl AssetBrowser {
         let key = {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
-            (lib.assets.len(), lib.rev, textures.len(), self.search.trim().to_lowercase(), self.show as u8, &self.folder, &self.tex_folder, favourites).hash(&mut h);
+            (lib.assets.len(), lib.rev, textures.len(), self.search.trim().to_lowercase(), self.show as u8, &self.folder, &self.tex_folder, favourites, &ed.hidden_road_folders).hash(&mut h);
             h.finish()
         };
         let cache = match self.cache.take() {
             Some(c) if c.key == key => c,
-            _ => self.build_cache(key, lib, favourites, textures),
+            _ => self.build_cache(key, lib, favourites, textures, &ed.hidden_road_folders),
         };
         let frame = egui::Frame::new().fill(pal().panel).inner_margin(egui::Margin::same(6));
         if layout.docked {
@@ -215,6 +241,13 @@ impl AssetBrowser {
                         self.show = s;
                         self.folder = None;
                         self.tex_folder = None;
+                    }
+                }
+                if matches!(self.show, Show::All | Show::Splines) {
+                    let before = ed.hidden_road_folders.clone();
+                    road_folder_controls(ui, ed, lib);
+                    if before != ed.hidden_road_folders && self.folder.as_ref().is_some_and(|(k, _)| *k == Kind::Spline) {
+                        self.folder = None;
                     }
                 }
                 ui.separator();
@@ -358,9 +391,9 @@ impl AssetBrowser {
         });
     }
 
-    fn build_cache(&self, key: u64, lib: &Library, favourites: &[String], textures: &[String]) -> Cache {
+    fn build_cache(&self, key: u64, lib: &Library, favourites: &[String], textures: &[String], hidden: &[String]) -> Cache {
         let q = self.search.trim().to_lowercase();
-        let tree = [Kind::Object, Kind::Spline].into_iter().map(|k| (k, tree_of(lib.assets.iter().filter(|a| a.kind == k).map(folder_of)))).collect();
+        let tree = [Kind::Object, Kind::Spline].into_iter().map(|k| (k, tree_of(lib.assets.iter().filter(|a| a.kind == k && road_folder_visible(hidden, a)).map(folder_of)))).collect();
         let tex_tree = tree_of(textures.iter().map(|t| tex_dir(t)));
         let items: Vec<usize> = if self.show == Show::Textures {
             let f = self.tex_folder.clone();
@@ -377,7 +410,7 @@ impl AssetBrowser {
             lib.assets
                 .iter()
                 .enumerate()
-                .filter(|(_, a)| kinds.contains(&a.kind))
+                .filter(|(_, a)| kinds.contains(&a.kind) && road_folder_visible(hidden, a))
                 .filter(|(_, a)| q.is_empty() || a.haystack.contains(&q))
                 .filter(|(_, a)| match &self.folder {
                     None => true,
@@ -596,6 +629,7 @@ impl AssetBrowser {
 /// Game logic tools take when they are next used, and what the properties offer to replace a
 /// selected object or curve with. Safe to repeat.
 pub fn pick_asset(ed: &mut Editor, a: &Asset) {
+    ed.road_pick_active = a.kind == Kind::Spline && !(a.category == Category::Technical && (a.lanes.0 > 0 || a.lanes.1 > 0));
     match a.kind {
         Kind::Object => {
             ed.object_type = Some(a.rel.clone());
@@ -609,6 +643,7 @@ pub fn pick_asset(ed: &mut Editor, a: &Asset) {
 /// Put an asset to use: objects go to the Objects tool, splines to the Roads tool (AI paths
 /// to Game logic).
 pub fn use_asset(ed: &mut Editor, a: &Asset) {
+    ed.road_pick_active = a.kind == Kind::Spline && !(a.category == Category::Technical && (a.lanes.0 > 0 || a.lanes.1 > 0));
     match a.kind {
         Kind::Object => {
             ed.set_tool(Tool::Objects);

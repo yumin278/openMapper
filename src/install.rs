@@ -59,6 +59,9 @@ pub struct Prefs {
     /// Catalogue entries chosen lately, newest first.
     #[serde(default)]
     pub recent_assets: Vec<String>,
+    /// Spline folders hidden from the road catalogue (not removed from the library).
+    #[serde(default)]
+    pub hidden_road_folders: Vec<String>,
     /// The interface's zoom (0: not chosen, as 1).
     #[serde(default)]
     pub ui_scale: f32,
@@ -322,6 +325,7 @@ impl Default for Prefs {
             guide_off: Default::default(),
             favourites: Default::default(),
             recent_assets: Default::default(),
+            hidden_road_folders: Default::default(),
             ui_scale: Default::default(),
             theme: Default::default(),
             camera: Default::default(),

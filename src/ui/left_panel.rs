@@ -153,14 +153,23 @@ fn tool_body(
         Tool::Select => {
             // (two tabs: the tools, and everything on the map by folder)
             ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(icons::labelled(Icon::Select, tr("Tools", "Инструменты"))).selected(!st.outliner.open).min_size(Vec2::new(0.0, 26.0))).clicked() {
+                if ui.add(egui::Button::new(icons::labelled(Icon::Select, tr("Tools", "Инструменты"))).selected(!st.outliner.open && !st.road_catalogue).min_size(Vec2::new(0.0, 26.0))).clicked() {
                     st.outliner.open = false;
+                    st.road_catalogue = false;
                 }
                 if ui.add(egui::Button::new(icons::labelled(Icon::Layers, tr("Objects", "Объекты"))).selected(st.outliner.open).min_size(Vec2::new(0.0, 26.0))).on_hover_text(tr("Everything on the map, grouped by the folders its files lie in", "Всё, что есть на карте, по папкам файлов")).clicked() {
                     st.outliner.open = true;
+                    st.road_catalogue = false;
+                }
+                if ui.add(egui::Button::new(icons::labelled(Icon::Road, tr("Roads", "Дороги"))).selected(st.road_catalogue)).clicked() {
+                    show_road_catalogue(st, ed);
                 }
             });
             ui.add_space(6.0);
+            if st.road_catalogue && !st.outliner.open {
+                catalogue(ui, st, ed, lib, thumbs, wanted, Kind::Spline, actions);
+                return;
+            }
             if st.outliner.open {
                 st.outliner.panel(ui, ed, lib, actions);
                 return;
@@ -174,12 +183,19 @@ fn tool_body(
                 }
                 for t in Tool::ALL.iter().skip(1) {
                     if ui.add(egui::Button::new(icons::labelled(t.icon(), t.label())).shortcut_text(crate::controls::key_text(tool_cmd(*t))).min_size(Vec2::new(ui.available_width(), 24.0))).clicked() {
-                        ed.set_tool(*t);
+                        if *t == Tool::Roads { show_road_catalogue(st, ed); } else { ed.set_tool(*t); }
                     }
                 }
             });
         }
     }
+}
+
+pub(crate) fn show_road_catalogue(st: &mut UiState, ed: &mut Editor) {
+    ed.set_tool(Tool::Select);
+    st.road_catalogue = true;
+    st.outliner.open = false;
+    ed.road_pick_active = true;
 }
 
 pub(super) fn catalogue(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, lib: &Library, thumbs: &HashMap<String, Option<Thumb>>, wanted: &mut Vec<(String, bool)>, kind: Kind, actions: &mut Vec<Action>) {
@@ -339,6 +355,7 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
     });
     if logic.is_some() {
     } else if kind == Kind::Spline {
+        crate::ui_assets::road_folder_controls(ui, ed, lib);
         if ui.button(icons::labelled(Icon::Road, tr("Road types and junctions…", "Типы дорог и перекрёстки…"))).clicked() {
             actions.push(Action::RoadTypes);
         }
@@ -389,7 +406,7 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
             }
         }
     }
-    let items: Vec<&crate::library::Asset> = lib.filter(kind, *cat, &st.search).filter(|a| belongs(a)).collect();
+    let items: Vec<&crate::library::Asset> = lib.filter(kind, *cat, &st.search).filter(|a| belongs(a) && (logic.is_some() || crate::ui_assets::road_folder_visible(&ed.hidden_road_folders, a))).collect();
     // (the list fills as the scan goes: what is there is counted, the rest said to be coming)
     let count = format!("{} {}", items.len(), tr("items", "шт."));
     ui.label(RichText::new(if lib.scanning { format!("{count} · {}", tr("more as OMSI 2 is read…", "ещё будут, пока читается OMSI 2…")) } else { count }).small().color(pal().text_dim));
@@ -488,7 +505,13 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
                     ed.set_path_type(a.rel.clone());
                 } else if kind == Kind::Spline {
                     ed.road_type = Some(a.rel.clone());
+                    ed.road_pick_active = true;
+                    if resp.double_clicked() && logic.is_none() {
+                        st.road_catalogue = true;
+                        ed.set_tool(Tool::Roads);
+                    }
                 } else if ed.plant_brush && logic.is_none() {
+                    ed.road_pick_active = false;
                     if shift {
                         ed.toggle_plant_mix(&a.rel);
                     } else {
@@ -498,6 +521,7 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
                     }
                 } else {
                     ed.object_type = Some(a.rel.clone());
+                    ed.road_pick_active = false;
                     ed.place_heading = 0.0;
                     let hint = crate::editor::asset_hint(a);
                     if !hint.is_empty() {
