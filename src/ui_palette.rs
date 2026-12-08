@@ -211,7 +211,7 @@ fn menus() -> Vec<Command> {
         cmd!(Icon::Move, "Move handles", "Ручки перемещения", "gizmo arrows translate гизмо стрелки переместить", "V", |_, ed, _| toggle_xform(ed, crate::editor::Xform::Move)),
         cmd!(Icon::Rotate, "Rotate handles", "Ручки поворота", "gizmo ring turn гизмо кольцо повернуть", "C", |_, ed, _| toggle_xform(ed, crate::editor::Xform::Rotate)),
         cmd!(Icon::Scale, "Scale handles", "Ручки масштаба", "gizmo size resize гизмо размер", "X", |_, ed, _| toggle_xform(ed, crate::editor::Xform::Scale)),
-        cmd!(Icon::Road, "Roads", "Дороги", "tool draw street track rail spline инструмент рисовать улица рельсы сплайн", "2", |_, ed, _| ed.set_tool(Tool::Roads)),
+        cmd!(Icon::Road, "Roads", "Дороги", "tool draw street track rail spline инструмент рисовать улица рельсы сплайн", "2", |st, ed, _| crate::ui::show_road_catalogue(st, ed)),
         cmd!(Icon::Objects, "Objects", "Объекты", "tool place building house инструмент поставить здание дом", "3", |_, ed, _| ed.set_tool(Tool::Objects)),
         cmd!(Icon::Sensors, "Game logic", "Служебное", "tool инструмент игровая логика", "4", |_, ed, _| ed.set_tool(Tool::Logic)),
         cmd!(Icon::Terrain, "Terrain", "Рельеф", "tool raise lower smooth flatten hill инструмент поднять опустить сгладить холм", "5", |_, ed, _| ed.set_tool(Tool::Terrain)),

@@ -669,7 +669,6 @@ impl App {
             }
         }
         self.after_open(doc);
-        self.ed.set_tool(Tool::Roads);
         if options.real_place {
             self.osm.open = true;
             self.ed.toast(tr("Find the place in the window and build from it", "Найдите место в окне и постройте карту по нему"));
