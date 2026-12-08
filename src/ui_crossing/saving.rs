@@ -140,9 +140,9 @@ impl CrossingPaths {
             // made, and "As a new file" must still make one rather than write over it)
             if sco_written {
                 // (the GPU model too, and only that one: the catalogue is not read again)
-                // (the model forgotten and read again, so what the map draws is what was written)
-                assets.forget_object_model(&self.rel);
-                let _ = assets.object(&self.rel);
+                // (read again in place, waiting a little for it: the map then draws what was
+                // written, not the model it had cached)
+                assets.reread_object(&self.rel, None, 2000);
             }
             self.message = Some((tr("Saved", "Сохранено").into(), false));
         } else {
@@ -152,8 +152,7 @@ impl CrossingPaths {
             self.rel = rel.clone();
             self.abs = abs.clone();
             if sco_written {
-                assets.forget_object_model(&rel);
-                let _ = assets.object(&rel);
+                assets.reread_object(&rel, None, 2000);
             }
             if repointed {
                 ed.set_object_file(k, id, &rel);
