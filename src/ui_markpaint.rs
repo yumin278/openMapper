@@ -178,7 +178,7 @@ impl MarkCanvas {
             painter.line_segment([to_screen((0.0, y)), to_screen((cw, y))], Stroke::new(1.0, Color32::from_white_alpha(if (y as i32) % 5 == 0 { 28 } else { 10 })));
             y += 1.0;
         }
-        painter.text(rect.left_top() + Vec2::new(4.0, 2.0), egui::Align2::LEFT_TOP, format!("{cw:.1} × {len:.1} m"), egui::FontId::proportional(11.0), pal().view_text);
+        painter.text(rect.left_top() + Vec2::new(4.0, 2.0), egui::Align2::LEFT_TOP, format!("{cw:.1} × {len:.1} m"), egui::FontId::proportional(11.0), pal().text);
 
         let snap = self.snap;
         let to_m = |p: Pos2| -> (f32, f32) {

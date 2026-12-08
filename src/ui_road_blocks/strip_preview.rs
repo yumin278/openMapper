@@ -339,6 +339,7 @@ mod tests {
             width: 2.0,
             tex: PathBuf::new(),
             path,
+            path_offset: 0.0,
             height: None,
         };
         RoadSpec {

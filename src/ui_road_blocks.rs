@@ -16,7 +16,7 @@ use crate::icons::{self, Icon};
 use crate::install::Roots;
 use crate::road_maker::{MakerTarget, MarkStyle, Marking, RoadSpec};
 use crate::ui::Action;
-use crate::ui_tex::{quad, TexCache};
+use crate::ui_tex::TexCache;
 use crate::theme::pal;
 
 #[derive(Default)]
@@ -308,4 +308,18 @@ impl RoadBlocks {
         // Leave room for the last line's pixel rounding at the scroll area's clip edge.
         ui.add_space(ui.spacing().item_spacing.y);
     }
+}
+
+
+fn quad(painter: &egui::Painter, tex: Option<egui::TextureId>, corners: [Pos2; 4], uvs: [Pos2; 4], fallback: Color32) {
+    let mut mesh = match tex {
+        Some(t) => egui::epaint::Mesh::with_texture(t),
+        None => egui::epaint::Mesh::default(),
+    };
+    let col = if tex.is_some() { Color32::WHITE } else { fallback };
+    for (p, uv) in corners.iter().zip(uvs) {
+        mesh.vertices.push(egui::epaint::Vertex { pos: *p, uv: if tex.is_some() { uv } else { egui::epaint::WHITE_UV }, color: col });
+    }
+    mesh.indices.extend([0, 1, 2, 0, 2, 3]);
+    painter.add(egui::Shape::mesh(mesh));
 }
