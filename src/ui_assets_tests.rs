@@ -288,6 +288,7 @@ fn asset(kind: Kind, rel: &str, category: Category, lanes: (u8, u8, u8)) -> Asse
         paths: 0,
         half_width: 0.0,
         lanes,
+        spline_paths: Vec::new(),
     }
 }
 

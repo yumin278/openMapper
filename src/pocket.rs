@@ -11,21 +11,22 @@ use crate::doc::{tile_origin, Document, TileKey};
 use crate::i18n::tr;
 
 /// The pieces of a road chain with where each starts along it.
-type Chain = Vec<(TileKey, i64, f64)>;
+pub type Chain = Vec<(TileKey, i64, f64)>;
 
 /// The chain through spline `id`, walked both ways along its links while the neighbours run
 /// the same way: its pieces in order, each with the distance from the chain's start.
-fn chain_of(doc: &Document, k: TileKey, id: i64) -> Chain {
-    // back to the first piece
-    let (mut first, mut guard) = ((k, id), 0);
-    while guard < 64 {
-        guard += 1;
+pub fn chain_of(doc: &Document, k: TileKey, id: i64) -> Chain {
+    // back to the first piece, however many there are (a ring stops where it began): stopped
+    // short, two pieces of one road found different starts and a bay could not be cut
+    let mut first = (k, id);
+    let mut seen = std::collections::HashSet::from([id]);
+    loop {
         let Some(s) = doc.spline(first.0, first.1) else { break };
         match doc.find_spline(s.prev_id) {
             Some((pk, p)) if p.next_id == s.id && p.id != id => first = (pk, p.id),
             _ => break,
         }
-        if first.1 == id {
+        if !seen.insert(first.1) {
             break;
         }
     }
@@ -643,6 +644,7 @@ mod tests {
         assert_eq!(chain.len(), 4);
         let sum: f64 = chain.iter().map(|(k, id, _)| doc.spline(*k, *id).unwrap().length).sum();
         assert!((sum - 100.0).abs() < 1e-6);
+        assert_eq!(chain_position(&doc, cut.inner[0].0, cut.inner[0].1).unwrap().0, 35.0);
     }
 
     /// Moved sideways, the stretch lies the distance off the road's middle and stays joined.

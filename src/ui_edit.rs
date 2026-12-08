@@ -166,7 +166,7 @@ pub fn split_selected_spline_in_half(ed: &mut Editor) {
 }
 
 pub fn knife_help() -> &'static str {
-    tr("Knife (K): a click on a road cuts it there, as often as you like; the pieces' lengths shown at the cursor, on whole grid steps with grid snapping on · right-click or Esc: off", "Нож (K): клик по дороге разрезает её в этом месте, сколько угодно раз; длины кусков видны у курсора, с привязкой к сетке — по целым шагам сетки · правый клик или Esc: выключить")
+    tr("Knife (K): a click on a road cuts it there, as often as you like; the pieces' lengths shown at the cursor, on whole grid steps with grid snapping on · right-click or Esc: off", "Нож (K): клик по дороге разрезает её в этом месте, сколько угодно раз; длины кусков видны у курсора, с привязкой к сетке: по целым шагам сетки · правый клик или Esc: выключить")
 }
 
 /// The two pieces the knife would leave, by its line in the view.
@@ -195,8 +195,8 @@ fn snap_unit_width(ui: &egui::Ui, i: usize) -> f32 {
         18.0 + 6.0 + galley.size().x + gap
     };
     match i {
-        0 => 46.0 + gap + toggle(tr("Angle", "Угол")),
-        1 => 56.0 + gap + toggle(tr("Grid", "Сетка")),
+        0 => ANGLE_W + gap + toggle(tr("Angle", "Угол")),
+        1 => GRID_W + gap + toggle(tr("Grid", "Сетка")),
         2 => toggle(tr("Knife", "Нож")),
         3 => toggle(tr("Ruler", "Линейка")),
         4 => toggle(tr("Auto-Terrain", "Авто-рельеф")),
@@ -204,8 +204,45 @@ fn snap_unit_width(ui: &egui::Ui, i: usize) -> f32 {
         6 => toggle(tr("Auto-Junction", "Авто-перекрёсток")),
         7 => toggle(tr("Auto-Adapt", "Авто-переход")),
         8 => toggle(tr("Surface", "Поверхность")),
-        _ => toggle(tr("Auto-Align", "Авто-выравнивание")),
+        _ => REACH_W + gap + toggle(tr("Auto-Align", "Авто-выравнивание")),
     }
+}
+
+/// The widths of the status bar's steps.
+const ANGLE_W: f32 = 52.0;
+const GRID_W: f32 = 62.0;
+const REACH_W: f32 = 56.0;
+
+/// A number as short as it goes (to the thousandth): 15, 22.5, 0.25.
+fn short(v: f64) -> String {
+    let v = (v * 1000.0).round() / 1000.0;
+    format!("{v}")
+}
+
+/// A step of the status bar: its usual values to pick from, and any other typed in under them.
+fn step_combo(ui: &mut egui::Ui, id: &str, value: &mut f64, presets: &[f64], unit: &str, width: f32, range: std::ops::RangeInclusive<f64>, hover: &str) {
+    egui::ComboBox::from_id_salt(id)
+        .width(width)
+        // (every value and the own one below them, with no scrolling)
+        .height(600.0)
+        .selected_text(RichText::new(format!("{}{unit}", short(*value))).small())
+        // (open while the own value is typed or dragged)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show_ui(ui, |ui| {
+            for v in presets {
+                if ui.selectable_value(value, *v, format!("{}{unit}", short(*v))).clicked() {
+                    ui.close();
+                }
+            }
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(tr("Own:", "Своё:")).small());
+                let speed = (*value * 0.01).clamp(0.01, 1.0);
+                ui.add(egui::DragValue::new(value).range(range).speed(speed).max_decimals(3).suffix(unit)).on_hover_text(tr("Type any value (or drag)", "Впишите любое значение (или тяните)"));
+            });
+        })
+        .response
+        .on_hover_text(hover);
 }
 
 /// One snapping unit: a toggle, or a step and its toggle.
@@ -214,19 +251,11 @@ fn snap_unit(ui: &mut egui::Ui, ed: &mut Editor, i: usize) {
         0 => {
             // (laid out right to left: the toggle, then the step)
             check(ui, &mut ed.snap_angle, RichText::new(tr("Angle", "Угол")).small()).on_hover_text(tr("Snap headings to the angle step", "Привязка направления к шагу угла"));
-            egui::ComboBox::from_id_salt("angle step").width(46.0).selected_text(RichText::new(format!("{}°", ed.angle_step)).small()).show_ui(ui, |ui| {
-                for s in [1.0, 5.0, 10.0, 15.0, 22.5, 30.0, 45.0, 90.0] {
-                    ui.selectable_value(&mut ed.angle_step, s, format!("{s}°"));
-                }
-            }).response.on_hover_text(tr("The angle step: what snapping comes to and what R turns by", "Шаг угла: к чему привязывается направление и на сколько поворачивает R"));
+            step_combo(ui, "angle step", &mut ed.angle_step, &[1.0, 5.0, 10.0, 15.0, 22.5, 30.0, 45.0, 90.0], "°", ANGLE_W, 0.01..=180.0, tr("The angle step: what snapping comes to and what R turns by (pick one, or type your own under them)", "Шаг угла: к чему привязывается направление и на сколько поворачивает R (выберите или впишите свой внизу списка)"));
         }
         1 => {
             check(ui, &mut ed.snap_grid, RichText::new(tr("Grid", "Сетка")).small()).on_hover_text(tr("Snap positions to the grid", "Привязка положения к сетке"));
-            egui::ComboBox::from_id_salt("grid step").width(56.0).selected_text(RichText::new(format!("{} m", ed.grid_step)).small()).show_ui(ui, |ui| {
-                for s in [0.5, 1.0, 2.0, 5.0, 10.0] {
-                    ui.selectable_value(&mut ed.grid_step, s, format!("{s} m"));
-                }
-            });
+            step_combo(ui, "grid step", &mut ed.grid_step, &[0.5, 1.0, 2.0, 5.0, 10.0], " m", GRID_W, 0.01..=1000.0, tr("The grid's step: how far apart the places objects and points snap to are (pick one, or type your own under them)", "Шаг сетки: на каком расстоянии друг от друга места, к которым привязываются объекты и точки (выберите или впишите свой внизу списка)"));
         }
         2 => {
             let mut knife = ed.cutting;
@@ -258,6 +287,7 @@ fn snap_unit(ui: &mut egui::Ui, ed: &mut Editor, i: usize) {
         }
         _ => {
             check(ui, &mut ed.align_to_road, RichText::new(tr("Auto-Align", "Авто-выравнивание")).small()).on_hover_text(tr("Line objects up with the nearest road (Shift: put it freely)", "Выравнивать объекты по ближайшей дороге (Shift: ставить свободно)"));
+            step_combo(ui, "align reach", &mut ed.align_reach, &[5.0, 10.0, 25.0, 50.0, 100.0], " m", REACH_W, 1.0..=500.0, tr("How far from a road an object is still pulled to it by Auto-Align (past its own depth; stops, car parks and junction pieces within half of it)", "На каком расстоянии от дороги Авто-выравнивание ещё притягивает к ней объект (сверх его собственной глубины; остановки, парковки и куски перекрёстков — в пределах половины)"));
         }
     }
 }
@@ -347,7 +377,7 @@ pub fn group_properties(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library, paren
                         Some(n) if !n.trim().is_empty() => format!("{i}: {n}"),
                         _ => format!("{i}"),
                     };
-                    let text = common.map(shown).unwrap_or_else(|| "—".into());
+                    let text = common.map(shown).unwrap_or_else(|| "-".into());
                     egui::ComboBox::from_id_salt("group light").selected_text(text).width(160.0).show_ui(ui, |ui| {
                         for i in 0..lights.len() {
                             if ui.selectable_label(common == Some(i), shown(i)).clicked() && common != Some(i) {
@@ -381,7 +411,7 @@ pub fn group_properties(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library, paren
                         ed.ungroup_selection();
                     }
                 });
-                ui.label(RichText::new(tr("A click on one of it selects all of it, Ctrl + click one alone", "Клик по любому её объекту выделяет всю группу, Ctrl + клик — один объект")).small().color(pal().text_dim));
+                ui.label(RichText::new(tr("A click on one of it selects all of it, Ctrl + click one alone", "Клик по любому её объекту выделяет всю группу, Ctrl + клик: один объект")).small().color(pal().text_dim));
             }
             None => {
                 if ui.button(icons::labelled(Icon::Group, tr("Group", "Сгруппировать"))).on_hover_text(tr("Keep these together: a click on one selects all, a drag moves all (Ctrl+G)", "Держать вместе: клик по одному выделяет все, перетаскивание двигает все (Ctrl+G)")).clicked() {
@@ -461,7 +491,7 @@ pub fn group_properties(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library, paren
                     }
                 }
             }
-            if ui.button(icons::labelled(Icon::Flatten, tr("Level the ground under them", "Выровнять землю под ними"))).on_hover_text(tr("Each one's outline made level with its foot, blending into the ground 3 m round it", "Под каждым — ровно на уровне его основания, с плавным переходом 3 м вокруг")).clicked() {
+            if ui.button(icons::labelled(Icon::Flatten, tr("Level the ground under them", "Выровнять землю под ними"))).on_hover_text(tr("Each one's outline made level with its foot, blending into the ground 3 m round it", "Под каждым: ровно на уровне его основания, с плавным переходом 3 м вокруг")).clicked() {
                 ed.level_request = true;
             }
             if let Some(ot) = ed.object_type.clone() {
@@ -489,6 +519,9 @@ pub fn group_properties(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library, paren
             ui.horizontal_wrapped(|ui| {
                 if ui.button(icons::labelled(Icon::Terrain, tr("Lean with the ground", "Наклонить по земле"))).on_hover_text(lean_help()).clicked() {
                     ed.lean_objects(true);
+                }
+                if ui.button(icons::labelled(Icon::Layers, tr("Lean with the surface", "Наклон по поверхности"))).on_hover_text(lean_surface_help()).clicked() {
+                    actions.push(crate::ui::Action::LeanToSurface);
                 }
                 if ui.button(icons::labelled(Icon::Restart, tr("Stand upright", "Поставить ровно"))).clicked() {
                     ed.lean_objects(false);
@@ -531,6 +564,17 @@ pub fn group_properties(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library, paren
         }
         if splines > 1 {
             ui.add_space(4.0);
+            // (how they are bent together: by their balls, in the view)
+            if splines <= crate::editor::MULTI_GRIPS {
+                ui.label(RichText::new(tr("Drag a ball of one of them: the matching balls of the others beside it come along, and splines lying side by side stay parallel", "Тяните шарик одного из них: соответствующие шарики остальных, лежащих рядом, идут следом, и сплайны, лежащие рядом, остаются параллельными")).small().color(pal().text_dim));
+            }
+            if ui
+                .button(icons::labelled(Icon::Shapes, tr("Custom shape between them", "Произвольная форма между ними")))
+                .on_hover_text(tr("A custom shape filling the space between the selected splines (two kerbs, road edges), or what they close when they join round an outline. Its vertices, texture and Flip UV are then on the right", "Произвольная форма, заполняющая место между выделенными сплайнами (два бордюра, края дороги), или то, что они замыкают, если смыкаются в контур. Её вершины, текстура и Flip UV потом справа"))
+                .clicked()
+            {
+                actions.push(crate::ui::Action::Shape(crate::ui_shape::ShapeAction::FromEdges));
+            }
             if ui.button(icons::labelled(Icon::Slope, tr("Even slope along them", "Ровный уклон вдоль них"))).on_hover_text(tr("One chain of roads: from the height at one end to that at the other, evenly (a bridge, a ramp)", "Одна цепочка дорог: от высоты на одном конце до высоты на другом, равномерно (мост, пандус)")).clicked() {
                 ed.even_selected_chain();
             }
@@ -563,6 +607,7 @@ pub fn group_properties(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library, paren
     link_group_section(ui, ed, lib);
     array_section(ui, ed, lib);
     parallel_section(ui, ed, lib);
+    crate::ui_multispline::align_section(ui, ed, lib);
     rows_section(ui, ed, lib);
 }
 
@@ -647,8 +692,9 @@ pub fn apply_ends(ed: &mut Editor, ctx: &egui::Context, k: TileKey, id: i64, e: 
     }
 }
 
-/// The rule kinds OMSI 2's editor offers for a path, with whether they take a value.
-pub(crate) const RULES: [(&str, bool); 6] = [("speedlimit", true), ("trafficdensity", true), ("priority", true), ("trucks", true), ("no_cars", false), ("bus", false)];
+/// The rule kinds of a path OMSI 2 reads, with whether they take a value (`overtaking_prohib`
+/// is a switch: Omsi.exe and openOMSI read no value from it).
+pub(crate) const RULES: [(&str, bool); 7] = [("speedlimit", true), ("trafficdensity", true), ("priority", true), ("trucks", true), ("no_cars", false), ("bus", false), ("overtaking_prohib", false)];
 
 pub(crate) fn rule_name(kind: &str) -> &'static str {
     match kind {
@@ -658,6 +704,7 @@ pub(crate) fn rule_name(kind: &str) -> &'static str {
         "trucks" => tr("Trucks (0: none)", "Грузовики (0: нет)"),
         "no_cars" => tr("No cars", "Без легковых"),
         "bus" => tr("Buses only", "Только автобусы"),
+        "overtaking_prohib" => tr("No overtaking", "Обгон запрещён"),
         _ => tr("Other", "Другое"),
     }
 }
@@ -838,6 +885,10 @@ pub(crate) fn lean_help() -> &'static str {
     tr("Tilted to the ground under it, the way it slopes forward and to the side (a fence, a bench or a shed on a hillside)", "Наклон по земле под ним, вперёд и вбок (забор, скамейка или сарай на склоне)")
 }
 
+pub(crate) fn lean_surface_help() -> &'static str {
+    tr("Tilted to the nearest object or spline surface underneath (adjusts X, Y and Z rotation to match a sloped road, bridge or deck)", "Наклон по ближайшей поверхности объекта или сплайна под ним (подстраивает повороты X, Y и Z под уклон дороги, моста или площадки)")
+}
+
 pub(crate) fn lay_help() -> &'static str {
     tr("Heights along the ground again, smoothed so it climbs a hill rather than every bump (after shaping the ground or laying a height map over it); where a road not selected joins, its height is kept", "Высоты снова по земле, сглаженно: дорога поднимается на холм, а не на каждую кочку (после правки рельефа или наложения карты высот); где примыкает невыделенная дорога, её высота сохраняется")
 }
@@ -884,7 +935,7 @@ fn parallel_inner(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library, k: TileKey,
     }
     let wires: Vec<&crate::library::Asset> = lib.assets.iter().filter(|a| a.kind == crate::library::Kind::Spline && ["fahrdraht", "oberleitung", "fahrleitung", "ohl", "wire", "catenary", "contact"].iter().any(|w| a.rel.to_lowercase().contains(w))).collect();
     ui.add_space(6.0);
-    ui.label(RichText::new(tr("Overhead wire", "Контактный провод")).strong()).on_hover_text(tr("For trams and electric trains: a wire spline laid on the selected track, piece for piece and linked (its height is the wire spline's own); the masts go in with Objects along the road", "Для трамваев и электричек: сплайн провода поверх выбранного пути, кусок за куском и со связями (высота — своя у сплайна провода); мачты ставятся «Объектами вдоль дороги»"));
+    ui.label(RichText::new(tr("Overhead wire", "Контактный провод")).strong()).on_hover_text(tr("For trams and electric trains: a wire spline laid on the selected track, piece for piece and linked (its height is the wire spline's own); the masts go in with Objects along the road", "Для трамваев и электричек: сплайн провода поверх выбранного пути, кусок за куском и со связями (высота: своя у сплайна провода); мачты ставятся «Объектами вдоль дороги»"));
     if wires.is_empty() {
         ui.label(RichText::new(tr("No wire spline installed (one whose name says Fahrdraht, Oberleitung or wire)", "Нет сплайна провода (с Fahrdraht, Oberleitung или wire в имени)")).small().color(pal().text_dim));
         return;
@@ -982,7 +1033,7 @@ pub fn rows_section(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
                         ui.add(egui::DragValue::new(&mut b.rot[0]).speed(1.0).max_decimals(2).suffix("°"));
                     });
                     prop_row(ui, "", |ui| {
-                        check(ui, &mut b.tilt, tr("Lean with the road", "Наклон вместе с дорогой")).on_hover_text(tr("Each object leans with the road's gradient and banking (bays and arrows on the road); off, it stands upright", "Каждый объект наклоняется по уклону и виражу дороги (карманы и стрелки на дороге); выключено — стоит прямо"));
+                        check(ui, &mut b.tilt, tr("Lean with the road", "Наклон вместе с дорогой")).on_hover_text(tr("Each object leans with the road's gradient and banking (bays and arrows on the road); off, it stands upright", "Каждый объект наклоняется по уклону и виражу дороги (карманы и стрелки на дороге); выключено: стоит прямо"));
                     });
                     // (the texts every object of the row shows: a street name, a line number)
                     prop_row(ui, tr("Texts", "Тексты"), |ui| {
@@ -999,7 +1050,7 @@ pub fn rows_section(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
                             if let Some(i) = drop {
                                 b.strings.remove(i);
                             }
-                            if ui.small_button(icons::labelled(Icon::Add, tr("Text", "Текст"))).on_hover_text(tr("A text the row's objects show (@ starts a new line)", "Текст, который показывают объекты ряда (@ — новая строка)")).clicked() {
+                            if ui.small_button(icons::labelled(Icon::Add, tr("Text", "Текст"))).on_hover_text(tr("A text the row's objects show (@ starts a new line)", "Текст, который показывают объекты ряда (@: новая строка)")).clicked() {
                                 b.strings.push(String::new());
                             }
                         });
@@ -1058,7 +1109,18 @@ pub fn rows_section(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
             });
         });
         check(ui, &mut p.both, tr("Both sides", "С обеих сторон"));
+        if p.both {
+            ui.indent("stagger", |ui| {
+                check(ui, &mut p.stagger, tr("Take turns side to side", "Поочерёдно слева и справа")).on_hover_text(tr("The row on the other side starts half a step on: one object on each side in turn, as street lamps often stand", "Ряд на другой стороне начинается на полшага дальше: объекты стоят по очереди то с одной, то с другой стороны, как часто стоят фонари"));
+            });
+        }
         check(ui, &mut p.tilt, tr("Lean with the road", "Наклон вместе с дорогой"));
+        // (how many it will be, before it is placed)
+        if let (Some(t), Some(doc)) = (ed.object_type.as_ref(), ed.doc.as_ref()) {
+            let rows: Vec<_> = crate::rows::chains(doc, &sels).iter().flat_map(|c| crate::rows::plan(doc, c, t, &ed.row_params)).collect();
+            let n = crate::rows::objects_in(&rows);
+            ui.label(RichText::new(format!("{} {n}", tr("Objects to place:", "Будет расставлено объектов:"))).small().color(pal().text_dim));
+        }
         ui.horizontal_wrapped(|ui| {
             if ui.add_enabled(ed.object_type.is_some(), egui::Button::new(icons::labelled(Icon::Add, tr("Place along the road", "Расставить вдоль дороги")))).clicked() {
                 ed.place_rows();
@@ -1081,60 +1143,74 @@ pub fn road_options(ui: &mut egui::Ui, ed: &mut Editor) {
 
 /// The Roads tool's bus pocket tool: with the box ticked a click on a road lays a pocket
 /// there, again and again, until it is switched off.
-pub fn pocket_options(ui: &mut egui::Ui, ed: &mut Editor) {
-    let r = check(ui, &mut ed.bus_pocket, icons::labelled(Icon::Road, tr("Bus Pocket Tool", "Инструмент «Автобусный карман»")));
-    if !ed.bus_pocket || !ed.pocket_both_sides {
-        r.on_hover_text(tr("Tick it, then press on a road: a bus pocket is laid there, on the kerb the road's own traffic keeps to. It stays on, pocket after pocket, until you untick it", "Включите и нажимайте на дорогу: там появится автобусный карман, со стороны бордюра, к которому прижимается движение дороги. Инструмент работает, пока вы его не выключите"));
+/// The Roads tool's fork tool: with the box ticked a click on a road's free end splits the
+/// road in two there (`crate::fork`), until it is switched off.
+pub fn fork_options(ui: &mut egui::Ui, ed: &mut Editor) {
+    use crate::fork::Shape;
+    let r = check(ui, &mut ed.fork_tool, icons::labelled(Icon::Crossing, tr("Fork Tool", "Инструмент «Развилка»")));
+    if r.on_hover_text(tr("Tick it, then press on a road's free end: the road splits in two there, a Y or a slip road leaving it, joined by a plate with its own asphalt, kerbs and AI paths into both branches. Draw on from the branches' ends with the Roads tool", "Включите и нажмите на свободный конец дороги: дорога разделится там на две, буквой Y или со съездом, соединённые площадкой со своим асфальтом, бордюрами и путями ИИ в обе ветви. Продолжайте дороги от концов ветвей инструментом «Дороги»")).changed() && ed.fork_tool {
+        ed.bus_pocket = false;
     }
+    if !ed.fork_tool {
+        return;
+    }
+    let p = &mut ed.fork;
+    egui::Frame::new().inner_margin(Margin { left: 18, ..Default::default() }).show(ui, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut p.shape, Shape::Y, tr("Y", "Y")).on_hover_text(tr("Both branches turn away, one each side", "Обе ветви уходят в стороны, по одной с каждой стороны"));
+            ui.selectable_value(&mut p.shape, Shape::ExitRight, tr("Exit right", "Съезд вправо")).on_hover_text(tr("The road goes on straight; a slip road leaves it to the right", "Дорога идёт прямо; съезд уходит от неё вправо"));
+            ui.selectable_value(&mut p.shape, Shape::ExitLeft, tr("Exit left", "Съезд влево")).on_hover_text(tr("The road goes on straight; a slip road leaves it to the left", "Дорога идёт прямо; съезд уходит от неё влево"));
+        });
+        egui::Grid::new("fork").num_columns(2).spacing(Vec2::new(6.0, 4.0)).show(ui, |ui| {
+            prop_row(ui, tr("Angle between branches", "Угол между ветвями"), |ui| {
+                ui.add(egui::DragValue::new(&mut p.angle).range(5.0..=90.0).speed(0.5).suffix("°"));
+            });
+            prop_row(ui, tr("Branch length", "Длина ветвей"), |ui| {
+                ui.add(egui::DragValue::new(&mut p.branch).range(5.0..=500.0).speed(0.5).suffix(" m"));
+            });
+            prop_row(ui, tr("Fork length", "Длина развилки"), |ui| {
+                ui.add(egui::DragValue::new(&mut p.length).range(0.0..=150.0).speed(0.5).suffix(" m").custom_formatter(move |v, _| if v <= 0.5 { tr("auto", "авто").to_string() } else { format!("{v:.1} m") })).on_hover_text(tr("From the road's end to where the branches start; auto: a taper of 1 in 4", "От конца дороги до начала ветвей; авто: переход 1 к 4"));
+            });
+        });
+        if p.shape != Shape::Y {
+            check(ui, &mut p.slip_type, tr("Slip road of the chosen road type", "Съезд выбранного типа дороги")).on_hover_text(tr("The slip road is of the road type chosen in the Roads tool (a narrower one-way ramp); off, of the road's own", "Съезд будет выбранного в инструменте «Дороги» типа (например, узкий односторонний); выключено: того же типа, что дорога"));
+        }
+    });
+}
+
+pub fn pocket_options(ui: &mut egui::Ui, ed: &mut Editor) {
+    let r = check(ui, &mut ed.bus_pocket, icons::labelled(Icon::Road, tr("Bus Bay Tool", "Инструмент «Автобусный карман»")));
+    if r.changed() && ed.bus_pocket {
+        ed.fork_tool = false;
+    }
+    r.on_hover_text(tr("Tick it, then point at a road: the bay is shown on the side of the road the cursor is on, its stop where the cursor is along the road; press to lay it. The kerb moves out, never into the roadway; the road beside it keeps its type, and one undo takes the whole bay away. It stays on, bay after bay, until you untick it", "Включите и наведите на дорогу: карман показывается с той стороны дороги, где курсор, его остановка - там, где курсор вдоль дороги; нажмите, чтобы его сделать. Бордюр отодвигается наружу, никогда не внутрь проезжей части; дорога рядом остаётся своего типа, а одна отмена убирает весь карман. Инструмент работает, пока вы его не выключите"));
     if !ed.bus_pocket {
         return;
     }
     egui::Frame::new().inner_margin(Margin { left: 18, ..Default::default() }).show(ui, |ui| {
-        check(ui, &mut ed.pocket_both_sides, tr("Both sides", "С обеих сторон"));
-        ui.horizontal(|ui| {
-            ui.label(tr("Full width over", "Полная ширина на"));
-            ui.add(egui::DragValue::new(&mut ed.pocket_len).range(4.0..=80.0).speed(0.5).suffix(" m"));
-        });
-        ui.horizontal(|ui| {
-            ui.label(if ed.pocket_both_sides {
-                tr("Bay width per side", "Ширина кармана с каждой стороны")
-            } else {
-                tr("Bay width", "Ширина кармана")
+        egui::Grid::new("bus bay").num_columns(2).spacing(Vec2::new(6.0, 4.0)).show(ui, |ui| {
+            prop_row(ui, tr("Stop length", "Длина остановки"), |ui| {
+                ui.add(egui::DragValue::new(&mut ed.pocket_len).range(4.0..=80.0).speed(0.5).suffix(" m")).on_hover_text(tr("How long the stretch at the bay's full depth is, where a bus stands (an articulated bus needs 20 m)", "Длина участка кармана на полную глубину, где стоит автобус (сочленённому нужно 20 м)"));
             });
-            if ed.pocket_width <= 0.0 {
-                ed.pocket_width = 3.0;
-            }
-            let width = ui.add(egui::DragValue::new(&mut ed.pocket_width).range(1.5..=6.0).speed(0.05).suffix(" m"));
-            if !ed.pocket_both_sides {
-                width.on_hover_text(tr("How much wider the road is along the bay, on the kerb its traffic keeps to; the other side stays as it is", "На сколько дорога шире у кармана, со стороны бордюра её полосы движения; другая сторона не меняется"));
-            }
-        });
-        check(ui, &mut ed.pocket_metres, tr("Tapers in metres", "Переходы в метрах")).on_hover_text(tr("Give the length of each taper in metres instead of a ratio", "Задавать длину каждого перехода в метрах, а не отношением"));
-        ui.horizontal(|ui| {
-            ui.label(tr("Taper in", "Вход"));
-            if ed.pocket_metres {
-                ui.add(egui::DragValue::new(&mut ed.pocket_in_m).range(12.0..=60.0).speed(0.5).suffix(" m"));
-            } else {
-                ui.add(egui::DragValue::new(&mut ed.pocket_taper_in).range(1.0..=12.0).speed(0.1).suffix(" :1")).on_hover_text(tr("Metres of road the bay takes to open per metre it widens (more: gentler)", "Сколько метров дороги уходит на раскрытие кармана на метр ширины (больше — положе)"));
-            }
+            prop_row(ui, tr("Depth", "Глубина"), |ui| {
+                ui.add(egui::DragValue::new(&mut ed.pocket_width).range(1.5..=6.0).speed(0.05).suffix(" m")).on_hover_text(tr("How far the kerb and the footway move out from the road's edge; the roadway itself stays as it is", "На сколько бордюр и тротуар отодвигаются от края дороги; сама проезжая часть не меняется"));
+            });
+            prop_row(ui, tr("Taper in", "Въезд"), |ui| {
+                ui.add(egui::DragValue::new(&mut ed.pocket_in_m).range(5.0..=60.0).speed(0.5).suffix(" m")).on_hover_text(tr("How long along the road the kerb takes to move out to the bay's depth, where buses come in", "На каком протяжении вдоль дороги бордюр отходит на глубину кармана, там где автобусы въезжают"));
+            });
             if ed.pocket_alike {
-                ed.pocket_taper_out = ed.pocket_taper_in;
                 ed.pocket_out_m = ed.pocket_in_m;
             }
-            ui.add_enabled_ui(!ed.pocket_alike, |ui| {
-                ui.label(tr("out", "выход"));
-                if ed.pocket_metres {
-                    ui.add(egui::DragValue::new(&mut ed.pocket_out_m).range(12.0..=60.0).speed(0.5).suffix(" m"));
-                } else {
-                    ui.add(egui::DragValue::new(&mut ed.pocket_taper_out).range(1.0..=12.0).speed(0.1).suffix(" :1"));
-                }
+            prop_row(ui, tr("Taper out", "Выезд"), |ui| {
+                ui.add_enabled(!ed.pocket_alike, egui::DragValue::new(&mut ed.pocket_out_m).range(5.0..=60.0).speed(0.5).suffix(" m")).on_hover_text(tr("How long along the road the kerb takes to come back, where buses leave", "На каком протяжении вдоль дороги бордюр возвращается, там где автобусы выезжают")).on_disabled_hover_text(tr("Untick \"Both tapers alike\" to give it its own length", "Снимите «Оба перехода одинаковые», чтобы задать свою длину"));
             });
         });
-        check(ui, &mut ed.pocket_alike, tr("Both ends alike", "Оба конца одинаковые"));
+        check(ui, &mut ed.pocket_alike, tr("Both tapers alike", "Оба перехода одинаковые")).on_hover_text(tr("The taper out is as long as the taper in", "Выезд такой же длины, как въезд"));
         check(ui, &mut ed.pocket_fit, tr("Slide the bay to where it fits", "Сдвигать карман туда, где он помещается")).on_hover_text(tr("Near the end of a road or a junction there is no room for the taper at both ends: the bay is moved along the road to where there is", "У конца дороги или перекрёстка нет места для перехода с обеих сторон: карман сдвигается вдоль дороги туда, где место есть"));
-        ui.label(RichText::new(tr("A bay always gets a taper at both ends; where one cannot be laid nothing is changed.", "Карман всегда получает переход с обеих сторон; если один уложить нельзя, ничего не меняется.")).small().color(pal().text_dim));
-        if !ed.pocket_both_sides {
-            ui.label(RichText::new(tr("The stretch is cut out of the road and given the bay along its kerb, its ends tapering to the road's width. The road's own type is widened: nothing to pick.", "Участок вырезается из дороги и получает карман вдоль бордюра, концы сужаются до ширины дороги. Тип дороги расширяется сам: выбирать ничего не нужно.")).small().color(pal().text_dim));
+        check(ui, &mut ed.pocket_marks, tr("Lay markings", "Нанести разметку")).on_hover_text(tr("A dashed line along the road's edge between the lane and the bay, laid as a marking spline over the asphalt (none unless this is ticked)", "Прерывистая линия вдоль края дороги между полосой и карманом, уложенная сплайном разметки поверх асфальта (без галочки разметки нет)"));
+        check(ui, &mut ed.pocket_stop, tr("Put a bus stop at it", "Поставить остановку")).on_hover_text(tr("A bus stop on the footway beside the middle of the bay, as long as the stop, facing the bay's traffic (the stop chosen in the catalogue, else the first one there)", "Остановка на тротуаре у середины кармана, длиной с остановку, по ходу движения в кармане (выбранная в каталоге, иначе первая из него)"));
+        if let Some(why) = ed.bay_problem() {
+            ui.label(RichText::new(why).small().color(pal().error));
         }
     });
 }
@@ -1186,7 +1262,8 @@ pub fn road_entry(ctx: &egui::Context, ed: &mut Editor, view: egui::Rect, action
     });
 }
 
-/// The lights and crossings of one of openMapper's junctions (it is made again with them).
+/// The lights, crossings and lanes through of one of openMapper's junctions (it is made again
+/// with them).
 pub fn junction_section(ui: &mut egui::Ui, ed: &mut Editor, k: TileKey, id: i64, actions: &mut Vec<crate::ui::Action>) {
     let Some(doc) = ed.doc.as_ref() else { return };
     let Some(o) = doc.object(k, id) else { return };
@@ -1210,7 +1287,8 @@ pub fn junction_section(ui: &mut egui::Ui, ed: &mut Editor, k: TileKey, id: i64,
         if check(ui, &mut new.lights, tr("Traffic lights", "Светофоры")).changed() {
             apply = true;
         }
-        if new.lights {
+        // (a plan of its own has its own times: see the assistant below)
+        if new.lights && new.plan.is_none() {
             if arms.len() < 3 {
                 ui.label(RichText::new(tr("Lights need three roads or more", "Светофорам нужно не меньше трёх дорог")).small().color(pal().text_dim));
             }
@@ -1237,9 +1315,6 @@ pub fn junction_section(ui: &mut egui::Ui, ed: &mut Editor, k: TileKey, id: i64,
         }
         ui.add_space(4.0);
         ui.label(RichText::new(tr("Zebra crossings", "Пешеходные переходы")).strong());
-        if check(ui, &mut new.zebra_texture, tr("Paint stripes on selected crossings", "Рисовать полосы на выбранных переходах")).changed() {
-            apply = true;
-        }
         for (i, out) in arms.iter().enumerate() {
             let mut on = new.crossing_at(*out);
             if check(ui, &mut on, format!("{} {} ({:.0}°)", tr("Road", "Дорога"), i + 1, out)).changed() {
@@ -1250,14 +1325,13 @@ pub fn junction_section(ui: &mut egui::Ui, ed: &mut Editor, k: TileKey, id: i64,
                 apply = true;
             }
         }
-        if check(ui, &mut new.corner_walks, tr("Footway paths round the corners (AI)", "Пешеходные пути вокруг углов (ИИ)")).changed() {
-            apply = true;
-        }
-        ui.label(RichText::new(tr("Off: no AI paths at the corners; the crossings still join the roads' footways. Join the corners yourself (e.g. with an invisible path spline).", "Выкл.: без путей ИИ на углах; переходы по-прежнему соединены с тротуарами дорог. Соедините углы сами (например, невидимым сплайном пути).")).small().color(pal().text_dim));
+        crate::ui_turn_lane::section(ui, ed, id, &arms, &mut new, &mut apply);
+        crate::ui_lane_conn::section(ui, ed, k, id, &mut new, &mut apply);
+        crate::ui_signal_wizard::section(ui, ed, id, &arms, &mut new, &mut apply);
     });
     let rebuild = ui.button(icons::labelled(Icon::Junction, tr("Build it again", "Построить заново"))).on_hover_text(tr("Makes the plate, its kerbs and lanes again for the roads as they are now", "Заново строит площадку, бордюры и полосы под дороги, как они сейчас")).clicked();
     if (apply && new != opts) || rebuild {
-        ed.set_junction_options(id, new, rebuild);
+        ed.set_junction_options(id, new);
     }
     if ui.button(icons::labelled(Icon::Save, tr("Persist junction", "Сохранить как объект")))
         .on_hover_text(tr("Save this junction as a regular scenery object in the OMSI installation. Save the map to keep the new reference.", "Сохранить этот перекрёсток как обычный объект в папке OMSI. Сохраните карту, чтобы записать новую ссылку."))
@@ -1405,7 +1479,7 @@ pub fn link_section(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library, k: TileKe
     let count = parent.is_some() as usize + children.len();
     egui::Frame::new().inner_margin(Margin::symmetric(8, 2)).show(ui, |ui| {
         egui::CollapsingHeader::new(icons::heading(Icon::Link, &format!("{} ({count})", tr("Linked objects", "Связанные объекты")))).id_salt("varparent").default_open(head || count > 0).show(ui, |ui| {
-            ui.label(RichText::new(tr("An object can take its state from another ([varparent]): a signal head shows a light of its crossing's program, a stop's display its stop.", "Объект может брать состояние от другого ([varparent]): светофор показывает сигнал программы своего перекрёстка, табло остановки — свою остановку.")).small().color(pal().text_dim));
+            ui.label(RichText::new(tr("An object can take its state from another ([varparent]): a signal head shows a light of its crossing's program, a stop's display its stop.", "Объект может брать состояние от другого ([varparent]): светофор показывает сигнал программы своего перекрёстка, табло остановки: свою остановку.")).small().color(pal().text_dim));
             match &parent {
                 Some((pid, Some((pk, name, _)))) => {
                     ui.horizontal_wrapped(|ui| {
@@ -1536,7 +1610,7 @@ pub fn link_group_section(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
     let mut unlink = false;
     section(ui, Icon::Link, &format!("{} ({linked})", tr("Linked objects", "Связанные объекты")));
     egui::Frame::new().inner_margin(Margin::same(8)).show(ui, |ui| {
-        ui.label(RichText::new(tr("An object can take its state from another ([varparent]): a signal head shows a light of its crossing's program, a stop's display its stop.", "Объект может брать состояние от другого ([varparent]): светофор показывает сигнал программы своего перекрёстка, табло остановки — свою остановку.")).small().color(pal().text_dim));
+        ui.label(RichText::new(tr("An object can take its state from another ([varparent]): a signal head shows a light of its crossing's program, a stop's display its stop.", "Объект может брать состояние от другого ([varparent]): светофор показывает сигнал программы своего перекрёстка, табло остановки: свою остановку.")).small().color(pal().text_dim));
         match (&parent, linked) {
             (Some((pid, at, name)), _) => {
                 ui.horizontal_wrapped(|ui| {
@@ -1556,7 +1630,7 @@ pub fn link_group_section(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
                 // (from different ones: each object's own panel names its own)
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(tr("Takes its state from", "Берёт состояние от")).color(pal().text_dim));
-                    ui.label(RichText::new("—").color(pal().text_dim));
+                    ui.label(RichText::new("-").color(pal().text_dim));
                 });
             }
         }

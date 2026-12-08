@@ -25,6 +25,25 @@ fn echo_of_out_of_memory(message: &str) -> bool {
     RAN_OUT_ONCE.load(std::sync::atomic::Ordering::Relaxed) && message.contains("is invalid")
 }
 
+/// A buffer holding `contents`, in place of wgpu's `create_buffer_init`. That one maps the new
+/// buffer and writes into it, and mapping a buffer whose creation failed (the graphics memory
+/// ran out, the device was lost) is a panic wgpu does not pass to the error handler: the editor
+/// closed with "Buffer with 'material' label is invalid". Written through the queue, a failed
+/// buffer is only one more error the handler passes over, and what it held is not drawn.
+pub fn buffer_with(device: &wgpu::Device, queue: &wgpu::Queue, label: &str, contents: &[u8], usage: wgpu::BufferUsages) -> wgpu::Buffer {
+    // (the queue writes whole 4-byte words; a buffer is never empty, as with create_buffer_init)
+    let size = (contents.len() as u64).next_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT).max(wgpu::COPY_BUFFER_ALIGNMENT);
+    let buf = device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage: usage | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+    if contents.len() as u64 == size {
+        queue.write_buffer(&buf, 0, contents);
+    } else if !contents.is_empty() {
+        let mut padded = contents.to_vec();
+        padded.resize(size as usize, 0);
+        queue.write_buffer(&buf, 0, &padded);
+    }
+    buf
+}
+
 pub struct Gpu {
     /// The window's surface (none for pictures drawn without a window: the MCP `shot`).
     pub surface: Option<wgpu::Surface<'static>>,

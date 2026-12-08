@@ -9,13 +9,14 @@ struct TileU {
 
 struct Ground {
     // per layer: texture repeats per tile, detail repeats, 0, 0
-    layers: array<vec4<f32>, 9>,
+    layers: array<vec4<f32>, 64>,
     count: vec4<f32>,
 };
 
 @group(1) @binding(0) var<uniform> tile: TileU;
-@group(1) @binding(1) var mask_a: texture_2d<f32>;
-@group(1) @binding(2) var mask_b: texture_2d<f32>;
+// the paint masks, four layers a page (r g b a: layers 1-4, 5-8, …); as many pages as the
+// tile's highest painted layer needs
+@group(1) @binding(1) var masks: texture_2d_array<f32>;
 @group(1) @binding(3) var mask_sampler: sampler;
 // where the ground is cut away under roads and junctions (alpha 0; row 0 is the south edge)
 @group(1) @binding(4) var cut: texture_2d<f32>;
@@ -40,6 +41,7 @@ struct VsOut {
     @location(1) local: vec2<f32>,
     @location(2) normal: vec3<f32>,
     @location(3) world: vec2<f32>,
+    @location(4) height: f32,
 };
 
 @vertex
@@ -51,6 +53,7 @@ fn vs(v: VsIn) -> VsOut {
     o.local = v.pos.xy;
     o.normal = v.normal;
     o.world = world.xy;
+    o.height = v.pos.z;
     return o;
 }
 
@@ -62,6 +65,44 @@ fn layer(i: i32, uv: vec2<f32>) -> vec3<f32> {
     return c * mix(vec3<f32>(1.0), d, 0.85);
 }
 
+// The colour band by height: green low, yellow, brown, pale high.
+fn height_band(t: f32) -> vec3<f32> {
+    let a = vec3<f32>(0.22, 0.55, 0.25);
+    let b = vec3<f32>(0.93, 0.85, 0.38);
+    let c = vec3<f32>(0.62, 0.38, 0.2);
+    let d = vec3<f32>(0.95, 0.94, 0.92);
+    if (t < 0.33) {
+        return mix(a, b, t / 0.33);
+    }
+    if (t < 0.66) {
+        return mix(b, c, (t - 0.33) / 0.33);
+    }
+    return mix(c, d, (t - 0.66) / 0.34);
+}
+
+// Contour lines every `g.contour.x` metres of height, every fifth one thicker, about a
+// pixel wide however far off; where they crowd closer than a few pixels the thin ones fade.
+fn contour_lines(base: vec3<f32>, h: f32) -> vec3<f32> {
+    var col = base;
+    let s = g.contour.x;
+    if (g.contour.y > 0.5) {
+        let t = clamp((h - g.contour.z) / max(g.contour.w - g.contour.z, 0.01), 0.0, 1.0);
+        col = mix(col, height_band(t), 0.45);
+    }
+    let f = h / s;
+    let n = round(f);
+    let major = abs(n - 5.0 * round(n / 5.0)) < 0.5;
+    let fw = max(fwidth(f), 1e-5);
+    // (how far from the line, in pixels)
+    let px = abs(f - n) / fw;
+    let half = select(0.55, 1.2, major);
+    let line = 1.0 - smoothstep(half, half + 1.0, px);
+    // (lines closer than about four pixels: the thin ones go, the thick ones later)
+    let crowd = select(1.0 - smoothstep(0.12, 0.3, fw), 1.0 - smoothstep(0.5, 1.0, fw), major);
+    let strength = select(0.55, 0.85, major) * crowd;
+    return mix(col, vec3<f32>(0.16, 0.1, 0.05), line * strength);
+}
+
 @fragment
 fn fs(i: VsOut) -> @location(0) vec4<f32> {
     let ts = g.grid.x;
@@ -69,14 +110,16 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     // (masks: row 0 is the north edge)
     let muv = vec2<f32>(uv.x, 1.0 - uv.y);
     let keep = textureSample(cut, mask_sampler, uv).a;
-    let ma = textureSample(mask_a, mask_sampler, muv);
-    let mb = textureSample(mask_b, mask_sampler, muv);
     let n_layers = i32(ground.count.x);
+    let pages = i32(textureNumLayers(masks));
     var c = layer(0, uv);
-    var masks = array<f32, 8>(ma.r, ma.g, ma.b, ma.a, mb.r, mb.g, mb.b, mb.a);
-    for (var k = 1; k < 9; k = k + 1) {
-        if (k < n_layers) {
-            c = mix(c, layer(k, uv), masks[k - 1]);
+    for (var page = 0; page < pages; page = page + 1) {
+        let m = textureSample(masks, mask_sampler, muv, page);
+        for (var ch = 0; ch < 4; ch = ch + 1) {
+            let k = 1 + page * 4 + ch;
+            if (k < n_layers) {
+                c = mix(c, layer(k, uv), m[ch]);
+            }
         }
     }
     let sat = textureSample(imagery, imagery_sampler, muv);
@@ -96,6 +139,9 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
         let w = fwidth(i.world.x) * 1.2;
         let line = 1.0 - smoothstep(0.0, w * 1.5, min(f.x, f.y));
         col = mix(col, vec3<f32>(1.0, 1.0, 1.0), line * 0.35);
+    }
+    if (g.contour.x > 0.0) {
+        col = contour_lines(col, i.height);
     }
     if (tile.flags.x > 0.5) {
         col = mix(col, vec3<f32>(0.96, 0.5, 0.19), 0.25);

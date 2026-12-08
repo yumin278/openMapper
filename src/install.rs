@@ -14,7 +14,8 @@ pub fn openomsi_data_dir() -> PathBuf {
     home().join(".openomsi")
 }
 
-fn home() -> PathBuf {
+/// The user's home folder (HOME, or USERPROFILE on Windows).
+pub(crate) fn home() -> PathBuf {
     std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
@@ -49,9 +50,6 @@ pub struct Prefs {
     /// Maps opened lately, newest first (global.cfg paths).
     #[serde(default)]
     pub recent: Vec<String>,
-    /// Show the welcome hints.
-    #[serde(default)]
-    pub hints_seen: bool,
     /// The Getting started guide does not open by itself for a new map.
     #[serde(default)]
     pub guide_off: bool,
@@ -84,10 +82,18 @@ pub struct Prefs {
     /// editor (None: not asked yet; the default is off).
     #[serde(default)]
     pub tile_streaming: Option<bool>,
+    /// The open map is not read in again by itself when another program changes its files
+    /// (File > Reload from disk still does it).
+    #[serde(default)]
+    pub map_watch_off: bool,
+    /// The catalogue and the models are not read in again by themselves when files of the
+    /// content folder or the installation change.
+    #[serde(default)]
+    pub content_watch_off: bool,
     /// How many tiles one window of streaming holds (0: 100).
     #[serde(default)]
     pub stream_tiles: u32,
-    /// How fast and sensitive the camera is (View > Controls).
+    /// How fast and sensitive the camera is (Help > Controls).
     #[serde(default)]
     pub cam_tune: crate::camera::Tuning,
     /// The graphics API: "" (the best the system has), "dx12", "vulkan", "metal" or "gl"
@@ -133,6 +139,15 @@ pub struct Prefs {
     pub path_walk: String,
     #[serde(default = "default_on")]
     pub path_follow_lane_kind: bool,
+    /// The Objects tool's plant brush settings and chosen plant mix, as they were left.
+    #[serde(default)]
+    pub plant: PlantSettings,
+    /// Sets of path rules kept under a name, to put on other roads (`crate::path_rules`).
+    #[serde(default)]
+    pub rule_presets: Vec<crate::path_rules::Preset>,
+    /// The top bar's buttons (Quick Actions) and their named layouts.
+    #[serde(default)]
+    pub quick: crate::quick::QuickBar,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -150,6 +165,43 @@ impl AssetsLayout {
         let [x, y, w, h] = self.rect?;
         (x.is_finite() && y.is_finite() && w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0)
             .then(|| egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(w, h)))
+    }
+}
+
+/// The Objects tool's plant brush settings and selected mix, kept between runs.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlantSettings {
+    #[serde(default)]
+    pub mix: Vec<String>,
+    #[serde(default = "default_plant_spacing")]
+    pub spacing: f64,
+    #[serde(default = "default_plant_radius")]
+    pub radius: f32,
+    #[serde(default)]
+    pub area: bool,
+    #[serde(default)]
+    pub erase: bool,
+    /// The brush's options (falloff, turns, sizes, where it may not go…).
+    #[serde(default)]
+    pub opts: crate::scatter::Options,
+    #[serde(default)]
+    pub line: bool,
+    /// The brushes kept under a name (None: never kept any, the starter ones are offered).
+    #[serde(default)]
+    pub presets: Option<Vec<crate::scatter::Preset>>,
+}
+
+fn default_plant_spacing() -> f64 {
+    6.0
+}
+
+fn default_plant_radius() -> f32 {
+    25.0
+}
+
+impl Default for PlantSettings {
+    fn default() -> Self {
+        Self { mix: Vec::new(), spacing: 6.0, radius: 25.0, area: false, erase: false, opts: Default::default(), line: false, presets: None }
     }
 }
 
@@ -180,6 +232,12 @@ pub struct SnapBar {
     pub angle: bool,
     #[serde(default = "default_angle_step")]
     pub angle_step: f64,
+    /// Degrees a rotation field turns by for each pixel it is dragged (#166).
+    #[serde(default = "default_rot_drag")]
+    pub rot_drag: f64,
+    /// How far (m) from a road Auto-Align pulls an object to it.
+    #[serde(default = "default_align_reach")]
+    pub align_reach: f64,
 }
 
 fn default_on() -> bool {
@@ -194,9 +252,20 @@ fn default_angle_step() -> f64 {
     15.0
 }
 
+/// 25 m: what Auto-Align reached before it could be set.
+pub fn default_align_reach() -> f64 {
+    25.0
+}
+
+/// 0.05° a pixel: 0.01 (0.3.0 and 0.3.1) made a turn of 90° a drag across the screen ten
+/// times over (#166); 0.5 (before) made a fine turn hard to hit.
+pub fn default_rot_drag() -> f64 {
+    0.05
+}
+
 impl Default for SnapBar {
     fn default() -> Self {
-        Self { auto_align: true, auto_adapt: true, auto_junction: true, auto_switch: true, auto_terrain: true, surface: false, knife: false, ruler: false, grid: false, grid_step: 1.0, angle: false, angle_step: 15.0 }
+        Self { auto_align: true, auto_adapt: true, auto_junction: true, auto_switch: true, auto_terrain: true, surface: false, knife: false, ruler: false, grid: false, grid_step: 1.0, angle: false, angle_step: 15.0, rot_drag: default_rot_drag(), align_reach: default_align_reach() }
     }
 }
 
@@ -239,11 +308,11 @@ pub const DEFAULT_PATH_WALK: &str = "Splines\\invis_sidewalk.sli";
 
 impl Default for Prefs {
     fn default() -> Self {
+        // (everything at its own default, but the fork's AI path setting, which is on)
         Self {
             omsi_root: Default::default(),
             language: Default::default(),
             recent: Default::default(),
-            hints_seen: Default::default(),
             guide_off: Default::default(),
             favourites: Default::default(),
             recent_assets: Default::default(),
@@ -269,6 +338,11 @@ impl Default for Prefs {
             path_car: Default::default(),
             path_walk: Default::default(),
             path_follow_lane_kind: true,
+            content_watch_off: Default::default(),
+            map_watch_off: Default::default(),
+            plant: Default::default(),
+            rule_presets: Default::default(),
+            quick: Default::default(),
         }
     }
 }
@@ -550,6 +624,16 @@ fn friendly_name(cfg: &Path) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Settings saved before #166 turn rotation fields 0.05° a pixel, not 0.01 (or 0).
+    #[test]
+    fn rotation_fields_drag_at_a_twentieth_of_a_degree_unless_set() {
+        let old: SnapBar = serde_json::from_str(r#"{"auto_align":true,"angle_step":15.0}"#).unwrap();
+        assert!((old.rot_drag - 0.05).abs() < 1e-12);
+        assert!((SnapBar::default().rot_drag - 0.05).abs() < 1e-12);
+        let set: SnapBar = serde_json::from_str(r#"{"rot_drag":0.5}"#).unwrap();
+        assert!((set.rot_drag - 0.5).abs() < 1e-12);
+    }
+
     #[test]
     fn a_window_moved_comes_back_where_it_was_left() {
         let frame = |ctx: &egui::Context, at: Option<egui::Pos2>| {
@@ -603,5 +687,50 @@ mod tests {
         assert_eq!(p.last_view(Path::new("b")), None);
         assert_eq!(p.last_view(Path::new("c")), None);
         assert_eq!(p.last_view(Path::new("d")), Some([1.0, 2.0, 3.0, 20.0, 89.5, 8000.0]));
+    }
+
+    #[test]
+    fn plant_mix_multi_select_and_prefs_roundtrip() {
+        let mut ed = crate::editor::Editor::default();
+        ed.plant_brush = true;
+        ed.object_type = Some("Sceneryobjects\\Trees\\tree_a.sco".into());
+        // Shift+click second object keeps the first and adds the second
+        ed.toggle_plant_mix("Sceneryobjects\\Trees\\tree_b.sco");
+        assert_eq!(ed.plant_mix.len(), 2);
+        ed.toggle_plant_mix("Sceneryobjects\\Trees\\tree_c.sco");
+        assert_eq!(ed.plant_mix.len(), 3);
+        // Shift+click an already chosen object removes it
+        ed.toggle_plant_mix("Sceneryobjects\\Trees\\tree_b.sco");
+        assert_eq!(ed.plant_mix, vec!["Sceneryobjects\\Trees\\tree_a.sco", "Sceneryobjects\\Trees\\tree_c.sco"]);
+        ed.plant_spacing = 12.5;
+        ed.brush_radius = 42.0;
+        ed.plant_area = true;
+
+        let mut prefs = Prefs::default();
+        prefs.plant = ed.plant_settings(&prefs.plant);
+        let json = serde_json::to_string(&prefs).unwrap();
+        let loaded: Prefs = serde_json::from_str(&json).unwrap();
+
+        let mut ed2 = crate::editor::Editor::default();
+        ed2.apply_plant_settings(&loaded.plant);
+        assert_eq!(ed2.plant_mix, ed.plant_mix);
+        assert!((ed2.plant_spacing - 12.5).abs() < 1e-6);
+        assert!((ed2.brush_radius - 42.0).abs() < 1e-6);
+        assert!(ed2.plant_area);
+        // the brush's options and presets come back too; prefs of 0.3.2 read with defaults
+        ed.scatter.falloff = 0.9;
+        ed.scatter.erase = crate::scatter::EraseScope::Everything;
+        ed.plant_presets.retain(|p| p.name.is_empty());
+        let mut prefs = Prefs::default();
+        prefs.plant = ed.plant_settings(&prefs.plant);
+        let loaded: Prefs = serde_json::from_str(&serde_json::to_string(&prefs).unwrap()).unwrap();
+        let mut ed3 = crate::editor::Editor::default();
+        ed3.apply_plant_settings(&loaded.plant);
+        assert_eq!(ed3.scatter, ed.scatter);
+        assert!(ed3.plant_presets.is_empty());
+        let old: PlantSettings = serde_json::from_str(r#"{"mix":["a.sco"],"spacing":5.0,"radius":20.0,"area":false,"erase":false}"#).unwrap();
+        ed3.apply_plant_settings(&old);
+        assert_eq!(ed3.scatter, crate::scatter::Options::default());
+        assert_eq!(ed3.plant_presets.len(), crate::scatter::starter_presets().len());
     }
 }

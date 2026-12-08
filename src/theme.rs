@@ -74,7 +74,6 @@ pub struct Palette {
     /// as the 3D view does, so lanes and the colours of roads read the same on them: their
     /// ground and the text written on it.
     pub view: Color32,
-    pub view_text: Color32,
     pub view_text_dim: Color32,
     /// Behind controls that float over the 3D view (the overview map, the 2D / 3D switch).
     pub overlay: Color32,
@@ -122,7 +121,6 @@ pub const DARK: Palette = Palette {
     earth_line: Color32::from_rgb(130, 110, 80),
     thumb: Color32::from_gray(40),
     view: Color32::from_rgb(32, 36, 33),
-    view_text: Color32::from_gray(200),
     view_text_dim: Color32::from_gray(140),
     overlay: Color32::from_rgba_premultiplied(17, 18, 21, 220),
     shadow: Color32::from_black_alpha(110),
@@ -171,7 +169,6 @@ pub const LIGHT: Palette = Palette {
     earth_line: Color32::from_rgb(168, 140, 100),
     thumb: Color32::from_rgb(225, 227, 232),
     view: Color32::from_rgb(44, 49, 45),
-    view_text: Color32::from_gray(215),
     view_text_dim: Color32::from_gray(160),
     overlay: Color32::from_rgba_premultiplied(214, 215, 218, 235),
     shadow: Color32::from_black_alpha(40),
@@ -334,7 +331,6 @@ mod tests {
                 assert!(contrast(c, p.panel) >= 3.0, "{c:?} (light: {})", p.light);
             }
             assert!(contrast(p.ink, p.canvas) >= 7.0);
-            assert!(contrast(p.view_text, p.view) >= 7.0);
             assert!(contrast(p.view_text_dim, p.view) >= 4.5);
         }
     }

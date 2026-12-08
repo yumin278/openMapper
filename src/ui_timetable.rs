@@ -6,13 +6,14 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 
-use egui::{Color32, RichText, Sense, Vec2};
+use egui::{Color32, RichText, Vec2};
 use glam::DVec3;
 use omsi_timetable::{Line, Tour, TourTrip, Trip};
 
 use crate::doc::{Document, Sel, TileKey};
 use crate::editor::{Editor, Tool};
 use crate::i18n::tr;
+use crate::ui::{small_button, check_line as check};
 use crate::icons::{self, Icon};
 use crate::install::Roots;
 use crate::render::FrameExtras;
@@ -555,10 +556,6 @@ fn line_trips(tt: &Timetable, line: &Line) -> Vec<String> {
     out
 }
 
-fn small_button(ui: &mut egui::Ui, icon: Icon, hint: &str) -> bool {
-    ui.add(egui::Button::new(icon.text(16.0)).frame(false).min_size(Vec2::new(20.0, 20.0))).on_hover_text(hint).clicked()
-}
-
 fn other_trip_uses_id(trip: &Trip, current: &str, id: i64) -> bool {
     !trip.name.eq_ignore_ascii_case(current) && trip.stations_legacy.is_empty() && trip.stations.contains(&id)
 }
@@ -651,17 +648,6 @@ fn open_text_file(path: &std::path::Path) -> std::io::Result<()> {
     editor.arg(path).spawn().map(|_| ())
 }
 
-/// A check box like the rest of the interface's.
-fn check(ui: &mut egui::Ui, on: bool, text: &str) -> bool {
-    let galley = egui::WidgetText::from(text).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Button);
-    let size = Vec2::new(24.0 + galley.size().x, galley.size().y.max(20.0));
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let vis = ui.style().interact(&resp);
-    let col = if on { pal().accent } else { vis.fg_stroke.color };
-    icons::paint(ui.painter(), if on { Icon::CheckOn } else { Icon::CheckOff }, egui::pos2(rect.left() + 9.0, rect.center().y), 20.0, col);
-    ui.painter().galley(egui::pos2(rect.left() + 24.0, rect.center().y - galley.size().y * 0.5), galley, vis.text_color());
-    resp.clicked()
-}
 
 /// A label with an icon in a colour.
 fn coloured(mut job: egui::text::LayoutJob, c: Color32) -> egui::text::LayoutJob {
@@ -1095,25 +1081,23 @@ impl TimetableUi {
         }
         self.destination_line_separator = destination_line_separator.to_owned();
         self.roots = roots.map(|r| vec![r.content.clone(), r.omsi.clone()]);
-        {
-            let doc = ed.doc.as_ref().unwrap();
-            self.ensure_net(doc, roots);
-        }
-        self.reroute(ed.doc.as_mut().unwrap());
+        let Some(doc) = ed.doc.as_mut() else { return };
+        self.ensure_net(doc, roots);
+        self.reroute(doc);
         if let Some(w) = self.want_line.take() {
-            let tt = &ed.doc.as_ref().unwrap().timetable;
+            let tt = &doc.timetable;
             let l = tt.lines.iter().find(|l| l.name.eq_ignore_ascii_case(&w)).or(tt.lines.first()).map(|l| l.name.clone());
             self.select_line(tt, l);
             self.tour = tt.lines.iter().find(|l| Some(&l.name) == self.line.as_ref()).filter(|l| !l.tours.is_empty()).map(|_| 0);
         }
         if (self.replace_id.is_some() || self.insert_before.is_some())
-            && !self.all_trips && !self.line.as_ref().is_some_and(|name| ed.doc.as_ref().unwrap().timetable.lines.iter().any(|l| &l.name == name))
+            && !self.all_trips && !self.line.as_ref().is_some_and(|name| doc.timetable.lines.iter().any(|l| &l.name == name))
         {
             self.clear_stop_edits();
         }
         // (what it was before this frame's edits, for undo)
-        let before = ed.doc.as_ref().unwrap().timetable.clone();
-        let traffic_before = ed.doc.as_ref().unwrap().traffic.clone();
+        let before = doc.timetable.clone();
+        let traffic_before = doc.traffic.clone();
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.clear_stop_edits();
         }
@@ -1139,7 +1123,7 @@ impl TimetableUi {
         if ed.pick_mode && ed.tool != Tool::Select {
             ed.set_tool(Tool::Select);
         }
-        let doc = ed.doc.as_ref().unwrap();
+        let Some(doc) = ed.doc.as_ref() else { return };
         if doc.timetable.type2_converted.len() > before.type2_converted.len() {
             let traffic = (traffic_before != doc.traffic).then_some(traffic_before);
             ed.history.push_snapshot(type2_conversion_label(), crate::history::Snapshot { timetable: Some(before), traffic, ..Default::default() });
@@ -1390,7 +1374,7 @@ impl TimetableUi {
                     let mut names: Vec<String> = doc.timetable.lines.iter().map(|l| l.name.clone()).collect();
                     names.sort_by_key(|n| (n.len(), n.to_lowercase()));
                     if names.is_empty() {
-                        ui.label(RichText::new(tr("No lines yet.", "Линий пока нет.")).color(pal().text_dim));
+                        ui.label(RichText::new(tr("No lines yet: New line below makes one.", "Линий пока нет: «Новая линия» ниже создаёт её.")).color(pal().text_dim));
                     }
                     for n in names {
                         let on = self.line.as_deref() == Some(&n);
@@ -1580,7 +1564,7 @@ impl TimetableUi {
         }
         let trips = line_trips(&doc.timetable, &doc.timetable.lines[li]);
         if self.tours_tab {
-            ui.label(RichText::new(tr("A tour is one bus's day: the trips it drives, one after the other, and when each leaves.", "Выход — день одного автобуса: рейсы, которые он едет друг за другом, и время отправления каждого.")).small().color(pal().text_dim));
+            ui.label(RichText::new(tr("A tour is one bus's day: the trips it drives, one after the other, and when each leaves.", "Выход: день одного автобуса: рейсы, которые он едет друг за другом, и время отправления каждого.")).small().color(pal().text_dim));
             self.holidays_panel(ui, &mut doc.timetable);
             ui.add_space(4.0);
             self.tours_panel(ui, doc, li, &trips);
@@ -1605,7 +1589,7 @@ impl TimetableUi {
             }
             let can_back = self.trip.as_ref().and_then(|t| doc.timetable.trip(t)).map(|t| t.stations.len() >= 2).unwrap_or(false);
             if ui.add_enabled(can_back, egui::Button::new(icons::labelled(Icon::Swap, tr("Make the way back", "Сделать обратный")))).on_hover_text(tr("A new trip with the same stops the other way round", "Новый рейс с теми же остановками в обратном порядке")).clicked() {
-                let src = doc.timetable.trip(self.trip.as_ref().unwrap()).unwrap().clone();
+                let Some(src) = self.trip.as_ref().and_then(|t| doc.timetable.trip(t)).cloned() else { return };
                 let mut stops = src.stations.clone();
                 stops.reverse();
                 let terminus = stops.last().map(|id| self.stop_name(&doc.timetable, *id)).unwrap_or_default();
@@ -1678,13 +1662,17 @@ impl TimetableUi {
             ui.label(tr("Destination sign", "Табличка"));
             let mut term = t.terminus.clone();
             if ui.add(egui::TextEdit::singleline(&mut term).desired_width(160.0)).changed() {
-                tt.trip_mut(&name).unwrap().terminus = term;
+                if let Some(tm) = tt.trip_mut(&name) {
+                    tm.terminus = term;
+                }
                 tt.touch_trip(&name);
             }
             ui.label(tr("Line", "Линия")).on_hover_text(tr("The line number the trip shows; the line of this number lists it among its trips", "Номер линии, который показывает рейс; линия с этим номером показывает его среди своих рейсов"));
             let mut l = t.line.clone();
             if ui.add(egui::TextEdit::singleline(&mut l).desired_width(60.0)).changed() {
-                tt.trip_mut(&name).unwrap().line = l;
+                if let Some(tm) = tt.trip_mut(&name) {
+                    tm.line = l;
+                }
                 tt.touch_trip(&name);
             }
             if ui.button(tr("Prefix destination with line number", "Добавить номер линии перед пунктом назначения")).clicked() {
@@ -1872,7 +1860,7 @@ impl TimetableUi {
             }
         }
         if n == 0 {
-            ui.label(RichText::new(tr("No stops yet.", "Остановок пока нет.")).color(pal().text_dim));
+            ui.label(RichText::new(tr("No stops yet: Pick stops on the map, or Add stop… below.", "Остановок пока нет: «Выбрать на карте» или «Добавить…» ниже.")).color(pal().text_dim));
         }
         ui.horizontal(|ui| {
             let label = if self.picking { tr("Done picking", "Готово") } else { tr("Pick stops on the map", "Выбрать на карте") };
@@ -1917,7 +1905,7 @@ impl TimetableUi {
         }
         if changed {
             let terminus = stations.last().map(|id| self.stop_name(tt, *id));
-            let tm = tt.trip_mut(&name).unwrap();
+            let Some(tm) = tt.trip_mut(&name) else { return };
             // (the sign follows the last stop while it showed the last stop's name)
             if let Some(term) = terminus {
                 let old_last = t.stations.last().map(|id| self.stop_name_raw(id));

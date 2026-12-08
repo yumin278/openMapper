@@ -429,7 +429,8 @@ impl AssetBrowser {
     #[allow(clippy::too_many_arguments)]
     fn cell(&mut self, ui: &mut egui::Ui, a: &Asset, cell: Vec2, ed: &mut Editor, thumbs: &HashMap<String, Option<Thumb>>, wanted: &mut Vec<(String, bool)>, actions: &mut Vec<Action>) {
         let (rect, resp) = ui.allocate_exact_size(cell, Sense::click_and_drag());
-        let on = self.picked.as_deref().map(|p| p.eq_ignore_ascii_case(&a.rel)).unwrap_or(false);
+        let in_mix = ed.tool == Tool::Objects && ed.plant_brush && a.kind == Kind::Object && ed.plant_mix.iter().any(|m| m.eq_ignore_ascii_case(&a.rel));
+        let on = in_mix || self.picked.as_deref().map(|p| p.eq_ignore_ascii_case(&a.rel)).unwrap_or(false);
         let bg = if on { pal().selection } else if resp.hovered() { pal().hover } else { pal().field };
         ui.painter().rect_filled(rect.shrink(2.0), CornerRadius::same(4), bg);
         let img = Rect::from_min_size(rect.min + Vec2::new(4.0, 4.0), Vec2::splat(self.size));
@@ -460,9 +461,19 @@ impl AssetBrowser {
             // picks, a double click uses. The first click of a double click picks too, which is
             // harmless to repeat; the button in the details stays for re-arming.
             self.picked = Some(a.rel.clone());
-            pick_asset(ed, a);
+            if ed.tool == Tool::Objects && ed.plant_brush && a.kind == Kind::Object {
+                if ui.input(|i| i.modifiers.shift) {
+                    ed.toggle_plant_mix(&a.rel);
+                } else {
+                    ed.plant_mix.clear();
+                    ed.plant_mix.push(a.rel.clone());
+                    ed.object_type = Some(a.rel.clone());
+                }
+            } else {
+                pick_asset(ed, a);
+            }
         }
-        if resp.double_clicked() {
+        if resp.double_clicked() && !(ed.tool == Tool::Objects && ed.plant_brush && a.kind == Kind::Object) {
             use_asset(ed, a);
         }
         if resp.drag_started() && a.kind == Kind::Object {
@@ -472,6 +483,20 @@ impl AssetBrowser {
             if ui.button(icons::labelled(Icon::Star, tr("Favourite on / off", "Избранное вкл / выкл"))).clicked() {
                 actions.push(Action::ToggleFavourite(a.rel.clone()));
                 ui.close();
+            }
+            if a.kind == Kind::Object {
+                if ui.button(icons::labelled(Icon::Brush, tr("Spray it with the brush", "Распылять кистью"))).on_hover_text(tr("Paint it over the map with the mouse held down, scattered and turned at random (the Objects tool's spray brush)", "Рисуйте им по карте с зажатой кнопкой мыши: разбрасывается и поворачивается случайно (кисть-распылитель инструмента «Объекты»)")).clicked() {
+                    ed.spray_with(&a.rel, false);
+                    ui.close();
+                }
+                if ui.button(icons::labelled(Icon::Add, tr("Add to the spray mix", "Добавить в смесь распылителя"))).clicked() {
+                    ed.spray_with(&a.rel, true);
+                    ui.close();
+                }
+                if ui.button(icons::labelled(Icon::Image, tr("Textures and looks…", "Текстуры и образы…"))).clicked() {
+                    actions.push(Action::Retexture(Some(a.rel.clone())));
+                    ui.close();
+                }
             }
             if ui.button(icons::labelled(Icon::Folder, tr("Show in the file manager", "Показать в файловом менеджере"))).clicked() {
                 actions.push(Action::RevealAsset(a.rel.clone()));
@@ -520,6 +545,9 @@ impl AssetBrowser {
         let use_label = if a.kind == Kind::Spline { tr("Build with it", "Строить им") } else { tr("Place it", "Поставить") };
         if ui.button(icons::labelled(if a.kind == Kind::Spline { Icon::Road } else { Icon::Objects }, use_label)).clicked() {
             use_asset(ed, a);
+        }
+        if a.kind == Kind::Object && ui.button(icons::labelled(Icon::Brush, tr("Spray it with the brush", "Распылять кистью"))).on_hover_text(tr("Shift+click more assets in the grid to spray a mix", "Shift+клик по другим ассетам в сетке — распылять смесь")).clicked() {
+            ed.spray_with(&a.rel, false);
         }
         let starred = favourites.iter().any(|f| f.eq_ignore_ascii_case(&a.rel));
         if ui.button(icons::labelled(Icon::Star, if starred { tr("Remove from favourites", "Убрать из избранного") } else { tr("Add to favourites", "В избранное") })).clicked() {
