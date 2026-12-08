@@ -75,15 +75,14 @@ impl App {
         {
             return;
         }
-        // (the same N, on the map itself: a spline is selected and the roads tool is not the
-        // one in hand, so a piece is carried on from its end instead of a new object)
+        // N first arms the explicitly picked catalogue road. Otherwise retain the existing
+        // shortcut that continues a selected map spline, and finally the new-object command.
         if !self.crossing.open
             && code == Some(KeyCode::KeyN)
             && !self.keys.ctrl
             && !self.keys.alt
             && !self.keys.shift
-            && !(self.ed.tool == Tool::Select && self.ed.road_pick_active)
-            && self.ed.continue_spline()
+            && (self.ed.arm_picked_road() || self.ed.continue_spline())
         {
             return;
         }

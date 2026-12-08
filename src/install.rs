@@ -645,6 +645,18 @@ mod tests {
     }
 
     #[test]
+    fn road_workflow_settings_are_backward_compatible_and_persisted() {
+        let old: SnapBar = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.min_road_radius, crate::roads::MIN_RADIUS);
+        let mut prefs = Prefs::default();
+        prefs.snap.min_road_radius = 2.5;
+        prefs.hidden_road_folders.push("marcel".into());
+        let restored: Prefs = serde_json::from_str(&serde_json::to_string(&prefs).unwrap()).unwrap();
+        assert_eq!(restored.snap.min_road_radius, 2.5);
+        assert_eq!(restored.hidden_road_folders, vec!["marcel"]);
+    }
+
+    #[test]
     fn a_window_moved_comes_back_where_it_was_left() {
         let frame = |ctx: &egui::Context, at: Option<egui::Pos2>| {
             let _ = ctx.run_ui(egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0))), ..Default::default() }, |ui| {

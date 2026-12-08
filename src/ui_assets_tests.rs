@@ -368,3 +368,35 @@ fn latest_asset_pick_distinguishes_roads_from_objects() {
     pick_asset(&mut ed, &asset(Kind::Object, "Sceneryobjects\\a.sco", Category::Objects, (0, 0, 0)));
     assert!(!ed.road_pick_active);
 }
+
+#[test]
+fn choosing_a_catalogue_road_arms_only_when_requested() {
+    let mut ed = Editor::default();
+    let a = asset(Kind::Spline, "Splines\\r.sli", Category::Roads, (1, 1, 0));
+    pick_asset(&mut ed, &a);
+    assert_eq!(ed.tool, Tool::Select);
+    assert!(ed.arm_picked_road());
+    assert_eq!(ed.tool, Tool::Roads);
+    assert_eq!(ed.road_type.as_deref(), Some(a.rel.as_str()));
+    ed.set_tool(Tool::Select);
+    assert!(ed.arm_picked_road(), "the chosen type remains available after leaving drawing");
+    ed.set_tool(Tool::Select);
+    pick_asset(&mut ed, &asset(Kind::Object, "Sceneryobjects\\a.sco", Category::Objects, (0, 0, 0)));
+    assert!(!ed.arm_picked_road());
+    assert_eq!(ed.tool, Tool::Select);
+}
+
+#[test]
+fn hidden_road_folders_change_the_catalogue_not_the_library() {
+    let mut lib = Library::default();
+    let mut a = asset(Kind::Spline, "Splines\\A\\r.sli", Category::Roads, (1, 1, 0));
+    a.dir = "A".into();
+    let mut b = asset(Kind::Spline, "Splines\\B\\r.sli", Category::Roads, (1, 1, 0));
+    b.dir = "B".into();
+    lib.assets.extend([a, b]);
+    let browser = AssetBrowser { show: Show::Splines, ..Default::default() };
+    let cache = browser.build_cache(1, &lib, &[], &[], &["a".into()]);
+    assert_eq!(cache.items, vec![1]);
+    assert_eq!(lib.assets.len(), 2);
+    assert_eq!(browser.build_cache(2, &lib, &[], &[], &[]).items, vec![0, 1]);
+}

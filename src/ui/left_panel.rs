@@ -151,7 +151,7 @@ fn tool_body(
             crate::ui_geo::tiles_panel(ui, &mut st.geo);
         }),
         Tool::Select => {
-            // (two tabs: the tools, and everything on the map by folder)
+            // Tools, map objects, and the road catalogue without arming drawing.
             ui.horizontal(|ui| {
                 if ui.add(egui::Button::new(icons::labelled(Icon::Select, tr("Tools", "Инструменты"))).selected(!st.outliner.open && !st.road_catalogue).min_size(Vec2::new(0.0, 26.0))).clicked() {
                     st.outliner.open = false;
@@ -193,6 +193,7 @@ fn tool_body(
 
 pub(crate) fn show_road_catalogue(st: &mut UiState, ed: &mut Editor) {
     ed.set_tool(Tool::Select);
+    ed.xform = crate::editor::Xform::Select;
     st.road_catalogue = true;
     st.outliner.open = false;
     ed.road_pick_active = true;
@@ -359,20 +360,22 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
         if ui.button(icons::labelled(Icon::Road, tr("Road types and junctions…", "Типы дорог и перекрёстки…"))).clicked() {
             actions.push(Action::RoadTypes);
         }
-        check(ui, &mut ed.follow_ground, tr("Shape the ground under the road", "Подгонять землю под дорогу"));
-        crate::ui_edit::road_options(ui, ed);
-        crate::ui_edit::pocket_options(ui, ed);
-        crate::ui_edit::fork_options(ui, ed);
-        crate::ui_crossing_insert::options(ui, ed);
-        crate::ui_multispline::tool_options(ui, ed, lib);
-        check(ui, &mut ed.keep_drawing, tr("Go on drawing from the end of the road just built", "Продолжать рисовать с конца построенной дороги"));
-        check(ui, &mut ed.snap_roads, tr("Join road ends, roads and junction pieces near the cursor", "Пристыковывать к концам дорог, дорогам и деталям перекрёстков у курсора"));
-        ui.label(RichText::new(tr("Hold Ctrl while drawing to join nothing. Cables, fences and footpaths never join roads or junctions.", "Удерживайте Ctrl при рисовании, чтобы ничего не присоединять. Кабели, заборы и тропы никогда не присоединяются к дорогам и перекрёсткам.")).small().color(pal().text_dim));
-        check(ui, &mut ed.auto_junctions, tr("Make junctions where roads meet", "Делать перекрёстки, где дороги встречаются"));
-        if ui.button(icons::labelled(Icon::Junction, tr("Complex junction editor…", "Редактор сложных перекрёстков…"))).on_hover_text(tr("A junction made to measure where roads meet: its arms, rounded corners, zebra crossings and stop lines, with every lane joined", "Перекрёсток по мерке там, где сходятся дороги: въезды, скруглённые углы, зебры и стоп-линии, все полосы соединены")).clicked() {
-            actions.push(Action::ComplexJunctions);
-        }
-        check(ui, &mut ed.inherit_type, tr("Go on with the type of the road I start from", "Продолжать типом дороги, от которой начинаю"));
+        egui::CollapsingHeader::new(tr("Drawing options", "Параметры рисования")).id_salt("road drawing options").default_open(false).show(ui, |ui| {
+            check(ui, &mut ed.follow_ground, tr("Shape the ground under the road", "Подгонять землю под дорогу"));
+            crate::ui_edit::road_options(ui, ed);
+            crate::ui_edit::pocket_options(ui, ed);
+            crate::ui_edit::fork_options(ui, ed);
+            crate::ui_crossing_insert::options(ui, ed);
+            crate::ui_multispline::tool_options(ui, ed, lib);
+            check(ui, &mut ed.keep_drawing, tr("Go on drawing from the end of the road just built", "Продолжать рисовать с конца построенной дороги"));
+            check(ui, &mut ed.snap_roads, tr("Join road ends, roads and junction pieces near the cursor", "Пристыковывать к концам дорог, дорогам и деталям перекрёстков у курсора"));
+            ui.label(RichText::new(tr("Hold Ctrl while drawing to join nothing. Cables, fences and footpaths never join roads or junctions.", "Удерживайте Ctrl при рисовании, чтобы ничего не присоединять. Кабели, заборы и тропы никогда не присоединяются к дорогам и перекрёсткам.")).small().color(pal().text_dim));
+            check(ui, &mut ed.auto_junctions, tr("Make junctions where roads meet", "Делать перекрёстки, где дороги встречаются"));
+            if ui.button(icons::labelled(Icon::Junction, tr("Complex junction editor…", "Редактор сложных перекрёстков…"))).on_hover_text(tr("A junction made to measure where roads meet: its arms, rounded corners, zebra crossings and stop lines, with every lane joined", "Перекрёсток по мерке там, где сходятся дороги: въезды, скруглённые углы, зебры и стоп-линии, все полосы соединены")).clicked() {
+                actions.push(Action::ComplexJunctions);
+            }
+            check(ui, &mut ed.inherit_type, tr("Go on with the type of the road I start from", "Продолжать типом дороги, от которой начинаю"));
+        });
         let current = ed.road_type.as_deref().map(|r| lib.find(r).map(|a| a.name.clone()).unwrap_or_else(|| r.to_string()));
         ui.horizontal(|ui| {
             ui.label(RichText::new(tr("Building with:", "Строится:")).color(pal().text_dim));
@@ -506,10 +509,7 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
                 } else if kind == Kind::Spline {
                     ed.road_type = Some(a.rel.clone());
                     ed.road_pick_active = true;
-                    if resp.double_clicked() && logic.is_none() {
-                        st.road_catalogue = true;
-                        ed.set_tool(Tool::Roads);
-                    }
+
                 } else if ed.plant_brush && logic.is_none() {
                     ed.road_pick_active = false;
                     if shift {
@@ -529,6 +529,12 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
                     }
                 }
             }
+            if kind == Kind::Spline && logic.is_none() && resp.double_clicked() {
+                st.road_catalogue = true;
+                ed.road_pick_active = true;
+                ed.set_tool(Tool::Roads);
+                ed.road_type = Some(a.rel.clone());
+            }
             if on {
                 if let Some((rel, false)) = &ed.reveal {
                     if rel.eq_ignore_ascii_case(&a.rel) {
@@ -538,7 +544,7 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
                 }
             }
         };
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        egui::ScrollArea::vertical().id_salt(("catalogue scroll", kind == Kind::Spline, logic.is_some())).auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             if searching {
                 // a search lists what it finds, wherever it lies

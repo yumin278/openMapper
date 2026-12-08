@@ -90,10 +90,20 @@ pub fn road_folder_visible(hidden: &[String], a: &Asset) -> bool {
 
 /// One checkbox per actual folder, shared by both road catalogues.
 pub fn road_folder_controls(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
-    ui.menu_button(tr("Visible road folders", "Видимые папки дорог"), |ui| {
+    let r = ui.button(icons::labelled(Icon::Folder, tr("Visible road folders", "Видимые папки дорог")));
+    egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         let mut dirs: Vec<_> = lib.assets.iter().filter(|a| a.kind == Kind::Spline).map(|a| a.dir.as_str()).collect();
-        dirs.sort_by_key(|d| d.to_lowercase());
+        dirs.sort_by_key(|d| d.to_ascii_lowercase());
         dirs.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+        ui.horizontal(|ui| {
+            if ui.button(tr("Show all", "Показать все")).clicked() {
+                ed.hidden_road_folders.clear();
+            }
+            if ui.button(tr("Hide all", "Скрыть все")).clicked() {
+                ed.hidden_road_folders = dirs.iter().map(|d| d.to_ascii_lowercase()).collect();
+            }
+        });
+        ui.separator();
         egui::ScrollArea::vertical().id_salt("visible road folders").max_height(320.0).show(ui, |ui| {
             for dir in dirs {
                 let mut visible = !ed.hidden_road_folders.iter().any(|d| d.eq_ignore_ascii_case(dir));
@@ -101,7 +111,7 @@ pub fn road_folder_controls(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
                 if ui.checkbox(&mut visible, label).changed() {
                     ed.hidden_road_folders.retain(|d| !d.eq_ignore_ascii_case(dir));
                     if !visible {
-                        ed.hidden_road_folders.push(dir.to_lowercase());
+                        ed.hidden_road_folders.push(dir.to_ascii_lowercase());
                     }
                 }
             }
@@ -495,6 +505,7 @@ impl AssetBrowser {
             // harmless to repeat; the button in the details stays for re-arming.
             self.picked = Some(a.rel.clone());
             if ed.tool == Tool::Objects && ed.plant_brush && a.kind == Kind::Object {
+                ed.road_pick_active = false;
                 if ui.input(|i| i.modifiers.shift) {
                     ed.toggle_plant_mix(&a.rel);
                 } else {

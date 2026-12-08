@@ -1610,7 +1610,7 @@ impl Editor {
         if self.road_type.is_some() {
             self.set_tool(Tool::Roads);
         } else {
-            self.toast(tr("Pick a road type first", "Сначала выберите тип дороги"));
+            self.toast(tr("Pick a road type in the catalogue first", "Сначала выберите тип дороги в каталоге"));
         }
         true
     }
