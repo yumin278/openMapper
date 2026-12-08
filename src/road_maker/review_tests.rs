@@ -118,8 +118,9 @@ fn blank_footway_textures_inherit_the_default_or_omit_visual_profiles() {
                 match (advanced, with_texture) {
                     (false, false) => 1,
                     (false, true) => 5,
-                    (true, false) => 2,
-                    (true, true) => 6,
+                    // the roadway's two lanes are one flat, UV-continuous surface: one profile
+                    (true, false) => 1,
+                    (true, true) => 5,
                 }
             );
             if !with_texture {
