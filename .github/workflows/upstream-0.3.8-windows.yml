@@ -5,6 +5,7 @@ on:
     branches:
       - merge/upstream-0.3.8
       - feature/merge-upstream-0.3.8
+      - feature/road-drawing-workflow
   workflow_dispatch:
 
 permissions:
@@ -34,6 +35,10 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           key: windows-x64-upstream-0.3.8
+
+      - name: Test road drawing and catalogue
+        if: github.ref_name == 'feature/road-drawing-workflow' || github.ref_name == 'merge/upstream-0.3.8'
+        run: cargo test --release --locked
 
       - name: Build portable Windows x64 ZIP
         shell: pwsh

@@ -339,6 +339,7 @@ impl App {
         }
         // OPENMAPPER_MULTIPLAYER: File > Multiplayer open at the start
         app.ed.apply_snap_settings(app.prefs.snap);
+        app.ed.hidden_road_folders = app.prefs.hidden_road_folders.clone();
         app.ui.quick = app.prefs.quick.clone();
         // OPENMAPPER_QUICK=1: the top bar's Customize window open (checks without a person)
         app.ui.quick_edit.open = std::env::var_os("OPENMAPPER_QUICK").is_some();

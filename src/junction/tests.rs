@@ -962,3 +962,101 @@ fn all_four_footways_follow_the_kerbs_at_a_crossroads() {
     }
     assert_eq!(checked, walks.len());
 }
+
+
+// These fixtures are self-contained: no installed OMSI assets or skipped CI tests.
+fn signal_positions_fixture(name: &str) -> (Document, Assets, PathBuf, Vec<Arm>) {
+    let roots = crate::doc::tests::scratch(name);
+    let content = roots.content.clone();
+    std::fs::create_dir_all(content.join("Sceneryobjects")).unwrap();
+    let mut doc = crate::selection::tests::flat_map(1);
+    doc.dir = content.join("maps").join(name);
+    doc.global.left_hand_traffic = false;
+    let mut assets = Assets::new(roots.omsi, content.clone());
+    assets.splines.insert("splines\\road.sli".into(), crate::assets::Slot::Ready(std::sync::Arc::new(test_road())));
+    let centre = DVec2::new(100.0, 100.0);
+    let mut arms = Vec::new();
+    for (i, h) in [0.0, 90.0, 180.0, 270.0].into_iter().enumerate() {
+        let id = 10 + i as i64;
+        let p = centre + roads::dir(h) * 12.0;
+        crate::selection::tests::add_spline(&mut doc, (0, 0), id, p.x, p.y, h, 50.0, 0, 0);
+        arms.push(Arm { key: (0, 0), id, at_end: false });
+    }
+    (doc, assets, content, arms)
+}
+
+fn signal_positions_make(doc: &mut Document, assets: &mut Assets, content: &Path, arms: &[Arm], opts: &Options) -> (i64, PathBuf, usize) {
+    let id = make_with(doc, assets, content, None, DVec3::new(100.0, 100.0, 0.0), arms, opts).unwrap();
+    let o = doc.object((0, 0), id).unwrap();
+    let sco = omsi_cfg::resolve_path(content, &o.file);
+    let paths = omsi_scenery::SceneryObject::load(&sco).unwrap().paths.len();
+    (id, sco, paths)
+}
+
+#[test]
+fn auto_junction_writes_four_signal_positions_without_children() {
+    let (mut doc, mut assets, content, arms) = signal_positions_fixture("signal-positions-only");
+    let opts = Options { lights: true, ..Default::default() };
+    let (id, sco, paths) = signal_positions_make(&mut doc, &mut assets, &content, &arms, &opts);
+    assert!(!doc.tiles.values().any(|t| t.tile.objects.iter().any(|o| o.var_parent == Some(id))), "automatic generation must not place signal objects");
+    assert!(crate::crossing_config::path_for(&sco).is_file(), "automatic generation must write crossing.json");
+    let cfg = crate::crossing_config::CrossingConfig::load(&sco, paths).unwrap();
+    assert_eq!(cfg.signals.len(), 4);
+    assert!(cfg.signals.iter().all(|p| p.set.is_empty() && p.up.abs() < 1e-5));
+    let _ = std::fs::remove_dir_all(content);
+}
+
+#[test]
+fn planned_junction_writes_arrow_and_pedestrian_signal_roles() {
+    let (mut doc, mut assets, content, arms) = signal_positions_fixture("signal-positions-plan");
+    let plan = crate::signal_plan::Choice::read("turn/3/2/1/30,8,20").unwrap();
+    let opts = Options { lights: true, crossings: vec![0.0], plan: Some(plan), ..Default::default() };
+    let (id, sco, paths) = signal_positions_make(&mut doc, &mut assets, &content, &arms, &opts);
+    assert!(!doc.tiles.values().any(|t| t.tile.objects.iter().any(|o| o.var_parent == Some(id))), "planned generation must not place signal objects");
+    let cfg = crate::crossing_config::CrossingConfig::load(&sco, paths).expect("planned junction must write crossing.json");
+    assert_eq!(cfg.signals.iter().filter(|p| p.set.is_empty()).count(), 4);
+    assert_eq!(cfg.signals.iter().filter(|p| p.set == "mc_left").count(), 2);
+    assert_eq!(cfg.signals.iter().filter(|p| p.set == "mc_walk").count(), 2);
+    assert_eq!(cfg.signals.len(), 8);
+    let _ = std::fs::remove_dir_all(content);
+}
+
+#[test]
+fn generated_junction_places_offset_signal_pairs_only_on_request() {
+    let (mut doc, mut assets, content, arms) = signal_positions_fixture("signal-positions-place");
+    let opts = Options { lights: true, ..Default::default() };
+    let (id, _, _) = signal_positions_make(&mut doc, &mut assets, &content, &arms, &opts);
+    let mut ed = crate::editor::Editor::default();
+    ed.content_dir = Some(content.clone());
+    ed.open(doc);
+    let result = ed.place_crossing_signals(&assets, (0, 0), id).expect("generated positions must be available for manual placement");
+    assert_eq!((result.requested, result.placed, result.skipped), (4, 4, 0));
+    let doc = ed.doc.as_ref().unwrap();
+    let children: Vec<_> = doc.tiles[&(0, 0)].tile.objects.iter().filter(|o| o.var_parent == Some(id)).collect();
+    assert_eq!(children.len(), 8);
+    for pair in children.chunks_exact(2) {
+        let (pole, head) = (pair[0], pair[1]);
+        assert!(pole.extra.is_empty());
+        assert_eq!(head.extra.len(), 1);
+        let distance = DVec2::new(pole.pos[0] - head.pos[0], pole.pos[1] - head.pos[1]).length();
+        assert!((distance - 0.47).abs() < 1e-6, "pole and head must be 0.47 m apart, got {distance}");
+        assert_eq!((pole.var_parent, head.var_parent), (Some(id), Some(id)));
+    }
+    let _ = std::fs::remove_dir_all(content);
+}
+
+#[test]
+fn regenerating_a_junction_updates_signal_positions_and_preserves_rules() {
+    let (mut doc, mut assets, content, arms) = signal_positions_fixture("signal-positions-rules");
+    let opts = Options { lights: true, ..Default::default() };
+    let (_, sco, paths) = signal_positions_make(&mut doc, &mut assets, &content, &arms, &opts);
+    let rules = crate::crossing_config::bus_template_rules(&[0]);
+    let stale = crate::crossing_config::CrossingConfig::of(None, vec![crate::crossing_config::SignalPoint::default()], rules.clone());
+    crate::crossing_config::write(&sco, &stale, paths).unwrap();
+    let (_, again, paths) = signal_positions_make(&mut doc, &mut assets, &content, &arms, &opts);
+    assert_eq!(sco, again, "same geometry should share the object");
+    let cfg = crate::crossing_config::CrossingConfig::load(&again, paths).unwrap();
+    assert_eq!(cfg.rules, rules);
+    assert_eq!(cfg.signals.len(), 4, "regeneration must replace stale signal positions");
+    let _ = std::fs::remove_dir_all(content);
+}

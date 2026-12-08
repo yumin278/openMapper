@@ -333,7 +333,7 @@ impl Cmd {
             ToolPaint => tr("Tool: Paint", "Инструмент: Покраска"),
             ToolTiles => tr("Tool: Tiles", "Инструмент: Тайлы"),
             ToolTraffic => tr("Tool: Traffic rules", "Инструмент: Правила движения"),
-            NewObject => tr("Place a new object at the cursor", "Поставить новый объект у курсора"),
+            NewObject => tr("Place a new object or start drawing the chosen road", "Поставить новый объект или начать рисовать выбранную дорогу"),
             Rotate => tr("Turn the object (Shift: the other way)", "Повернуть объект (Shift: в другую сторону)"),
             FlipPath => tr("Turn the road round and reverse it", "Развернуть дорогу кругом и обратить"),
             Ruler => tr("Ruler", "Линейка"),

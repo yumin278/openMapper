@@ -10,15 +10,7 @@
 use super::*;
 use crate::signal_plan::{GroupKind, Layout, Plan};
 
-/// The vehicle head of a protected left turn (an arrow), and the pedestrians' head: OMSI 2's
-/// own, in the same folder as [`LIGHT_HEAD`]. Their scripts show red for phases 0..5 and green
-/// for 6..8, as the vehicle head's does.
-pub const LIGHT_HEAD_LEFT: &str = "Sceneryobjects\\Verkehrszeichen_MC\\Ampel_KfzL_1.sco";
-pub const LIGHT_HEAD_WALK: &str = "Sceneryobjects\\Verkehrszeichen_MC\\Ampel_Mensch_1.sco";
-
-/// How high a vehicle head and a pedestrian head are put on their poles (m).
-const HEAD_Z: f64 = 2.55;
-const WALK_HEAD_Z: f64 = 2.1;
+use crate::crossing_config::SignalPoint;
 
 /// The plan of a junction with lights and a plan, laid on its arms as the plate has them.
 pub(super) fn plan_of(opts: &Options, plate: &PlateFrame, chosen: &Option<Vec<lanes_conn::Way>>, left_hand: bool) -> Option<Plan> {
@@ -148,14 +140,15 @@ pub(super) fn lower_kerbs(mesh: &mut Mesh, zebras: &[(DVec2, f64, f64, f64)]) {
     }
 }
 
-/// Put up the signal heads of a junction with a plan (`parent`), on poles, bound to their
-/// lights by `[varparent]`: where each vehicle group's traffic comes in, on its kerb, facing
-/// it (a second group of the same arm - a protected turn - a step further out, on an arrow
-/// head), and a pedestrian head on each kerb of each crossing facing the other kerb.
-pub(super) fn heads(doc: &mut Document, parent: i64, plate: &PlateFrame, centre: DVec3, plan: &Plan, zebras: &[(DVec2, f64, f64, f64)], left_hand: bool) {
-    let on_map = |q: DVec2| centre.truncate() + crate::selection::turn_point(q, DVec2::ZERO, plate.turn);
-    let heading = |h: f64| roads::norm_deg(h + plate.turn);
-    let mut put: Vec<(DVec2, f64, &str, f64, usize)> = Vec::new();
+/// Signal positions in the plate's own frame: each vehicle group's head, including protected
+/// turns, and the two pedestrian heads of every signalled zebra. Heights are relative to
+/// the junction's road surface; the selected signal set supplies the head height.
+pub(super) fn positions(plate: &PlateFrame, plan: &Plan, zebras: &[(DVec2, f64, f64, f64)], left_hand: bool) -> Vec<SignalPoint> {
+    let mut points = Vec::new();
+    let point = |q: DVec2, h: f64, set: &str, up: f64, light: usize| SignalPoint {
+        light, set: set.into(), x: q.x as f32, up: up as f32, fwd: q.y as f32,
+        heading: roads::norm_deg(h) as f32,
+    };
     for (n, g) in plate.arms.iter().enumerate() {
         if !plate.lanes.iter().any(|l| l.arm == n && l.kind == 0 && l.incoming) {
             continue;
@@ -164,31 +157,19 @@ pub(super) fn heads(doc: &mut Document, parent: i64, plate: &PlateFrame, centre:
         let side = if left_hand { roads::right(g.out) * (g.right_w + 1.2) } else { -roads::right(g.out) * (g.left_w + 1.2) };
         let at = g.end.truncate() + side - roads::dir(g.out) * 1.0;
         for (k, gi) in plan.groups_at(n).into_iter().enumerate() {
-            let file = if plan.groups[gi].kind == GroupKind::Turn && !left_hand { LIGHT_HEAD_LEFT } else { LIGHT_HEAD };
-            put.push((at + roads::dir(g.out) * (1.5 * k as f64), g.out, file, HEAD_Z, gi));
+            let set = if plan.groups[gi].kind == GroupKind::Turn && !left_hand { "mc_left" } else { "" };
+            points.push(point(at + roads::dir(g.out) * (1.5 * k as f64), g.out, set, g.end.z + g.road_z, gi));
         }
     }
     for (mid, out, lw, rw) in zebras {
         let Some(arm) = plate.arms.iter().position(|g| (g.out - out).abs() < 1e-9) else { continue };
         let Some(l) = plan.walk_light(arm) else { continue };
         let (d, r) = (roads::dir(*out), roads::right(*out));
+        let g = &plate.arms[arm];
+        let up = g.end.z + g.road_z;
         // (each seen from the kerb across: it faces that way)
-        put.push((*mid - r * (lw + 0.6) + d * 1.8, out + 90.0, LIGHT_HEAD_WALK, WALK_HEAD_Z, l));
-        put.push((*mid + r * (rw + 0.6) + d * 1.8, out + 270.0, LIGHT_HEAD_WALK, WALK_HEAD_Z, l));
+        points.push(point(*mid - r * (lw + 0.6) + d * 1.8, out + 90.0, "mc_walk", up, l));
+        points.push(point(*mid + r * (rw + 0.6) + d * 1.8, out + 270.0, "mc_walk", up, l));
     }
-    for (q, h, file, z, light) in put {
-        let p = on_map(q);
-        let hk = tile_of(p);
-        if !doc.tiles.contains_key(&hk) {
-            continue;
-        }
-        let org = tile_origin(hk);
-        for (f, z, extra) in [(LIGHT_POLE, 0.0, Vec::new()), (file, z, vec![light.to_string()])] {
-            let oid = doc.new_id();
-            let t = doc.tiles.get_mut(&hk).unwrap();
-            let flag = extra.len() as i32;
-            t.tile.objects.push(MapObject { file: f.to_string(), id: oid, pos: [p.x - org.x, p.y - org.y, z], rot: [heading(h), 0.0, 0.0], flag, extra, var_parent: Some(parent), ..Default::default() });
-            t.touch_content();
-        }
-    }
+    points
 }

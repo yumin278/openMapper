@@ -2,6 +2,43 @@
 
 use super::*;
 
+/// Road sidebar visibility only: never consulted by the independent Assets browser.
+fn road_folder_visible(hidden: &[String], kind: Kind, folder: &str) -> bool {
+    kind != Kind::Spline || !hidden.iter().any(|dir| dir.eq_ignore_ascii_case(folder))
+}
+
+/// One checkbox per actual folder in the road sidebar.
+fn road_folder_controls(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
+    let r = ui.button(icons::labelled(Icon::Folder, tr("Visible road folders", "Видимые папки дорог")));
+    egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        let mut dirs: Vec<_> = lib.assets.iter().filter(|a| a.kind == Kind::Spline).map(|a| a.dir.as_str()).collect();
+        dirs.sort_by_key(|d| d.to_ascii_lowercase());
+        dirs.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+        ui.horizontal(|ui| {
+            if ui.button(tr("Show all", "Показать все")).clicked() {
+                ed.hidden_road_folders.clear();
+            }
+            if ui.button(tr("Hide all", "Скрыть все")).clicked() {
+                ed.hidden_road_folders = dirs.iter().map(|d| d.to_ascii_lowercase()).collect();
+            }
+        });
+        ui.separator();
+        egui::ScrollArea::vertical().id_salt("visible road folders").max_height(320.0).show(ui, |ui| {
+            for dir in dirs {
+                let mut visible = !ed.hidden_road_folders.iter().any(|d| d.eq_ignore_ascii_case(dir));
+                let label = if dir.is_empty() { tr("(not in a folder)", "(вне папок)") } else { dir };
+                if ui.checkbox(&mut visible, label).changed() {
+                    ed.hidden_road_folders.retain(|d| !d.eq_ignore_ascii_case(dir));
+                    if !visible {
+                        ed.hidden_road_folders.push(dir.to_ascii_lowercase());
+                    }
+                }
+            }
+        });
+    });
+}
+
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn tool_panel(
     ui: &mut egui::Ui,
@@ -151,16 +188,25 @@ fn tool_body(
             crate::ui_geo::tiles_panel(ui, &mut st.geo);
         }),
         Tool::Select => {
-            // (two tabs: the tools, and everything on the map by folder)
+            // Tools, map objects, and the road catalogue without arming drawing.
             ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(icons::labelled(Icon::Select, tr("Tools", "Инструменты"))).selected(!st.outliner.open).min_size(Vec2::new(0.0, 26.0))).clicked() {
+                if ui.add(egui::Button::new(icons::labelled(Icon::Select, tr("Tools", "Инструменты"))).selected(!st.outliner.open && !st.road_catalogue).min_size(Vec2::new(0.0, 26.0))).clicked() {
                     st.outliner.open = false;
+                    st.road_catalogue = false;
                 }
                 if ui.add(egui::Button::new(icons::labelled(Icon::Layers, tr("Objects", "Объекты"))).selected(st.outliner.open).min_size(Vec2::new(0.0, 26.0))).on_hover_text(tr("Everything on the map, grouped by the folders its files lie in", "Всё, что есть на карте, по папкам файлов")).clicked() {
                     st.outliner.open = true;
+                    st.road_catalogue = false;
+                }
+                if ui.add(egui::Button::new(icons::labelled(Icon::Road, tr("Roads", "Дороги"))).selected(st.road_catalogue)).clicked() {
+                    show_road_catalogue(st, ed);
                 }
             });
             ui.add_space(6.0);
+            if st.road_catalogue && !st.outliner.open {
+                catalogue(ui, st, ed, lib, thumbs, wanted, Kind::Spline, actions);
+                return;
+            }
             if st.outliner.open {
                 st.outliner.panel(ui, ed, lib, actions);
                 return;
@@ -174,12 +220,20 @@ fn tool_body(
                 }
                 for t in Tool::ALL.iter().skip(1) {
                     if ui.add(egui::Button::new(icons::labelled(t.icon(), t.label())).shortcut_text(crate::controls::key_text(tool_cmd(*t))).min_size(Vec2::new(ui.available_width(), 24.0))).clicked() {
-                        ed.set_tool(*t);
+                        if *t == Tool::Roads { show_road_catalogue(st, ed); } else { ed.set_tool(*t); }
                     }
                 }
             });
         }
     }
+}
+
+pub(crate) fn show_road_catalogue(st: &mut UiState, ed: &mut Editor) {
+    ed.set_tool(Tool::Select);
+    ed.xform = crate::editor::Xform::Select;
+    st.road_catalogue = true;
+    st.outliner.open = false;
+    ed.road_pick_active = true;
 }
 
 pub(super) fn catalogue(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, lib: &Library, thumbs: &HashMap<String, Option<Thumb>>, wanted: &mut Vec<(String, bool)>, kind: Kind, actions: &mut Vec<Action>) {
@@ -339,23 +393,26 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
     });
     if logic.is_some() {
     } else if kind == Kind::Spline {
+        road_folder_controls(ui, ed, lib);
         if ui.button(icons::labelled(Icon::Road, tr("Road types and junctions…", "Типы дорог и перекрёстки…"))).clicked() {
             actions.push(Action::RoadTypes);
         }
-        check(ui, &mut ed.follow_ground, tr("Shape the ground under the road", "Подгонять землю под дорогу"));
-        crate::ui_edit::road_options(ui, ed);
-        crate::ui_edit::pocket_options(ui, ed);
-        crate::ui_edit::fork_options(ui, ed);
-        crate::ui_crossing_insert::options(ui, ed);
-        crate::ui_multispline::tool_options(ui, ed, lib);
-        check(ui, &mut ed.keep_drawing, tr("Go on drawing from the end of the road just built", "Продолжать рисовать с конца построенной дороги"));
-        check(ui, &mut ed.snap_roads, tr("Join road ends, roads and junction pieces near the cursor", "Пристыковывать к концам дорог, дорогам и деталям перекрёстков у курсора"));
-        ui.label(RichText::new(tr("Hold Ctrl while drawing to join nothing. Cables, fences and footpaths never join roads or junctions.", "Удерживайте Ctrl при рисовании, чтобы ничего не присоединять. Кабели, заборы и тропы никогда не присоединяются к дорогам и перекрёсткам.")).small().color(pal().text_dim));
-        check(ui, &mut ed.auto_junctions, tr("Make junctions where roads meet", "Делать перекрёстки, где дороги встречаются"));
-        if ui.button(icons::labelled(Icon::Junction, tr("Complex junction editor…", "Редактор сложных перекрёстков…"))).on_hover_text(tr("A junction made to measure where roads meet: its arms, rounded corners, zebra crossings and stop lines, with every lane joined", "Перекрёсток по мерке там, где сходятся дороги: въезды, скруглённые углы, зебры и стоп-линии, все полосы соединены")).clicked() {
-            actions.push(Action::ComplexJunctions);
-        }
-        check(ui, &mut ed.inherit_type, tr("Go on with the type of the road I start from", "Продолжать типом дороги, от которой начинаю"));
+        egui::CollapsingHeader::new(tr("Drawing options", "Параметры рисования")).id_salt("road drawing options").default_open(false).show(ui, |ui| {
+            check(ui, &mut ed.follow_ground, tr("Shape the ground under the road", "Подгонять землю под дорогу"));
+            crate::ui_edit::road_options(ui, ed);
+            crate::ui_edit::pocket_options(ui, ed);
+            crate::ui_edit::fork_options(ui, ed);
+            crate::ui_crossing_insert::options(ui, ed);
+            crate::ui_multispline::tool_options(ui, ed, lib);
+            check(ui, &mut ed.keep_drawing, tr("Go on drawing from the end of the road just built", "Продолжать рисовать с конца построенной дороги"));
+            check(ui, &mut ed.snap_roads, tr("Join road ends, roads and junction pieces near the cursor", "Пристыковывать к концам дорог, дорогам и деталям перекрёстков у курсора"));
+            ui.label(RichText::new(tr("Hold Ctrl while drawing to join nothing. Cables, fences and footpaths never join roads or junctions.", "Удерживайте Ctrl при рисовании, чтобы ничего не присоединять. Кабели, заборы и тропы никогда не присоединяются к дорогам и перекрёсткам.")).small().color(pal().text_dim));
+            check(ui, &mut ed.auto_junctions, tr("Make junctions where roads meet", "Делать перекрёстки, где дороги встречаются"));
+            if ui.button(icons::labelled(Icon::Junction, tr("Complex junction editor…", "Редактор сложных перекрёстков…"))).on_hover_text(tr("A junction made to measure where roads meet: its arms, rounded corners, zebra crossings and stop lines, with every lane joined", "Перекрёсток по мерке там, где сходятся дороги: въезды, скруглённые углы, зебры и стоп-линии, все полосы соединены")).clicked() {
+                actions.push(Action::ComplexJunctions);
+            }
+            check(ui, &mut ed.inherit_type, tr("Go on with the type of the road I start from", "Продолжать типом дороги, от которой начинаю"));
+        });
         let current = ed.road_type.as_deref().map(|r| lib.find(r).map(|a| a.name.clone()).unwrap_or_else(|| r.to_string()));
         ui.horizontal(|ui| {
             ui.label(RichText::new(tr("Building with:", "Строится:")).color(pal().text_dim));
@@ -389,7 +446,7 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
             }
         }
     }
-    let items: Vec<&crate::library::Asset> = lib.filter(kind, *cat, &st.search).filter(|a| belongs(a)).collect();
+    let items: Vec<&crate::library::Asset> = lib.filter(kind, *cat, &st.search).filter(|a| belongs(a) && (logic.is_some() || road_folder_visible(&ed.hidden_road_folders, a.kind, &a.dir))).collect();
     // (the list fills as the scan goes: what is there is counted, the rest said to be coming)
     let count = format!("{} {}", items.len(), tr("items", "шт."));
     ui.label(RichText::new(if lib.scanning { format!("{count} · {}", tr("more as OMSI 2 is read…", "ещё будут, пока читается OMSI 2…")) } else { count }).small().color(pal().text_dim));
@@ -488,7 +545,10 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
                     ed.set_path_type(a.rel.clone());
                 } else if kind == Kind::Spline {
                     ed.road_type = Some(a.rel.clone());
+                    ed.road_pick_active = true;
+
                 } else if ed.plant_brush && logic.is_none() {
+                    ed.road_pick_active = false;
                     if shift {
                         ed.toggle_plant_mix(&a.rel);
                     } else {
@@ -498,12 +558,19 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
                     }
                 } else {
                     ed.object_type = Some(a.rel.clone());
+                    ed.road_pick_active = false;
                     ed.place_heading = 0.0;
                     let hint = crate::editor::asset_hint(a);
                     if !hint.is_empty() {
                         ed.toast(hint);
                     }
                 }
+            }
+            if kind == Kind::Spline && logic.is_none() && resp.double_clicked() {
+                st.road_catalogue = true;
+                ed.road_pick_active = true;
+                ed.set_tool(Tool::Roads);
+                ed.road_type = Some(a.rel.clone());
             }
             if on {
                 if let Some((rel, false)) = &ed.reveal {
@@ -514,7 +581,7 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
                 }
             }
         };
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        egui::ScrollArea::vertical().id_salt(("catalogue scroll", kind == Kind::Spline, logic.is_some())).auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             if searching {
                 // a search lists what it finds, wherever it lies
@@ -895,3 +962,17 @@ fn snap_buttons_for(ui: &mut egui::Ui, ed: &mut Editor) {
     }
 }
 
+
+#[cfg(test)]
+mod road_folder_tests {
+    use super::*;
+
+    #[test]
+    fn hidden_folders_only_filter_road_sidebar_splines() {
+        let hidden = vec!["marcel".into()];
+        assert!(!road_folder_visible(&hidden, Kind::Spline, "Marcel"));
+        assert!(road_folder_visible(&hidden, Kind::Spline, "Other"));
+        assert!(road_folder_visible(&hidden, Kind::Object, "Marcel"));
+        assert!(road_folder_visible(&[], Kind::Spline, "Marcel"));
+    }
+}

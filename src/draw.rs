@@ -31,14 +31,18 @@ fn turn_rad(from: f64, to: f64, right: bool) -> f64 {
 /// The road from `p` towards `cursor`: `h` the heading it must leave with (going on from a
 /// road), `straight` the straight lock.
 pub fn plan(p: DVec2, h: Option<f64>, cursor: DVec2, t: &Typed, straight: bool) -> Option<Vec<Seg>> {
+    plan_with_min_radius(p, h, cursor, t, straight, roads::MIN_RADIUS)
+}
+
+pub fn plan_with_min_radius(p: DVec2, h: Option<f64>, cursor: DVec2, t: &Typed, straight: bool, min_radius: f64) -> Option<Vec<Seg>> {
     // (a number typed with a zero too many: no road longer than any map)
-    plan_any(p, h, cursor, t, straight).filter(|s| roads::total_length(s) <= MAX_LENGTH)
+    plan_any(p, h, cursor, t, straight, min_radius).filter(|s| roads::total_length(s) <= MAX_LENGTH)
 }
 
 /// The longest road drawn at once (m).
 pub const MAX_LENGTH: f64 = 20_000.0;
 
-fn plan_any(p: DVec2, h: Option<f64>, cursor: DVec2, t: &Typed, straight: bool) -> Option<Vec<Seg>> {
+fn plan_any(p: DVec2, h: Option<f64>, cursor: DVec2, t: &Typed, straight: bool, min_radius: f64) -> Option<Vec<Seg>> {
     let to = cursor - p;
     let straight = straight || t.radius.map(|r| r.abs() < 1e-6).unwrap_or(false);
     match h {
@@ -84,18 +88,18 @@ fn plan_any(p: DVec2, h: Option<f64>, cursor: DVec2, t: &Typed, straight: bool) 
                     let r = l / a;
                     (r.is_finite() && r > 0.0 && l > 0.5).then(|| vec![Seg { start: p, heading: h0, length: l, radius: if right { r } else { -r } }])
                 }
-                (None, Some(hh), None) => roads::biarc(p, h0, cursor, hh),
+                (None, Some(hh), None) => roads::biarc_with_min_radius(p, h0, cursor, hh, min_radius),
                 (None, None, Some(l)) => {
-                    let s = roads::arc_to(p, h0, cursor)?;
+                    let s = roads::arc_to_with_min_radius(p, h0, cursor, min_radius)?;
                     (l > 0.5).then(|| vec![Seg { length: l, ..s }])
                 }
-                (None, None, None) => roads::arc_to(p, h0, cursor).map(|s| vec![s]),
+                (None, None, None) => roads::arc_to_with_min_radius(p, h0, cursor, min_radius).map(|s| vec![s]),
             }
         }
         None => match (t.heading, t.radius) {
             // a heading to set off with: from there as going on from a road
-            (Some(hh), Some(_)) => plan(p, Some(hh), cursor, &Typed { heading: None, ..*t }, false),
-            (Some(_), None) => plan(p, None, cursor, t, true),
+            (Some(hh), Some(_)) => plan_with_min_radius(p, Some(hh), cursor, &Typed { heading: None, ..*t }, false, min_radius),
+            (Some(_), None) => plan_with_min_radius(p, None, cursor, t, true, min_radius),
             // a radius alone: the arc of that radius through the cursor
             (None, Some(r)) => {
                 let d = to.length();
@@ -111,7 +115,7 @@ fn plan_any(p: DVec2, h: Option<f64>, cursor: DVec2, t: &Typed, straight: bool) 
                     None => s,
                 }])
             }
-            (None, None) => plan(p, None, cursor, t, true),
+            (None, None) => plan_with_min_radius(p, None, cursor, t, true, min_radius),
         },
     }
 }

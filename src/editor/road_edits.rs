@@ -560,7 +560,7 @@ impl Editor {
         // cursor is near. An AI path is a line of its own, not the ground's: it rises only
         // as far as the rise typed for it.
         if typed.any() || self.straight_lock {
-            let Some(segs) = crate::draw::plan(start.pos.truncate(), fixed.then_some(start.heading), self.snap_point(c.truncate()), &typed, self.straight_lock) else { return };
+            let Some(segs) = crate::draw::plan_with_min_radius(start.pos.truncate(), fixed.then_some(start.heading), self.snap_point(c.truncate()), &typed, self.straight_lock, self.min_road_radius) else { return };
             self.road_snap = None;
             let end = segs.last().unwrap().end();
             let z1 = if self.drawing_paths() || self.keep_height {
@@ -574,7 +574,7 @@ impl Editor {
             return;
         }
         // (a cursor on the plane far beyond the map, looking at the horizon: no road there)
-        let Some(segs) = roads::plan(&start, fixed, target, end_anchor.as_ref()).filter(|s| roads::total_length(s) <= crate::draw::MAX_LENGTH) else { return };
+        let Some(segs) = roads::plan_with_min_radius(&start, fixed, target, end_anchor.as_ref(), self.min_road_radius).filter(|s| roads::total_length(s) <= crate::draw::MAX_LENGTH) else { return };
         let z1 = match snap {
             _ if self.road_plate_end.is_some() => self.road_plate_end.unwrap().1.z,
             Some(a) => a.pos.z,

@@ -47,6 +47,8 @@ pub(crate) struct SignalSets {
     sets: Vec<SignalSet>,
     default_id: Option<String>,
     builtin: SignalSet,
+    builtin_left: SignalSet,
+    builtin_walk: SignalSet,
 }
 
 impl Default for SignalSets {
@@ -57,10 +59,28 @@ impl Default for SignalSets {
             builtin: SignalSet {
                 id: "mc_small".into(),
                 name: "MC 小型燈桿".into(),
-                head: r"Sceneryobjects\Verkehrszeichen_MC\Ampel_Kfz_1.sco".into(),
-                pole: r"Sceneryobjects\Verkehrszeichen_MC\Mast_Ampel_klein_1.sco".into(),
+                head: crate::junction::LIGHT_HEAD.into(),
+                pole: crate::junction::LIGHT_POLE.into(),
                 head_height: 2.55,
                 pole_offset: [0.0, -0.47, -2.55],
+                mirror_x_lht: true,
+            },
+            builtin_left: SignalSet {
+                id: "mc_left".into(),
+                name: "MC protected left turn".into(),
+                head: r"Sceneryobjects\Verkehrszeichen_MC\Ampel_KfzL_1.sco".into(),
+                pole: crate::junction::LIGHT_POLE.into(),
+                head_height: 2.55,
+                pole_offset: [0.0, -0.47, -2.55],
+                mirror_x_lht: true,
+            },
+            builtin_walk: SignalSet {
+                id: "mc_walk".into(),
+                name: "MC pedestrian".into(),
+                head: r"Sceneryobjects\Verkehrszeichen_MC\Ampel_Mensch_1.sco".into(),
+                pole: crate::junction::LIGHT_POLE.into(),
+                head_height: 2.1,
+                pole_offset: [0.0, -0.47, -2.1],
                 mirror_x_lht: true,
             },
         }
@@ -134,6 +154,12 @@ impl SignalSets {
     pub fn resolve(&self, requested: &str) -> (&SignalSet, &'static str) {
         if let Some(set) = self.find(requested) {
             return (set, "requested ID");
+        }
+        // Explicit role IDs have their own built-ins, even when a map has a general default.
+        match requested {
+            "mc_left" => return (&self.builtin_left, "requested role; built-in"),
+            "mc_walk" => return (&self.builtin_walk, "requested role; built-in"),
+            _ => {}
         }
         if let Some(set) = self.default_id.as_deref().and_then(|id| self.find(id)) {
             let why = if requested.is_empty() {

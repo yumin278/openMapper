@@ -224,7 +224,7 @@ impl Editor {
                 let arrive = roads::norm_deg(e.heading + 180.0);
                 let target = e.pos.truncate() - roads::right(arrive) * offsets[r];
                 let onto = Anchor { pos: DVec3::new(target.x, target.y, e.pos.z), heading: e.heading, ..Default::default() };
-                (roads::plan(&from, h0.is_some(), target, Some(&onto)), e.pos.z, true)
+                (roads::plan_with_min_radius(&from, h0.is_some(), target, Some(&onto), self.min_road_radius), e.pos.z, true)
             }
             None => {
                 let mut target = self.snap_point(c.truncate());
@@ -235,7 +235,7 @@ impl Editor {
                 let segs = match h0 {
                     // (Shift: straight on)
                     Some(h) if self.straight_lock => Some(vec![Seg { start: p0.truncate(), heading: h, length: (target - p0.truncate()).dot(roads::dir(h)), radius: 0.0 }]).filter(|s| s[0].length > 0.5),
-                    Some(h) => roads::arc_to(p0.truncate(), h, target).map(|s| vec![s]),
+                    Some(h) => roads::arc_to_with_min_radius(p0.truncate(), h, target, self.min_road_radius).map(|s| vec![s]),
                     None => roads::straight(p0.truncate(), target).map(|s| vec![s]),
                 };
                 let end = segs.as_ref().and_then(|s| s.last()).map(|s| s.end()).unwrap_or(target);

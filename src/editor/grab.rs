@@ -2266,7 +2266,7 @@ impl Editor {
         }
         let before = at_end.then(|| self.end_pose(k, id, true)).flatten();
         let Some(doc) = self.doc.as_ref() else { return };
-        let turned = reshape::turn_this(doc, k, id, at_end, heading);
+        let turned = reshape::turn_this_with_min_radius(doc, k, id, at_end, heading, self.min_road_radius);
         let plan = match turned {
             Ok(p) => p,
             Err(e) => {

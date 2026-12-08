@@ -224,6 +224,7 @@ impl Editor {
             align_reach: self.align_reach,
             auto_adapt: self.auto_adapt,
             auto_junction: self.auto_junctions,
+            min_road_radius: self.min_road_radius,
             auto_switch: self.auto_switches,
             auto_terrain: self.auto_terrain,
             surface: self.snap_surface,
@@ -242,6 +243,7 @@ impl Editor {
         self.align_to_road = s.auto_align;
         self.auto_adapt = s.auto_adapt;
         self.auto_junctions = s.auto_junction;
+        self.min_road_radius = if s.min_road_radius.is_finite() { s.min_road_radius.clamp(0.5, 1000.0) } else { roads::MIN_RADIUS };
         self.auto_switches = s.auto_switch;
         self.auto_terrain = s.auto_terrain;
         self.snap_surface = s.surface;

@@ -5678,3 +5678,10 @@ no arm of a junction made by openMapper here	此處沒有 openMapper 建造的�
 The arm under the cursor:	游標下的進口：
 automatic, from the main road	自動，依主要道路
 Point at a junction's arm: the tile of what it has now gets a tick	指向路口的進口：其目前設定的圖塊會打勾
+Min. radius	最小半徑
+Minimum radius for automatically drawn curves	自動繪製曲線時允許的最小半徑
+Visible road folders	顯示的道路資料夾
+Place a new object or start drawing the chosen road	放置新物件或開始繪製已選取的道路
+Drawing options	繪製選項
+Show all	全部顯示
+Hide all	全部隱藏

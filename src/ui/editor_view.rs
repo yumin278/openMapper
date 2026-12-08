@@ -377,7 +377,7 @@ pub(super) fn menu_bar(root: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, c
                 menu_caption(ui, tr("Tools (the left bar)", "Инструменты (левая панель)"));
                 for t in Tool::ALL {
                     if ui.add(egui::Button::new(icons::labelled(t.icon(), t.label())).shortcut_text(crate::controls::key_text(tool_cmd(t))).selected(ed.tool == t)).clicked() {
-                        ed.set_tool(t);
+                        if t == Tool::Roads { super::show_road_catalogue(st, ed); } else { ed.set_tool(t); }
                     }
                 }
                 ui.separator();

@@ -289,9 +289,10 @@ impl Editor {
                 let (p0, p1) = (ca.point_at(0.0), cb.end_point());
                 let keep0 = sa.prev_id != 0;
                 let keep1 = sb.next_id != 0;
-                let segs = reshape::fit(
+                let segs = reshape::fit_with_min_radius(
                     reshape::End { pos: p0.truncate(), heading: keep0.then(|| roads::norm_deg(sa.heading)) },
                     reshape::End { pos: p1.truncate(), heading: keep1.then(|| roads::norm_deg(cb.heading_at(sb.length))) },
+                    self.min_road_radius,
                 )
                 .or_else(|| reshape::fit(reshape::End { pos: p0.truncate(), heading: None }, reshape::End { pos: p1.truncate(), heading: None }));
                 let Some(segs) = segs else {
@@ -980,7 +981,7 @@ impl Editor {
         let segs = if gap <= 1.5 {
             Vec::new()
         } else {
-            match reshape::fit(reshape::End { pos: from_pos.truncate(), heading: Some(leave) }, reshape::End { pos: to_pos.truncate(), heading: Some(arrive) })
+            match reshape::fit_with_min_radius(reshape::End { pos: from_pos.truncate(), heading: Some(leave) }, reshape::End { pos: to_pos.truncate(), heading: Some(arrive) }, self.min_road_radius)
                 .or_else(|| reshape::fit(reshape::End { pos: from_pos.truncate(), heading: None }, reshape::End { pos: to_pos.truncate(), heading: None }))
             {
                 Some(s) => s,

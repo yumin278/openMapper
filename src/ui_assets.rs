@@ -462,6 +462,7 @@ impl AssetBrowser {
             // harmless to repeat; the button in the details stays for re-arming.
             self.picked = Some(a.rel.clone());
             if ed.tool == Tool::Objects && ed.plant_brush && a.kind == Kind::Object {
+                ed.road_pick_active = false;
                 if ui.input(|i| i.modifiers.shift) {
                     ed.toggle_plant_mix(&a.rel);
                 } else {
@@ -596,6 +597,7 @@ impl AssetBrowser {
 /// Game logic tools take when they are next used, and what the properties offer to replace a
 /// selected object or curve with. Safe to repeat.
 pub fn pick_asset(ed: &mut Editor, a: &Asset) {
+    ed.road_pick_active = a.kind == Kind::Spline && !(a.category == Category::Technical && (a.lanes.0 > 0 || a.lanes.1 > 0));
     match a.kind {
         Kind::Object => {
             ed.object_type = Some(a.rel.clone());
@@ -609,6 +611,7 @@ pub fn pick_asset(ed: &mut Editor, a: &Asset) {
 /// Put an asset to use: objects go to the Objects tool, splines to the Roads tool (AI paths
 /// to Game logic).
 pub fn use_asset(ed: &mut Editor, a: &Asset) {
+    ed.road_pick_active = a.kind == Kind::Spline && !(a.category == Category::Technical && (a.lanes.0 > 0 || a.lanes.1 > 0));
     match a.kind {
         Kind::Object => {
             ed.set_tool(Tool::Objects);
