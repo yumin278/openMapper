@@ -12,7 +12,7 @@ use crate::i18n::tr;
 use crate::icons::{self, Icon};
 use crate::install::MapEntry;
 use crate::library::Library;
-use crate::merge::Source;
+use crate::merge::{Placement, Rotation, Source};
 use crate::theme::pal;
 
 #[derive(Default)]
@@ -23,6 +23,7 @@ pub struct MergeWindow {
     error: Option<String>,
     chosen: Vec<TileKey>,
     offset: (i32, i32),
+    rotation: Rotation,
     dz: f32,
     blend: bool,
 }
@@ -47,6 +48,7 @@ impl MergeWindow {
                     self.offset = (east - lo.0, south - lo.1);
                 }
                 self.chosen = s.keys.clone();
+                self.rotation = Rotation::None;
                 self.dz = 0.0;
                 self.source = Some(s);
             }
@@ -58,7 +60,7 @@ impl MergeWindow {
     pub fn open_on(&mut self, cfg: PathBuf, ed: &mut Editor, lib: &Library, add: bool) {
         self.pick(cfg, ed);
         if let (true, Some(src), Some(doc)) = (add, &self.source, ed.doc.as_mut()) {
-            let r = crate::merge::add_tiles(doc, &mut ed.history, src, &self.chosen, self.offset, self.dz, self.blend, |f| lib.find(f).map(|a| a.abs_height).unwrap_or(false));
+            let r = crate::merge::add_tiles(doc, &mut ed.history, src, &self.chosen, Placement::new(&src.keys, self.offset, self.rotation), self.dz, self.blend, |f| lib.find(f).map(|a| a.abs_height).unwrap_or(false));
             log::info!("tiles from another map: {r:?}");
         }
     }
@@ -95,9 +97,16 @@ impl MergeWindow {
             }
             let Some(src) = &self.source else { return };
             let Some(doc) = ed.doc.as_ref() else { return };
-            let to = |k: TileKey, o: (i32, i32)| (k.0 + o.0, k.1 + o.1);
+            ui.horizontal(|ui| {
+                ui.label(tr("Rotation", "Поворот"));
+                for r in Rotation::ALL {
+                    ui.selectable_value(&mut self.rotation, r, format!("{}°", r.degrees()));
+                }
+            });
+            let placement = Placement::new(&src.keys, self.offset, self.rotation);
+            let to = |k: TileKey| placement.destination(k);
             // the plan: this map's tiles grey, the other's where they would go
-            let all: Vec<TileKey> = doc.tiles.keys().copied().chain(src.keys.iter().map(|k| to(*k, self.offset))).collect();
+            let all: Vec<TileKey> = doc.tiles.keys().copied().chain(src.keys.iter().map(|k| to(*k))).collect();
             let (lo, hi) = all.iter().fold(((i32::MAX, i32::MAX), (i32::MIN, i32::MIN)), |(a, b), k| ((a.0.min(k.0), a.1.min(k.1)), (b.0.max(k.0), b.1.max(k.1))));
             let (w, h) = ((hi.0 - lo.0 + 1) as f32, (hi.1 - lo.1 + 1) as f32);
             let (rect, resp) = ui.allocate_exact_size(Vec2::new(380.0, 260.0), Sense::click());
@@ -112,7 +121,7 @@ impl MergeWindow {
             }
             let mut toggle = None;
             for k in &src.keys {
-                let at = to(*k, self.offset);
+                let at = to(*k);
                 let r = sq(at);
                 let on = self.chosen.contains(k);
                 let clash = doc.tiles.contains_key(&at);
@@ -135,7 +144,6 @@ impl MergeWindow {
                     None => self.chosen.push(k),
                 }
             }
-            let fits: Vec<TileKey> = self.chosen.iter().copied().filter(|k| !doc.tiles.contains_key(&to(*k, self.offset))).collect();
             ui.label(RichText::new(tr("Grey: this map · orange: the tiles to add (click to take one or leave it) · red: on a tile of this map, left out", "Серые: эта карта · оранжевые: тайлы для добавления (клик: взять или оставить) · красные: на тайле этой карты, не берутся")).small().color(pal().text_dim));
             ui.horizontal(|ui| {
                 if ui.small_button(tr("All", "Все")).clicked() {
@@ -159,10 +167,12 @@ impl MergeWindow {
             });
             crate::ui::check(ui, &mut self.blend, tr("Ease the ground where the maps meet", "Сгладить землю на стыке карт"));
             ui.add_space(4.0);
+            let placement = Placement::new(&src.keys, self.offset, self.rotation);
+            let fits: Vec<TileKey> = self.chosen.iter().copied().filter(|k| !doc.tiles.contains_key(&placement.destination(*k))).collect();
             let label = format!("{} {} {}", tr("Add", "Добавить"), fits.len(), tr("tiles", "тайлов"));
             if ui.add_enabled(!fits.is_empty(), egui::Button::new(icons::labelled(Icon::Add, &label))).clicked() {
                 let Some(doc) = ed.doc.as_mut() else { return };
-                match crate::merge::add_tiles(doc, &mut ed.history, src, &fits, self.offset, self.dz, self.blend, |f| lib.find(f).map(|a| a.abs_height).unwrap_or(false)) {
+                match crate::merge::add_tiles(doc, &mut ed.history, src, &fits, placement, self.dz, self.blend, |f| lib.find(f).map(|a| a.abs_height).unwrap_or(false)) {
                     Ok(n) => {
                         ed.toast(format!("{} {n} {}", tr("Added", "Добавлено"), tr("tiles from the other map", "тайлов из другой карты")));
                         self.chosen.retain(|k| !fits.contains(k));
