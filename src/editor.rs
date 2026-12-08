@@ -1598,6 +1598,23 @@ impl Editor {
         self.toasts.push(Toast { text: text.into(), at: Instant::now(), error: true });
     }
 
+    /// Arm the explicitly chosen road type without placing anything on the map.
+    /// Returns true if N belongs to the road catalogue rather than object placement.
+    pub fn arm_picked_road(&mut self) -> bool {
+        if self.tool == Tool::Roads {
+            return true;
+        }
+        if self.tool != Tool::Select || !self.road_pick_active {
+            return false;
+        }
+        if self.road_type.is_some() {
+            self.set_tool(Tool::Roads);
+        } else {
+            self.toast(tr("Pick a road type first", "Сначала выберите тип дороги"));
+        }
+        true
+    }
+
     pub fn set_tool(&mut self, t: Tool) {
         if self.tool != t {
             self.cancel();

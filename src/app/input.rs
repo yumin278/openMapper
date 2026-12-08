@@ -82,6 +82,7 @@ impl App {
             && !self.keys.ctrl
             && !self.keys.alt
             && !self.keys.shift
+            && !(self.ed.tool == Tool::Select && self.ed.road_pick_active)
             && self.ed.continue_spline()
         {
             return;
@@ -349,13 +350,7 @@ impl App {
             // (Enter, as OMSI 2's editor has it: what is being drawn is finished)
             Cmd::Confirm => actions.push(Action::BuildRoad),
             Cmd::NewObject => {
-                if self.ed.tool == Tool::Roads {
-                    // N only arms the road tool; it must not place an unrelated object.
-                } else if self.ed.tool == Tool::Select && self.ed.road_pick_active {
-                    if self.ed.road_type.is_some() {
-                        self.ed.set_tool(Tool::Roads);
-                    }
-                } else {
+                if !self.ed.arm_picked_road() {
                     self.ed.new_object(&self.lib);
                 }
             }
