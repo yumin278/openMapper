@@ -120,6 +120,10 @@ fn maker_scroll_keeps_actions_visible() {
                         },
                     ]);
                 }
+                // One idle frame after Create's release before moving onto Cancel, as a real
+                // pointer would take; pressing in the very frame the pointer jumps there is not
+                // taken as a click on it.
+                output = frame(Vec::new());
                 let (cancel, clip) = text_rect(&output, "Cancel");
                 assert!(clip.contains_rect(cancel));
                 let pos = cancel.center();
