@@ -1,6 +1,30 @@
 //! Emission for layouts not representable by the original quick parameters.
 use super::*;
 
+// A strip is an editing unit, not necessarily a separate SLI surface.
+type Point = (f32, f32, f32, f32);
+type Profile = (usize, Point, Point);
+
+/// Join consecutive flat faces only when their geometry and UV mapping agree.
+/// Kerbs, separate textures and texture seams must stay separate profiles.
+fn push_profile(profiles: &mut Vec<Profile>, index: usize, a: Point, b: Point) {
+    if let Some((material, start, end)) = profiles.last_mut() {
+        if *material == index && *end == a
+            && start.0 < end.0 && a.0 < b.0
+            && start.1 == end.1 && a.1 == b.1
+            && start.3 == end.3 && a.3 == b.3
+        {
+            let t = (a.0 - start.0) / (b.0 - start.0);
+            let u = start.2 + (b.2 - start.2) * t;
+            if (u - a.2).abs() <= 1e-6 {
+                *end = b;
+                return;
+            }
+        }
+    }
+    profiles.push((index, a, b));
+}
+
 pub(super) fn emit(spec: &RoadSpec) -> String {
     let strips = &spec.strips;
     let positions = strips::positions(strips);
@@ -71,19 +95,7 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
     for name in textures {
         let _ = write!(text, "[texture]\n{name}\n\n");
     }
-    let profile = |s: &mut String, index, a: (f32, f32, f32, f32), b: (f32, f32, f32, f32)| {
-        let _ = write!(s, "[profile]\n{index}\n\n");
-        for (x, h, u, v) in [a, b] {
-            let _ = write!(
-                s,
-                "[profilepnt]\n{}\n{}\n{}\n{}\n\n",
-                num(spec.output_x(x)),
-                num(h),
-                num(u),
-                num(v)
-            );
-        }
-    };
+    let mut profiles = Vec::new();
     for (i, (strip, (lo, hi))) in strips.iter().zip(&positions).enumerate() {
         let h = strip.height(spec.kerb);
         let (index, u0, u1, v) = match strip {
@@ -116,7 +128,7 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
             _ => false,
         };
         if *hi > *lo && (spec.imported_sli || !matches!(strip, Strip::Footway { .. }) || footway_has_texture(i)) {
-            profile(&mut text, index, (*lo, h, u0, v), (*hi, h, u1, v));
+            push_profile(&mut profiles, index, (*lo, h, u0, v), (*hi, h, u1, v));
         }
         if let Some(next) = strips.get(i + 1) {
             let next_h = next.height(spec.kerb);
@@ -141,9 +153,20 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
                     spec.imported_sli || !spec.footway_tex.as_os_str().is_empty()
                 };
                 if spec.imported_sli || available {
-                    profile(&mut text, index, (*hi, h, u0, 0.2), (*hi, next_h, u1, 0.2));
+                    push_profile(&mut profiles, index, (*hi, h, u0, 0.2), (*hi, next_h, u1, 0.2));
                 }
             }
+        }
+    }
+    // Write the consolidated surface only after the entire cross-section is built.
+    for (index, a, b) in profiles {
+        let _ = write!(text, "[profile]\n{index}\n\n");
+        for (x, h, u, v) in [a, b] {
+            let _ = write!(
+                text,
+                "[profilepnt]\n{}\n{}\n{}\n{}\n\n",
+                num(spec.output_x(x)), num(h), num(u), num(v)
+            );
         }
     }
     for (i, (strip, (lo, hi))) in strips.iter().zip(&positions).enumerate() {
@@ -223,4 +246,34 @@ fn collision_profile(spec: &RoadSpec, strips: &[Strip], positions: &[(f32, f32)]
         }
     }
     out
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+
+    #[test]
+    fn road_maker_merges_only_uv_continuous_flat_profiles() {
+        let mut profiles = Vec::new();
+        let a = (0.0, 0.1, 0.0, 0.2);
+        let b = (1.0, 0.1, 0.25, 0.2);
+        let c = (4.0, 0.1, 1.0, 0.2);
+        push_profile(&mut profiles, 0, a, b);
+        push_profile(&mut profiles, 0, b, c);
+        assert_eq!(profiles, vec![(0, a, c)]);
+
+        // A UV reset, a change of material and a vertical face cannot be merged.
+        let d = (5.0, 0.1, 0.25, 0.2);
+        let reset = (4.0, 0.1, 0.0, 0.2);
+        push_profile(&mut profiles, 0, reset, d);
+        let e = (6.0, 0.1, 0.5, 0.2);
+        push_profile(&mut profiles, 1, d, e);
+        let f = (6.0, 0.25, 0.5, 0.2);
+        push_profile(&mut profiles, 1, e, f);
+        let g = (7.0, 0.25, 0.75, 0.2);
+        push_profile(&mut profiles, 1, f, g);
+        let h = (8.0, 0.25, 0.80, 0.2);
+        push_profile(&mut profiles, 1, g, h);
+        assert_eq!(profiles, vec![(0, a, c), (0, reset, d), (1, d, e), (1, e, f), (1, f, g), (1, g, h)]);
+    }
 }

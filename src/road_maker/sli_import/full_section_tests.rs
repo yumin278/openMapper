@@ -58,6 +58,17 @@ fn road_maker_full_section_seeburger_save() {
     for (p, x) in lanes.iter().zip([-1.639, 1.639]) { close(p.start[0], x); close(p.width, 3.278); }
     for (p, x) in foots.iter().zip([-7.806, 7.806]) { close(p.start[0], x); }
     close(spec.total_width(), 21.0);
+    // The two shoulders and two traffic lanes have the same continuous asphalt.
+    // Export one profile spanning the full carriageway, not four strip faces:
+    // the junction generator must see the actual kerb-to-kerb width.
+    let road: Vec<_> = out.profiles.iter().filter(|p| p.points.iter().all(|q| (q.z - 0.1).abs() <= 0.001)).collect();
+    assert_eq!(road.len(), 1, "the carriageway should be a single profile");
+    assert_eq!(road[0].points.len(), 2);
+    close(road[0].points[0].x, -5.5);
+    close(road[0].points[1].x, 5.5);
+    close(road[0].points[0].u, 0.0);
+    close(road[0].points[1].u, 1.0);
+    assert_eq!(out.profiles.len(), 5, "two sidewalks, two kerbs, one carriageway");
     for x in [-5.5_f32, 5.5] {
         assert!(out.profiles.iter().flat_map(|p| p.points.windows(2)).any(|p| (p[0].x - x).abs() <= 0.001 && (p[1].x - x).abs() <= 0.001 && (p[0].z.min(p[1].z) - 0.10).abs() <= 0.001 && (p[0].z.max(p[1].z) - 0.25).abs() <= 0.001), "missing kerb at {x}");
     }
