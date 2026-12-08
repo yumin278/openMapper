@@ -381,6 +381,7 @@ impl App {
                 self.retex.window(&ctx, &self.ed, &mut actions);
                 let mut shelf = crate::ui_spline::pick::Shelf { lib: &self.lib, thumbs: &g.renderer.thumbs, wanted: &mut wanted_thumbs, favourites: &self.ui.favourites, recent: &self.ui.recent_assets, roots: self.roots.as_ref() };
                 self.road_types.window(&ctx, &mut self.ed, &mut shelf, &mut actions);
+                self.road_blocks.window(&ctx, &mut self.ed, self.roots.as_ref(), &mut actions);
                 self.cj.window(&ctx, &mut self.ed, &self.lib, self.roots.as_ref(), self.assets.as_mut(), self.cam.target.truncate(), &mut actions);
                 self.crossing.window(&ctx, &mut self.ed, &self.lib, self.roots.as_ref(), self.assets.as_mut(), &mut actions);
                 self.sync_crossing_nearby();

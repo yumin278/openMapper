@@ -43,6 +43,8 @@ pub enum Strip {
         /// Whether the footway gets an AI path (`[path]`) of its own.
         #[serde(default = "path_default", skip_serializing_if = "path_is_default")]
         path: bool,
+        #[serde(default, skip_serializing_if = "super::zero_offset")]
+        path_offset: f32,
         /// The footway's height (m) above the ground; `None` derives it from the kerb.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         height: Option<f32>,
@@ -63,7 +65,7 @@ fn path_is_default(path: &bool) -> bool {
 impl Strip {
     pub(super) fn path_offset(&self) -> f32 {
         match self {
-            Self::Lane { path_offset, .. } => *path_offset,
+            Self::Lane { path_offset, .. } | Self::Footway { path_offset, .. } => *path_offset,
             _ => 0.0,
         }
     }
@@ -101,62 +103,20 @@ impl Strip {
 }
 
 /// Validate before writing any files; an invalid editor state remains editable.
-pub fn validate(strips: &[Strip], left_hand: bool, kerb: f32) -> Result<(), String> {
-    let first = strips
-        .iter()
-        .position(|s| matches!(s, Strip::Lane { .. }))
-        .ok_or_else(|| crate::i18n::tr("A road needs at least one Lane", "Дороге нужна хотя бы одна полоса движения").to_string())?;
-    let last = strips
-        .iter()
-        .rposition(|s| matches!(s, Strip::Lane { .. }))
-        .unwrap();
+pub fn validate(strips: &[Strip], _left_hand: bool, kerb: f32) -> Result<(), String> {
+    if !strips.iter().any(|s| matches!(s, Strip::Lane { .. })) {
+        return Err(crate::i18n::tr("A road needs at least one Lane", "Дороге нужна хотя бы одна полоса движения").into());
+    }
     for (i, strip) in strips.iter().enumerate() {
         let w = strip.width();
         if !w.is_finite() || w < 0.0 || (w == 0.0 && !matches!(strip, Strip::Median { .. })) {
             return Err(crate::i18n::tr("Strip {} has an invalid width", "Недопустимая ширина полосы {}").replace("{}", &(i + 1).to_string()));
         }
-        let h = strip.height(kerb);
+        if !strip.height(kerb).is_finite() {
+            return Err(crate::i18n::tr("Strip {} has an invalid height", "Недопустимая высота полосы {}").replace("{}", &(i + 1).to_string()));
+        }
         if !strip.path_offset().is_finite() || strip.path_offset().abs() > w / 2.0 {
             return Err(super::sli_import::invalid_paths().into());
-        }
-        if !h.is_finite() || h < super::ROAD_H - 1e-4 {
-            return Err(crate::i18n::tr(
-                "The median and footway must not be lower than the roadway",
-                "Разделительная полоса и тротуар не могут быть ниже проезжей части",
-            )
-            .into());
-        }
-        match strip {
-            Strip::Footway { .. } if i != 0 && i + 1 != strips.len() => {
-                return Err(crate::i18n::tr("Footways must be at the outer ends", "Тротуары должны быть по краям дороги").into());
-            }
-            Strip::BusBay { .. } if i.checked_add(1) != Some(first) && i != last + 1 => {
-                return Err(crate::i18n::tr("BusBays must border the roadway, at most one per side", "Автобусные карманы должны примыкать к дороге, не более одного с каждой стороны").into());
-            }
-            Strip::Median { raised, .. }
-                if (i < first || i > last) && (*raised || h != super::ROAD_H) =>
-            {
-                return Err(crate::i18n::tr("Medians must be inside the roadway", "Разделительные полосы должны быть внутри проезжей части").into());
-            }
-            _ => {}
-        }
-        if (first..=last).contains(&i) && !strip.is_roadway() {
-            return Err(crate::i18n::tr("The roadway may contain only Lanes and Medians", "Проезжая часть может содержать только полосы движения и разделительные полосы").into());
-        }
-    }
-    let left_dir = if left_hand {
-        Direction::Fwd
-    } else {
-        Direction::Back
-    };
-    let mut reached_right = false;
-    for strip in strips {
-        if let Strip::Lane { dir, .. } = strip {
-            if *dir != left_dir {
-                reached_right = true;
-            } else if reached_right {
-                return Err(crate::i18n::tr("Lane directions do not match this road’s traffic side", "Направления полос не соответствуют стороне движения этой дороги").into());
-            }
         }
     }
     Ok(())
@@ -257,7 +217,7 @@ mod tests {
     #[test]
     fn widths_and_origin_exclude_bays_and_footways() {
         let strips = vec![
-            Strip::Footway {
+            Strip::Footway { path_offset: 0.0,
                 width: 2.0,
                 tex: "side.png".into(),
                 path: true,
@@ -292,42 +252,22 @@ mod tests {
         assert_eq!(roadway_u(&strips, 4.5), 1.0);
         assert_eq!(roadway_u(&strips, -1.5), roadway_u(&strips, 0.5));
         assert!(validate(&strips, false, 0.15).is_ok());
-        assert!(validate(&strips, true, 0.15).is_err());
+        assert!(validate(&strips, true, 0.15).is_ok());
     }
 
     #[test]
-    fn rejects_nonfinite_widths_and_disallowed_orderings() {
-        let foot = Strip::Footway {
-            width: 2.0,
-            tex: PathBuf::new(),
-            path: true,
-            height: None,
-        };
-        let median = Strip::Median {
-            width: 2.0,
-            raised: true,
-            tex: PathBuf::new(),
-            height: None,
-        };
-        for strips in [
-            vec![],
-            vec![lane(Direction::Fwd, f32::NAN)],
-            vec![median, lane(Direction::Fwd, 3.0)],
-            vec![lane(Direction::Back, 3.0), foot, lane(Direction::Fwd, 3.0)],
-            vec![lane(Direction::Fwd, 3.0), lane(Direction::Back, 3.0)],
-            vec![
-                Strip::BusBay { width: 3.0 },
-                Strip::BusBay { width: 3.0 },
-                lane(Direction::Fwd, 3.0),
-            ],
-        ] {
+    fn accepts_arbitrary_order_and_rejects_invalid_values() {
+        let foot = Strip::Footway { width: 2.0, tex: PathBuf::new(), path: true, height: Some(-0.1), path_offset: 0.5 };
+        let median = Strip::Median { width: 2.0, raised: true, tex: PathBuf::new(), height: None };
+        assert!(validate(&[foot.clone(), median, lane(Direction::Fwd, 3.0), foot, Strip::BusBay { width: 3.0 }, lane(Direction::Back, 3.0)], false, 0.15).is_ok());
+        for strips in [vec![], vec![lane(Direction::Fwd, f32::NAN)], vec![lane(Direction::Fwd, -1.0)], vec![Strip::Lane { dir: Direction::Fwd, width: 3.0, bus_only: false, path_offset: 2.0 }], vec![lane(Direction::Fwd, 3.0), Strip::Footway { width: 2.0, tex: PathBuf::new(), path: true, height: None, path_offset: 1.1 }]] {
             assert!(validate(&strips, false, 0.15).is_err(), "{strips:?}");
         }
     }
 
     #[test]
     fn a_specified_height_overrides_raised_and_the_kerb() {
-        let foot = Strip::Footway {
+        let foot = Strip::Footway { path_offset: 0.0,
             width: 2.0,
             tex: PathBuf::new(),
             path: true,

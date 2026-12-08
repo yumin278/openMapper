@@ -1,0 +1,54 @@
+use super::*;
+use crate::road_maker::{Direction, Strip};
+fn lane(dir: Direction) -> Strip { Strip::Lane { dir, width: 3.0, bus_only: false, path_offset: 0.0 } }
+fn foot(offset: f32) -> Strip { Strip::Footway { width: 2.0, tex: PathBuf::new(), path: true, height: Some(0.25), path_offset: offset } }
+fn median() -> Strip { Strip::Median { width: 1.0, raised: true, tex: PathBuf::new(), height: Some(0.3) } }
+#[test]
+fn new_and_legacy_drafts_are_blocks() {
+    let mut blocks = RoadBlocks::default();
+    blocks.open_maker(false);
+    let spec = blocks.maker.unwrap();
+    assert!(spec.advanced && !spec.strips.is_empty());
+    let original = vec![lane(Direction::Fwd), foot(0.5)];
+    let old = RoadSpec { advanced: false, strips: original.clone(), ..Default::default() };
+    let old: RoadSpec = serde_json::from_str(&serde_json::to_string(&old).unwrap()).unwrap();
+    let old = blocks_only(old, false);
+    assert!(old.advanced);
+    assert_eq!(old.strips, original);
+}
+#[test]
+fn arbitrary_blocks_write_and_reopen() {
+    let root = std::env::temp_dir().join(format!("om-road-blocks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let texture = root.join("asphalt.png");
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([70, 70, 70, 255])).save(&texture).unwrap();
+    let mut spec = RoadSpec { name: "Blocks".into(), advanced: true, left_hand: Some(false), roadway_tex: texture.clone(), footway_tex: texture, strips: vec![foot(0.5), median(), lane(Direction::Back), lane(Direction::Fwd), median(), foot(0.0)], ..Default::default() };
+    let rel = spec.write_in_maker(&root, false, None).unwrap();
+    let sli = crate::doc::safe::own_path(&root, &rel);
+    assert!(sli.is_file() && sli.with_extension("road.json").is_file());
+    let model = omsi_scenery::Spline::load(&sli).unwrap();
+    assert_eq!(model.paths.iter().filter(|p| p.kind == 0).count(), 2);
+    assert_eq!(model.paths.iter().filter(|p| p.kind == 1).count(), 2);
+    let (lo, hi) = spec.strip_positions()[0];
+    assert!((model.paths[0].start[0] - ((lo + hi) / 2.0 + 0.5)).abs() < 0.001);
+    let mut blocks = RoadBlocks::default();
+    blocks.open_import(&sli.with_extension("road.json"), false);
+    assert!(blocks.open);
+    assert_eq!(blocks.maker.unwrap().strips, spec.strips);
+    spec.name = "Inner".into();
+    spec.strips = vec![lane(Direction::Back), foot(0.0), median(), Strip::BusBay { width: 3.0 }, lane(Direction::Fwd)];
+    let rel = spec.write_in_maker(&root, false, None).unwrap();
+    let model = omsi_scenery::Spline::load(&crate::doc::safe::own_path(&root, &rel)).unwrap();
+    let bay = spec.bay_path_indices()[0];
+    assert_eq!(model.paths[bay].kind, 0);
+    assert_eq!(model.paths[bay].direction, 0, "the closest lane is forward");
+    std::fs::remove_dir_all(root).unwrap();
+}
+#[test]
+fn old_footway_json_defaults_to_zero_offset() {
+    let old = r#"{"Footway":{"width":2.0,"tex":"","path":true}}"#;
+    let strip: Strip = serde_json::from_str(old).unwrap();
+    assert!(matches!(strip, Strip::Footway { path_offset: 0.0, .. }));
+    assert!(!serde_json::to_string(&strip).unwrap().contains("path_offset"));
+}

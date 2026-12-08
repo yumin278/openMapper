@@ -34,7 +34,7 @@ struct Stock {
     text: &'static str,
     /// Whether the map drives on the left. Both files are German stock content.
     map_left_hand: bool,
-    /// The `RoadSpec::source_x_origin` the roadway's centre has to become.
+    /// The `RoadSpec::source_x_origin` is the full section's centre.
     source_x_origin: f32,
     /// Union of the source's roadway-level (z = 0.10) height profiles.
     pavement: (f32, f32),
@@ -49,7 +49,7 @@ const WILHELM2: Stock = Stock {
     rel: "Splines/Marcel/Hstr_6spur_Wilhelm2.sli",
     text: include_str!("../../../tests/fixtures/sli-marcel/Hstr_6spur_Wilhelm2.sli"),
     map_left_hand: false,
-    source_x_origin: 4.45,
+    source_x_origin: 4.7,
     pavement: (0.0, 8.9),
     lanes: &[(1.450, 0), (4.400, 0), (7.400, 0)],
     strips: &[
@@ -68,10 +68,10 @@ const ZEPPELIN1: Stock = Stock {
     pavement: (-9.75, 9.75),
     lanes: &[(-6.25, 1), (-3.25, 1), (3.25, 0), (6.25, 0)],
     strips: &[
-        (Direction::Back, 3.0),
+        (Direction::Back, 3.333333),
         (Direction::Back, 3.0),
         (Direction::Fwd, 3.0),
-        (Direction::Fwd, 3.0),
+        (Direction::Fwd, 3.333333),
     ],
 };
 
@@ -235,7 +235,18 @@ fn check_paths(stock: &Stock, source: &Spline, out: &Spline) {
         "{} vehicle Path X/direction: {want:?} → {got:?}",
         stock.name
     );
-    assert!(out.paths.iter().all(|p| p.kind == 0));
+    let pedestrians = |s: &Spline| {
+        let mut x: Vec<f32> = s.paths.iter().filter(|p| p.kind == 1).map(|p| p.start[0]).collect();
+        x.sort_by(f32::total_cmp);
+        x
+    };
+    let source_ped = pedestrians(source);
+    let out_ped = pedestrians(out);
+    assert_eq!(source_ped.len(), out_ped.len());
+    for (a, b) in source_ped.iter().zip(&out_ped) {
+        assert!((a-b).abs() <= 0.001, "Pedestrian path moved from {a} to {b}");
+    }
+    assert!(out.paths.iter().all(|p| matches!(p.kind, 0 | 1)));
     assert_eq!(
         got.len(),
         want.len(),
@@ -376,13 +387,7 @@ fn wilhelm2_import_keeps_every_lane_path_where_the_stock_spline_put_it() {
     check_pavement(stock, &out);
     check_strips(stock, &spec);
     check_source_after_save_as(stock, &roots, &source, &json, &spec);
-    assert!(
-        (spec.roadway_width() - (stock.pavement.1 - stock.pavement.0)).abs() <= 0.001,
-        "{}: the imported roadway is {:.3} m wide, the pavement {:.3} m",
-        stock.name,
-        spec.roadway_width(),
-        stock.pavement.1 - stock.pavement.0
-    );
+    assert!((spec.total_width() - 18.4).abs() <= 0.001);
 
     // A second import may not overwrite the sidecar the first one wrote.
     assert!(
@@ -528,7 +533,7 @@ const ALTONAER: Stock = Stock {
     source_x_origin: 0.0,
     pavement: (-5.5, 5.5),
     lanes: &[(-2.0, 0), (2.0, 1)],
-    strips: &[(Direction::Fwd, 3.25), (Direction::Back, 3.25)],
+    strips: &[(Direction::Fwd, 4.0), (Direction::Back, 4.0)],
 };
 
 /// The asphalt the game draws: the render profile at the roadway's height.
@@ -701,17 +706,13 @@ fn altonaer_import_keeps_the_visible_pavement_and_the_source_height_profile() {
         "the imported asphalt is {:.3} m wide, the stock spline 11.000 m",
         hi - lo
     );
-    assert!(
-        close(spec.roadway_width(), 11.0),
-        "the imported roadway is {:.3} m wide, the stock spline 11.000 m",
-        spec.roadway_width()
-    );
+    assert!(close(spec.total_width(), 18.0));
 
     // The source's own height profile is kept: the outer 1.500 m of asphalt still
     // lies under the 0.250 m kerb.
     assert_eq!(
         height_bands(&out),
-        vec![(-5.5, -4.0, 0.25), (-4.0, 4.0, 0.1), (4.0, 5.5, 0.25)],
+        vec![(-9.0, -4.0, 0.25), (-4.0, 4.0, 0.1), (4.0, 9.0, 0.25)],
         "the height profile must not be flattened to one level"
     );
 

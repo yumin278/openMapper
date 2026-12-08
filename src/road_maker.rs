@@ -462,6 +462,7 @@ impl RoadSpec {
         }
         let first_lane = strips.iter().position(|s| matches!(s, Strip::Lane { .. })).unwrap_or(0);
         if strips[..first_lane].iter().any(|s| matches!(s, Strip::BusBay { .. })) { issues.push(crate::i18n::tr("Contains a left BusBay", "Есть левый автобусный карман").into()); }
+        if strips.iter().any(|s| s.path_offset() != 0.0) { issues.push(crate::i18n::tr("Contains shifted paths", "Есть смещённые пути").into()); }
         let textures: Vec<_> = strips.iter().filter_map(|s| if let Strip::Footway { tex, .. } = s { Some(if tex.as_os_str().is_empty() { &self.footway_tex } else { tex }) } else { None }).collect();
         // (0.2.3: the right footway may have a texture of its own, so two footways may differ)
         if textures.len() > 2 && textures.windows(2).any(|p| p[0] != p[1]) { issues.push(crate::i18n::tr("Footway textures differ", "Разные текстуры тротуаров").into()); }
@@ -695,7 +696,16 @@ impl RoadSpec {
 
     /// Translate only emitted coordinates, after computing widths and UVs.
     pub(crate) fn output_x(&self, layout_x: f32) -> f32 {
-        let source_x = if self.source_x_origin == 0.0 { layout_x } else { layout_x + self.source_x_origin };
+        // Imported origins are the centre of the full section, while strip positions
+        // are centred on the roadway. Compensate for asymmetric outside strips.
+        let centre = if self.imported_sli {
+            let positions = self.strip_positions();
+            match (positions.first(), positions.last()) {
+                (Some(a), Some(b)) => (a.0 + b.1) / 2.0,
+                _ => 0.0,
+            }
+        } else { 0.0 };
+        let source_x = layout_x + self.source_x_origin - centre;
         if self.x_offset == 0.0 { source_x } else { source_x + self.x_offset }
     }
 

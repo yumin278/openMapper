@@ -73,7 +73,7 @@ fn raised_spec(name: &str, left_path: bool, median_height: Option<f32>) -> RoadS
         name: name.into(),
         left_hand: Some(false),
         strips: vec![
-            Strip::Footway {
+            Strip::Footway { path_offset: 0.0,
                 width: 2.0,
                 tex: PathBuf::new(),
                 path: left_path,
@@ -97,7 +97,7 @@ fn raised_spec(name: &str, left_path: bool, median_height: Option<f32>) -> RoadS
                 bus_only: false,
                 path_offset: 0.0,
             },
-            Strip::Footway {
+            Strip::Footway { path_offset: 0.0,
                 width: 2.0,
                 tex: PathBuf::new(),
                 path: true,
@@ -115,7 +115,7 @@ fn footway_without_an_ai_path_omits_its_path_and_renumbers_bus_and_bay_paths() {
     std::fs::create_dir_all(&dir).unwrap();
     let asphalt = tex(&dir, "asph.png", 80);
     let side = tex(&dir, "side.png", 150);
-    let foot = |p: bool| Strip::Footway {
+    let foot = |p: bool| Strip::Footway { path_offset: 0.0,
         width: 2.0,
         tex: PathBuf::new(),
         path: p,
@@ -259,13 +259,13 @@ fn a_median_level_with_the_roadway_has_no_kerb_faces() {
 }
 
 #[test]
-fn a_strip_below_the_roadway_is_refused_and_a_level_footway_warns() {
+fn a_strip_below_the_roadway_is_allowed_and_a_level_footway_warns() {
     let dir = std::env::temp_dir().join(format!("om-advanced-low-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let asphalt = tex(&dir, "asph.png", 80);
     let side = tex(&dir, "side.png", 150);
-    let foot = |h: f32| Strip::Footway {
+    let foot = |h: f32| Strip::Footway { path_offset: 0.0,
         width: 2.0,
         tex: PathBuf::new(),
         path: true,
@@ -294,15 +294,10 @@ fn a_strip_below_the_roadway_is_refused_and_a_level_footway_warns() {
         footway_tex: side.clone(),
         ..Default::default()
     };
-    let expected = crate::i18n::tr(
-        "The median and footway must not be lower than the roadway",
-        "Разделительная полоса и тротуар не могут быть ниже проезжей части",
-    );
-    assert_eq!(low.validate().unwrap_err(), expected);
-    assert!(low.sli(false).is_empty());
+    assert!(low.validate().is_ok());
+    assert!(!low.sli(false).is_empty());
     let content = dir.join("content");
-    assert!(low.write(&content).is_err());
-    assert!(!content.join("Splines").exists());
+    assert!(low.write(&content).is_ok());
 
     let level = RoadSpec {
         name: "Level".into(),
