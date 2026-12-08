@@ -777,3 +777,188 @@ fn a_bridge_plate_lies_at_its_lanes_not_under_its_deck() {
     // (and only as wide as the roadway: the underside reaching out to the walls is no roadway)
     assert!(g.right_w <= 3.8 && g.left_w <= 3.8, "{} {}", g.right_w, g.left_w);
 }
+
+#[test]
+fn a_mirrored_one_way_lane_reverses_its_flow() {
+    let mut model = test_road();
+    model.def.paths.truncate(1);
+    model.def.paths.push(omsi_scenery::PathDef { kind: 1, start: [4.0, 0.0, 0.25], width: 1.2, direction: 2, ..Default::default() });
+    let along = 35.0;
+    let place = |x, z| DVec3::new(x, 0.0, z);
+    for direction in [0, 1] {
+        model.def.paths[0].direction = direction;
+        for at_end in [false, true] {
+            let normal = lanes_at(&model, 1.0, 0, at_end, place, along);
+            let mirrored = lanes_at(&model, -1.0, 0, at_end, place, along);
+            assert_eq!(normal.len(), 3);
+            assert_eq!(mirrored.len(), normal.len());
+            for (lane, mirror) in normal.iter().zip(&mirrored) {
+                assert_eq!(mirror.pos.x, -lane.pos.x);
+                if lane.kind == 0 {
+                    assert_eq!(mirror.incoming, !lane.incoming);
+                    assert_eq!(mirror.flow, roads::norm_deg(lane.flow + 180.0));
+                } else {
+                    assert_eq!((mirror.incoming, mirror.flow), (lane.incoming, lane.flow));
+                }
+            }
+        }
+    }
+}
+
+/// The Altonaer two-lane road bends into the four-lane 2L4L22M road.
+fn two_arm_bend() -> [(SplineModel, PlateArm); 2] {
+    let model = |half_width: f32, road: f32, paths: &[(i32, f32, f32, f32, i32)]| {
+        let pt = |x, z| omsi_scenery::SplineProfilePoint { x, z, ..Default::default() };
+        let profile = |points| omsi_scenery::SplineProfile { texture: 0, points };
+        SplineModel {
+            def: omsi_scenery::Spline {
+                profiles: vec![
+                    profile(vec![pt(-road, 0.1), pt(road, 0.1)]),
+                    profile(vec![pt(-road, 0.1), pt(-road, 0.25), pt(-half_width, 0.25)]),
+                    profile(vec![pt(road, 0.1), pt(road, 0.25), pt(half_width, 0.25)]),
+                ],
+                paths: paths.iter().map(|&(kind, x, z, width, direction)| omsi_scenery::PathDef {
+                    kind, start: [x, 0.0, z], width, direction, ..Default::default()
+                }).collect(),
+                ..Default::default()
+            },
+            materials: Vec::new(),
+            half_width,
+        }
+    };
+    [
+        (
+            model(9.0, 5.5, &[
+                (1, -7.806, 0.25, 1.176, 2), (0, -2.0, 0.1, 2.5, 0),
+                (0, 2.0, 0.1, 2.5, 1), (1, 7.806, 0.25, 1.176, 2),
+            ]),
+            PlateArm { file: "Splines\\2spur_11m_altonaer.sli".into(), pos: DVec2::new(20.0, 0.0), out: 90.0, at_end: true },
+        ),
+        (
+            model(11.0, 8.0, &[
+                (1, -9.5, 0.25, 1.2, 2), (0, -6.0, 0.1, 3.6, 1),
+                (0, -2.0, 0.1, 3.6, 1), (0, 2.0, 0.1, 3.6, 0),
+                (0, 6.0, 0.1, 3.6, 0), (1, 9.5, 0.25, 1.2, 2),
+            ]),
+            PlateArm { file: "Splines\\2L4L22M_400_300_A.sli".into(), pos: DVec2::new(0.0, 20.0), out: 0.0, at_end: false },
+        ),
+    ]
+}
+
+#[test]
+fn every_vehicle_lane_continues_around_a_two_arm_bend() {
+    let mut lanes = Vec::new();
+    for (i, (model, arm)) in two_arm_bend().iter().enumerate() {
+        let along = if arm.at_end { arm.out + 180.0 } else { arm.out };
+        let place = |x: f64, z: f64| (arm.pos + roads::right(along) * x).extend(z);
+        lanes.extend(lanes_at(model, 1.0, i, arm.at_end, place, along));
+    }
+    // A third arm without paths still makes this a multi-arm junction.
+    assert_eq!(auto_ways(&lanes, 3, false).len(), 2);
+    let ways = auto_ways(&lanes, 2, false);
+    assert!(ways.iter().all(|&(_, _, blinker, _)| blinker == 0));
+    let recs = paths_of(DVec3::ZERO, &[None; 2], ways);
+    for lane in lanes.iter().filter(|l| l.kind == 0) {
+        assert!(recs.iter().filter(|p| p.kind == 0).any(|p| {
+            let end = if lane.incoming { p.seg.start } else { p.seg.end() };
+            end.distance(lane.pos.truncate()) < 1e-6
+        }), "no path for vehicle lane at {lane:?}");
+    }
+    assert!(recs.iter().filter(|p| p.kind == 0).all(|p| p.blinker == 0));
+}
+
+#[test]
+fn both_footways_follow_the_kerbs_around_a_two_arm_bend() {
+    let bend = two_arm_bend();
+    let roots = crate::doc::tests::scratch("two-arm-bend-footways");
+    let mut assets = Assets::new(roots.omsi, roots.content.clone());
+    let arms = bend.each_ref().map(|(_, arm)| arm.clone());
+    let walk_offsets = bend.each_ref().map(|(model, _)| f64::from(model.def.paths.iter().find(|p| p.kind == 1).unwrap().start[0].abs()));
+    for (model, arm) in bend {
+        assets.splines.insert(arm.file.to_lowercase(), crate::assets::Slot::Ready(std::sync::Arc::new(model)));
+    }
+    let plate = layout_plate(&mut assets, &arms, None, None).unwrap();
+    let _ = std::fs::remove_dir_all(&roots.content);
+    let walks: Vec<_> = plate.lanes.iter().filter(|(_, kind, _)| *kind == 1).collect();
+    let foot_end = |i: usize, side: f64| {
+        let arm = &arms[i];
+        arm.pos + roads::right(arm.out) * (walk_offsets[i] * side)
+    };
+    let near = |a: DVec2, b: DVec2| a.distance(b) < 1e-6;
+    let mut used = vec![false; walks.len()];
+    let mid = (arms[0].pos + arms[1].pos) * 0.5;
+    for (i, j) in [(0, 1), (1, 0)] {
+        let from = foot_end(i, -1.0);
+        let to = foot_end(j, 1.0);
+        let road_widths = [5.5, 8.0];
+        let kerb_from = arms[i].pos - roads::right(arms[i].out) * road_widths[i];
+        let kerb_to = arms[j].pos + roads::right(arms[j].out) * road_widths[j];
+        let kerb = kerb_round(kerb_from, arms[i].out, kerb_to, arms[j].out);
+        let kerb_samples: Vec<_> = kerb.iter().flat_map(|s| {
+            let steps = (s.length / 0.02).ceil() as usize;
+            (0..=steps).map(move |k| s.point(s.length * k as f64 / steps as f64))
+        }).collect();
+        let mut now = from;
+        let mut count = 0;
+        let mut curved = false;
+        while !near(now, to) {
+            let (n, (seg, _, direction)) = walks.iter().enumerate().find(|(k, (seg, _, _))| {
+                !used[*k] && (near(seg.start, now) || near(seg.end(), now))
+            }).unwrap_or_else(|| panic!("corner {i} to {j} has no footway from {now:?} to {to:?}"));
+            used[n] = true;
+            count += 1;
+            assert_eq!(*direction, 2);
+            curved |= seg.radius != 0.0;
+            let steps = (seg.length / 0.5).ceil() as usize;
+            for k in 0..=steps {
+                let p = seg.point((k as f64 * 0.5).min(seg.length));
+                let distance = kerb_samples.iter().map(|q| p.distance(*q)).fold(f64::INFINITY, f64::min);
+                // Even the narrower end of the swept paving is 3 m wide.
+                assert!(distance <= 3.0 + 1e-6, "footway point {p:?} is {distance:.2} m from the kerb");
+                assert!(plate.mesh.roadway_z(p - mid).is_none(), "footway point {p:?} is in the carriageway");
+            }
+            now = if near(seg.start, now) { seg.end() } else { seg.start };
+        }
+        assert!(count <= 4, "corner {i} to {j} used {count} paths");
+        assert!(curved, "corner {i} to {j} has no arc");
+    }
+    assert!(used.into_iter().all(|used| used), "extra footway paths");
+}
+
+#[test]
+fn all_four_footways_follow_the_kerbs_at_a_crossroads() {
+    let [(model, _), _] = two_arm_bend();
+    let dir = test_dir("four-arm-footways");
+    let plate = plate_at(model, &dir, &[(0.0, false), (90.0, false), (180.0, false), (270.0, false)], 20.0);
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let centre = DVec2::splat(50.0);
+    let quadrant = |p: DVec2| ((p.x > centre.x), (p.y > centre.y));
+    let walks: Vec<_> = plate.lanes.iter().filter(|(_, kind, _)| *kind == 1).map(|(seg, _, _)| seg).collect();
+    assert_eq!(plate.mesh.corners.len(), 4);
+    let mut checked = 0;
+    for corner in &plate.mesh.corners {
+        let first = corner.kerb.first().unwrap();
+        let last = corner.kerb.last().unwrap();
+        let side = quadrant((first.start + last.end()) * 0.5);
+        let paths: Vec<_> = walks.iter().filter(|s| quadrant(s.point(s.length * 0.5)) == side).collect();
+        assert!((1..=4).contains(&paths.len()), "corner {side:?} has {} footway paths", paths.len());
+        checked += paths.len();
+
+        let kerb_samples: Vec<_> = corner.kerb.iter().flat_map(|s| {
+            let steps = (s.length / 0.02).ceil() as usize;
+            (0..=steps).map(move |k| s.point(s.length * k as f64 / steps as f64))
+        }).collect();
+        for seg in paths {
+            let steps = (seg.length / 0.5).ceil() as usize;
+            for k in 0..=steps {
+                let point = seg.point((k as f64 * 0.5).min(seg.length));
+                let distance = kerb_samples.iter().map(|p| p.distance(point)).fold(f64::INFINITY, f64::min);
+                // The fixture's sidewalk extends from 5.5 m to 9 m across each arm.
+                assert!((0.0..=3.5).contains(&distance), "corner {side:?}: {point:?} is {distance:.2} m from the kerb");
+                assert!(plate.mesh.roadway_z(point - centre).is_none(), "corner {side:?}: {point:?} is in the carriageway");
+            }
+        }
+    }
+    assert_eq!(checked, walks.len());
+}
