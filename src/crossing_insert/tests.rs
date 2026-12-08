@@ -123,6 +123,10 @@ fn a_crossing_with_lights_and_taken_out_again() {
     assert_eq!(paths.iter().filter(|q| q.2 == 0 && q.3 == Some(0)).count(), 2, "a light on each lane coming in: {paths:?}");
     assert_eq!(paths.iter().filter(|q| q.2 == 1 && q.3 == Some(1)).count(), 1, "the crossing's own piece: {paths:?}");
     let doc = ed.doc.as_ref().unwrap();
+    assert!(!doc.tiles.values().any(|t| t.tile.objects.iter().any(|o| o.var_parent == Some(piece))));
+    let placed = ed.place_crossing_signals(&assets, (0, 0), piece).unwrap();
+    assert_eq!((placed.requested, placed.placed, placed.skipped), (4, 4, 0));
+    let doc = ed.doc.as_ref().unwrap();
     let heads: Vec<_> = doc.tiles.values().flat_map(|t| t.tile.objects.iter()).filter(|o| o.var_parent == Some(piece) && !o.extra.is_empty()).collect();
     assert_eq!(heads.iter().filter(|o| o.file.ends_with("Ampel_Kfz_1.sco") && o.extra[0] == "0").count(), 2, "{heads:?}");
     assert_eq!(heads.iter().filter(|o| o.file.ends_with("Ampel_Mensch_1.sco") && o.extra[0] == "1").count(), 2, "{heads:?}");
@@ -178,6 +182,10 @@ fn a_junction_with_a_plan_binds_its_ways_and_heads_to_the_plans_lights() {
     assert_eq!(paths.iter().filter(|q| q.2 == 0 && q.3.is_some()).count(), 12, "{paths:?}");
     let walk = built.walk_light(0).unwrap() as i32;
     assert_eq!(paths.iter().filter(|q| q.2 == 1 && q.3 == Some(walk)).count(), 1);
+    let doc = ed.doc.as_ref().unwrap();
+    assert!(!doc.tiles.values().any(|t| t.tile.objects.iter().any(|o| o.var_parent == Some(id))));
+    let placed = ed.place_crossing_signals(&assets, (0, 0), id).unwrap();
+    assert_eq!((placed.requested, placed.placed, placed.skipped), (6, 6, 0));
     let doc = ed.doc.as_ref().unwrap();
     let heads: Vec<_> = doc.tiles.values().flat_map(|t| t.tile.objects.iter()).filter(|o| o.var_parent == Some(id) && !o.extra.is_empty()).collect();
     assert_eq!(heads.iter().filter(|o| o.file.ends_with("Ampel_Kfz_1.sco")).count(), 4);
