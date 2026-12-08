@@ -9,7 +9,7 @@ use std::path::Path;
 pub fn from_legacy(spec: &RoadSpec, left_hand: bool) -> Vec<Strip> {
     let mut strips = Vec::new();
     if spec.footway > 0.0 {
-        strips.push(Strip::Footway {
+        strips.push(Strip::Footway { path_offset: 0.0,
             width: spec.footway,
             tex: spec.footway_tex.clone(),
             path: true,
@@ -51,7 +51,7 @@ pub fn from_legacy(spec: &RoadSpec, left_hand: bool) -> Vec<Strip> {
     }
     let right = spec.footway_right.unwrap_or(spec.footway);
     if right > 0.0 {
-        strips.push(Strip::Footway {
+        strips.push(Strip::Footway { path_offset: 0.0,
             width: right,
             tex: spec.right_tex().to_path_buf(),
             path: true,

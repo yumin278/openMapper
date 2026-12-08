@@ -12,7 +12,7 @@ fn spec() -> RoadSpec {
     RoadSpec {
         left_hand: Some(false),
         strips: vec![
-            Strip::Footway {
+            Strip::Footway { path_offset: 0.0,
                 width: 2.0,
                 tex: PathBuf::new(),
                 path: true,
@@ -29,7 +29,7 @@ fn spec() -> RoadSpec {
             lane(Direction::Fwd, 4.0, false),
             lane(Direction::Fwd, 3.5, true),
             Strip::BusBay { width: 2.5 },
-            Strip::Footway {
+            Strip::Footway { path_offset: 0.0,
                 width: 1.0,
                 tex: PathBuf::new(),
                 path: true,
@@ -126,7 +126,7 @@ fn switching_to_simple_mode_rejects_lossy_settings_and_projects_representable_ro
 fn invalid_layout_is_rejected_before_creating_output_files() {
     let root = std::env::temp_dir().join(format!("om-invalid-layout-{}", std::process::id()));
     let mut road = spec();
-    road.strips.swap(2, 4);
+    road.strips.retain(|strip| !matches!(strip, Strip::Lane { .. }));
     assert!(road.write(&root).is_err());
     assert!(!root.exists());
 }

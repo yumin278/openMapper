@@ -154,24 +154,13 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
             Strip::Lane { dir, .. } => (0, dir.path_direction(), 0.9),
             Strip::Footway { .. } => (1, 2, 0.4),
             Strip::BusBay { .. } => {
-                let adjacent = if strips[..i].iter().any(|s| matches!(s, Strip::Lane { .. })) {
-                    strips[..i].iter().rev().find_map(|s| {
-                        if let Strip::Lane { dir, .. } = s {
-                            Some(*dir)
-                        } else {
-                            None
-                        }
-                    })
-                } else {
-                    strips[i + 1..].iter().find_map(|s| {
-                        if let Strip::Lane { dir, .. } = s {
-                            Some(*dir)
-                        } else {
-                            None
-                        }
-                    })
-                };
-                (0, adjacent.unwrap().path_direction(), 0.9)
+                let centre = (*lo + *hi) / 2.0;
+                let adjacent = strips.iter().zip(&positions).filter_map(|(s, (a, b))| {
+                    if let Strip::Lane { dir, .. } = s {
+                        Some(((centre - centre.clamp(*a, *b)).abs(), *dir))
+                    } else { None }
+                }).min_by(|a, b| a.0.total_cmp(&b.0));
+                (0, adjacent.expect("validated lane").1.path_direction(), 0.9)
             }
             Strip::Median { .. } => continue,
         };

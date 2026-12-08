@@ -462,6 +462,7 @@ impl RoadSpec {
         }
         let first_lane = strips.iter().position(|s| matches!(s, Strip::Lane { .. })).unwrap_or(0);
         if strips[..first_lane].iter().any(|s| matches!(s, Strip::BusBay { .. })) { issues.push(crate::i18n::tr("Contains a left BusBay", "Есть левый автобусный карман").into()); }
+        if strips.iter().any(|s| s.path_offset() != 0.0) { issues.push(crate::i18n::tr("Contains shifted paths", "Есть смещённые пути").into()); }
         let textures: Vec<_> = strips.iter().filter_map(|s| if let Strip::Footway { tex, .. } = s { Some(if tex.as_os_str().is_empty() { &self.footway_tex } else { tex }) } else { None }).collect();
         // (0.2.3: the right footway may have a texture of its own, so two footways may differ)
         if textures.len() > 2 && textures.windows(2).any(|p| p[0] != p[1]) { issues.push(crate::i18n::tr("Footway textures differ", "Разные текстуры тротуаров").into()); }

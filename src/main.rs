@@ -193,6 +193,8 @@ mod ui_hammer;
 mod ui_pbr;
 mod ui_retexture;
 mod ui_roads;
+mod ui_road_blocks;
+mod ui_markpaint;
 mod ui_road_rules;
 mod ui_road_kinds;
 mod ui_road_type_rows;

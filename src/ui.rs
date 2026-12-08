@@ -98,6 +98,7 @@ pub enum Action {
     BinMap(PathBuf),
     /// The Road types window (road maker, junction styles).
     RoadTypes,
+    RoadBlocks,
     /// The native `.sli` Spline Editor window (optionally opening a specific spline rel path).
     SplineEditor(Option<String>),
     /// The spline editor open on a new spline.
