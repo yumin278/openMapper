@@ -214,6 +214,8 @@ pub struct SnapBar {
     pub auto_adapt: bool,
     #[serde(default = "default_on")]
     pub auto_junction: bool,
+    #[serde(default = "default_min_road_radius")]
+    pub min_road_radius: f64,
     #[serde(default = "default_on")]
     pub auto_switch: bool,
     #[serde(default = "default_on")]
@@ -244,6 +246,10 @@ fn default_on() -> bool {
     true
 }
 
+fn default_min_road_radius() -> f64 {
+    crate::roads::MIN_RADIUS
+}
+
 fn default_grid_step() -> f64 {
     1.0
 }
@@ -265,7 +271,7 @@ pub fn default_rot_drag() -> f64 {
 
 impl Default for SnapBar {
     fn default() -> Self {
-        Self { auto_align: true, auto_adapt: true, auto_junction: true, auto_switch: true, auto_terrain: true, surface: false, knife: false, ruler: false, grid: false, grid_step: 1.0, angle: false, angle_step: 15.0, rot_drag: default_rot_drag(), align_reach: default_align_reach() }
+        Self { auto_align: true, auto_adapt: true, auto_junction: true, min_road_radius: default_min_road_radius(), auto_switch: true, auto_terrain: true, surface: false, knife: false, ruler: false, grid: false, grid_step: 1.0, angle: false, angle_step: 15.0, rot_drag: default_rot_drag(), align_reach: default_align_reach() }
     }
 }
 

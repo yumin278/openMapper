@@ -120,7 +120,12 @@ pub const MIN_RADIUS: f64 = 6.0;
 /// road laid by itself has it: no tighter than [`MIN_RADIUS`] and no loop back past a half turn,
 /// which is not what anyone means - a reshape then spreads the bend over the road before it.
 pub fn arc_to(p: DVec2, h: f64, q: DVec2) -> Option<Seg> {
-    arc_to_any(p, h, q).filter(|s| s.radius == 0.0 || (s.radius.abs() >= MIN_RADIUS && s.length / s.radius.abs() <= std::f64::consts::PI * 1.01))
+    arc_to_with_min_radius(p, h, q, MIN_RADIUS)
+}
+
+/// Automatic arc with the current drawing limit; explicit radius editing remains unrestricted.
+pub fn arc_to_with_min_radius(p: DVec2, h: f64, q: DVec2, min_radius: f64) -> Option<Seg> {
+    arc_to_any(p, h, q).filter(|s| s.radius == 0.0 || (s.radius.abs() >= min_radius && s.length / s.radius.abs() <= std::f64::consts::PI * 1.01))
 }
 
 /// The arc that leaves `p` heading `h` and ends at `q`, however tight and however far round:
@@ -156,6 +161,10 @@ pub fn straight(p: DVec2, q: DVec2) -> Option<Seg> {
 /// Two arcs from `p` (heading `hp`) to `q` arriving with heading `hq`, meeting tangentially
 /// halfway (the equal-distance biarc).
 pub fn biarc(p: DVec2, hp: f64, q: DVec2, hq: f64) -> Option<Vec<Seg>> {
+    biarc_with_min_radius(p, hp, q, hq, MIN_RADIUS)
+}
+
+pub fn biarc_with_min_radius(p: DVec2, hp: f64, q: DVec2, hq: f64, min_radius: f64) -> Option<Vec<Seg>> {
     let t1 = dir(hp);
     let t2 = dir(hq);
     let v = q - p;
@@ -179,8 +188,8 @@ pub fn biarc(p: DVec2, hp: f64, q: DVec2, hq: f64) -> Option<Vec<Seg>> {
         return None;
     }
     let joint = (p + t1 * d + q - t2 * d) * 0.5;
-    let a = arc_to(p, hp, joint)?;
-    let b = arc_to(joint, a.end_heading(), q)?;
+    let a = arc_to_with_min_radius(p, hp, joint, min_radius)?;
+    let b = arc_to_with_min_radius(joint, a.end_heading(), q, min_radius)?;
     // the second arc must arrive along hq
     let miss = (norm_deg(b.end_heading() - hq + 180.0) - 180.0).abs();
     if miss > 2.0 {
@@ -204,24 +213,28 @@ pub struct Anchor {
 
 /// The road the user is drawing, from its start to the cursor.
 pub fn plan(start: &Anchor, start_fixed: bool, end: DVec2, end_anchor: Option<&Anchor>) -> Option<Vec<Seg>> {
+    plan_with_min_radius(start, start_fixed, end, end_anchor, MIN_RADIUS)
+}
+
+pub fn plan_with_min_radius(start: &Anchor, start_fixed: bool, end: DVec2, end_anchor: Option<&Anchor>, min_radius: f64) -> Option<Vec<Seg>> {
     let p = start.pos.truncate();
     match (start_fixed, end_anchor) {
         (true, Some(e)) => {
             let hq = norm_deg(e.heading + 180.0);
             // (a curve that turns most of the way round to meet the end is a loop, not a
             // road: the end is reached some other way or not at all)
-            biarc(p, start.heading, e.pos.truncate(), hq)
+            biarc_with_min_radius(p, start.heading, e.pos.truncate(), hq, min_radius)
                 .filter(|segs| segs.iter().map(|s| if s.radius == 0.0 { 0.0 } else { (s.length / s.radius).abs() }).sum::<f64>() < MAX_TURN)
                 .or_else(|| {
                     // (one arc only where it arrives about along the end's own line)
-                    let arc = arc_to(p, start.heading, e.pos.truncate())?;
+                    let arc = arc_to_with_min_radius(p, start.heading, e.pos.truncate(), min_radius)?;
                     ((norm_deg(arc.end_heading() - hq + 180.0) - 180.0).abs() < 30.0).then(|| vec![arc])
                 })
         }
-        (true, None) => arc_to(p, start.heading, end).map(|s| vec![s]),
+        (true, None) => arc_to_with_min_radius(p, start.heading, end, min_radius).map(|s| vec![s]),
         (false, Some(e)) => {
             // drawn backwards from the end it meets, then turned round
-            let back = arc_to(e.pos.truncate(), e.heading, p)?;
+            let back = arc_to_with_min_radius(e.pos.truncate(), e.heading, p, min_radius)?;
             Some(vec![reverse(&back)])
         }
         (false, None) => straight(p, end).map(|s| vec![s]),
@@ -293,6 +306,20 @@ mod tests {
         let a = arc_to(p, 0.0, q).unwrap();
         assert!((a.end() - q).length() < 1e-6, "{:?}", a.end());
         assert!(a.radius > 0.0, "q lies to the right: a right turn");
+    }
+
+    #[test]
+    fn automatic_radius_limit_is_configurable() {
+        let p = DVec2::ZERO;
+        let q = DVec2::new(2.0, 2.0);
+        assert!(arc_to(p, 0.0, q).is_none());
+        let a = arc_to_with_min_radius(p, 0.0, q, 2.0).unwrap();
+        assert!((a.radius.abs() - 2.0).abs() < 1e-9);
+        assert!(arc_to_with_min_radius(p, 0.0, q, 2.1).is_none());
+        let start = Anchor { pos: DVec3::ZERO, heading: 0.0, ..Default::default() };
+        assert!(plan_with_min_radius(&start, true, q, None, 2.0).is_some());
+        assert!(plan_with_min_radius(&start, true, q, None, 6.0).is_none());
+        assert!(arc_to_any(p, 0.0, q).is_some());
     }
 
     #[test]

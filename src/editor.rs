@@ -737,6 +737,8 @@ pub struct Editor {
     pub paint_erase: bool,
     // roads
     pub road_type: Option<String>,
+    /// Minimum radius for automatically planned curves.
+    pub min_road_radius: f64,
     road_start: Option<(Anchor, bool)>,
     road_plan: Option<(Vec<Seg>, f64, f64, Option<Anchor>)>,
     pub follow_ground: bool,
@@ -1044,6 +1046,7 @@ impl Default for Editor {
             paint_layer: 1,
             paint_erase: false,
             road_type: None,
+            min_road_radius: roads::MIN_RADIUS,
             road_start: None,
             road_plan: None,
             follow_ground: true,
