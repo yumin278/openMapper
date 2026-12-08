@@ -2,6 +2,43 @@
 
 use super::*;
 
+/// Road sidebar visibility only: never consulted by the independent Assets browser.
+fn road_folder_visible(hidden: &[String], kind: Kind, folder: &str) -> bool {
+    kind != Kind::Spline || !hidden.iter().any(|dir| dir.eq_ignore_ascii_case(folder))
+}
+
+/// One checkbox per actual folder in the road sidebar.
+fn road_folder_controls(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
+    let r = ui.button(icons::labelled(Icon::Folder, tr("Visible road folders", "Видимые папки дорог")));
+    egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        let mut dirs: Vec<_> = lib.assets.iter().filter(|a| a.kind == Kind::Spline).map(|a| a.dir.as_str()).collect();
+        dirs.sort_by_key(|d| d.to_ascii_lowercase());
+        dirs.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+        ui.horizontal(|ui| {
+            if ui.button(tr("Show all", "Показать все")).clicked() {
+                ed.hidden_road_folders.clear();
+            }
+            if ui.button(tr("Hide all", "Скрыть все")).clicked() {
+                ed.hidden_road_folders = dirs.iter().map(|d| d.to_ascii_lowercase()).collect();
+            }
+        });
+        ui.separator();
+        egui::ScrollArea::vertical().id_salt("visible road folders").max_height(320.0).show(ui, |ui| {
+            for dir in dirs {
+                let mut visible = !ed.hidden_road_folders.iter().any(|d| d.eq_ignore_ascii_case(dir));
+                let label = if dir.is_empty() { tr("(not in a folder)", "(вне папок)") } else { dir };
+                if ui.checkbox(&mut visible, label).changed() {
+                    ed.hidden_road_folders.retain(|d| !d.eq_ignore_ascii_case(dir));
+                    if !visible {
+                        ed.hidden_road_folders.push(dir.to_ascii_lowercase());
+                    }
+                }
+            }
+        });
+    });
+}
+
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn tool_panel(
     ui: &mut egui::Ui,
@@ -356,7 +393,7 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
     });
     if logic.is_some() {
     } else if kind == Kind::Spline {
-        crate::ui_assets::road_folder_controls(ui, ed, lib);
+        road_folder_controls(ui, ed, lib);
         if ui.button(icons::labelled(Icon::Road, tr("Road types and junctions…", "Типы дорог и перекрёстки…"))).clicked() {
             actions.push(Action::RoadTypes);
         }
@@ -409,7 +446,7 @@ pub(super) fn catalogue_of(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor,
             }
         }
     }
-    let items: Vec<&crate::library::Asset> = lib.filter(kind, *cat, &st.search).filter(|a| belongs(a) && (logic.is_some() || crate::ui_assets::road_folder_visible(&ed.hidden_road_folders, a))).collect();
+    let items: Vec<&crate::library::Asset> = lib.filter(kind, *cat, &st.search).filter(|a| belongs(a) && (logic.is_some() || road_folder_visible(&ed.hidden_road_folders, a.kind, &a.dir))).collect();
     // (the list fills as the scan goes: what is there is counted, the rest said to be coming)
     let count = format!("{} {}", items.len(), tr("items", "шт."));
     ui.label(RichText::new(if lib.scanning { format!("{count} · {}", tr("more as OMSI 2 is read…", "ещё будут, пока читается OMSI 2…")) } else { count }).small().color(pal().text_dim));
@@ -925,3 +962,17 @@ fn snap_buttons_for(ui: &mut egui::Ui, ed: &mut Editor) {
     }
 }
 
+
+#[cfg(test)]
+mod road_folder_tests {
+    use super::*;
+
+    #[test]
+    fn hidden_folders_only_filter_road_sidebar_splines() {
+        let hidden = vec!["marcel".into()];
+        assert!(!road_folder_visible(&hidden, Kind::Spline, "Marcel"));
+        assert!(road_folder_visible(&hidden, Kind::Spline, "Other"));
+        assert!(road_folder_visible(&hidden, Kind::Object, "Marcel"));
+        assert!(road_folder_visible(&[], Kind::Spline, "Marcel"));
+    }
+}
