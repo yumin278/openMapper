@@ -349,17 +349,6 @@ fn using_an_asset_still_switches_the_tool() {
 }
 
 #[test]
-fn road_folder_visibility_filters_only_splines() {
-    let mut road = asset(Kind::Spline, "Splines\\Marcel\\r.sli", Category::Roads, (1, 1, 0));
-    road.dir = "Marcel".into();
-    let mut object = asset(Kind::Object, "Sceneryobjects\\Marcel\\a.sco", Category::Objects, (0, 0, 0));
-    object.dir = "Marcel".into();
-    assert!(!road_folder_visible(&["marcel".into()], &road));
-    assert!(road_folder_visible(&["marcel".into()], &object));
-    assert!(road_folder_visible(&[], &road));
-}
-
-#[test]
 fn latest_asset_pick_distinguishes_roads_from_objects() {
     let mut ed = Editor::default();
     pick_asset(&mut ed, &asset(Kind::Spline, "Splines\\r.sli", Category::Roads, (1, 1, 0)));
@@ -387,16 +376,36 @@ fn choosing_a_catalogue_road_arms_only_when_requested() {
 }
 
 #[test]
-fn hidden_road_folders_change_the_catalogue_not_the_library() {
+fn assets_browser_ignores_road_sidebar_visibility() {
     let mut lib = Library::default();
     let mut a = asset(Kind::Spline, "Splines\\A\\r.sli", Category::Roads, (1, 1, 0));
     a.dir = "A".into();
+    a.haystack = "road alpha".into();
     let mut b = asset(Kind::Spline, "Splines\\B\\r.sli", Category::Roads, (1, 1, 0));
     b.dir = "B".into();
+    b.haystack = "road beta".into();
+    let favourites = vec![a.rel.clone()];
     lib.assets.extend([a, b]);
-    let browser = AssetBrowser { show: Show::Splines, ..Default::default() };
-    let cache = browser.build_cache(1, &lib, &[], &[], &["a".into()]);
-    assert_eq!(cache.items, vec![1]);
-    assert_eq!(lib.assets.len(), 2);
-    assert_eq!(browser.build_cache(2, &lib, &[], &[], &[]).items, vec![0, 1]);
+    let mut ed = Editor::default();
+    ed.hidden_road_folders = vec!["a".into()];
+    let mut browser = AssetBrowser { open: true, show: Show::Splines, ..Default::default() };
+    let ctx = context();
+    let prefs = Prefs::default();
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, SCREEN)),
+        ..Default::default()
+    };
+    let _ = ctx.run_ui(input, |ui| {
+        browser.panel(ui, &mut ed, &lib, &HashMap::new(), &mut Vec::new(), &favourites, &[], &HashMap::new(), &mut Vec::new(), &prefs, &mut Vec::new());
+    });
+    let cache = browser.cache.as_ref().expect("the browser caches its complete catalogue");
+    assert_eq!(cache.items, vec![0, 1]);
+    assert!(cache.tree.iter().any(|(kind, dirs)| *kind == Kind::Spline && dirs.iter().any(|(name, _, _)| name == "A")));
+    browser.search = "alpha".into();
+    assert_eq!(browser.build_cache(2, &lib, &favourites, &[]).items, vec![0]);
+    browser.search.clear();
+    browser.folder = Some((Kind::Spline, "A".into()));
+    assert_eq!(browser.build_cache(3, &lib, &favourites, &[]).items, vec![0]);
+    browser.folder = Some((Kind::Spline, "★".into()));
+    assert_eq!(browser.build_cache(4, &lib, &favourites, &[]).items, vec![0]);
 }
