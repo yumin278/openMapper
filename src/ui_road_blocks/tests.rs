@@ -12,7 +12,9 @@ fn new_and_legacy_drafts_are_blocks() {
     let original = vec![lane(Direction::Fwd), foot(0.5)];
     let old = RoadSpec { advanced: false, strips: original.clone(), ..Default::default() };
     let old: RoadSpec = serde_json::from_str(&serde_json::to_string(&old).unwrap()).unwrap();
-    assert_eq!(blocks_only(old, false).strips, original);
+    let old = blocks_only(old, false);
+    assert!(old.advanced);
+    assert_eq!(old.strips, original);
 }
 #[test]
 fn arbitrary_blocks_write_and_reopen() {
@@ -24,6 +26,7 @@ fn arbitrary_blocks_write_and_reopen() {
     let mut spec = RoadSpec { name: "Blocks".into(), advanced: true, left_hand: Some(false), roadway_tex: texture.clone(), footway_tex: texture, strips: vec![foot(0.5), median(), lane(Direction::Back), lane(Direction::Fwd), median(), foot(0.0)], ..Default::default() };
     let rel = spec.write_in_maker(&root, false, None).unwrap();
     let sli = crate::doc::safe::own_path(&root, &rel);
+    assert!(sli.is_file() && sli.with_extension("road.json").is_file());
     let model = omsi_scenery::Spline::load(&sli).unwrap();
     assert_eq!(model.paths.iter().filter(|p| p.kind == 0).count(), 2);
     assert_eq!(model.paths.iter().filter(|p| p.kind == 1).count(), 2);
@@ -36,7 +39,10 @@ fn arbitrary_blocks_write_and_reopen() {
     spec.name = "Inner".into();
     spec.strips = vec![lane(Direction::Back), foot(0.0), median(), Strip::BusBay { width: 3.0 }, lane(Direction::Fwd)];
     let rel = spec.write_in_maker(&root, false, None).unwrap();
-    assert!(omsi_scenery::Spline::load(&crate::doc::safe::own_path(&root, &rel)).is_ok());
+    let model = omsi_scenery::Spline::load(&crate::doc::safe::own_path(&root, &rel)).unwrap();
+    let bay = spec.bay_path_indices()[0];
+    assert_eq!(model.paths[bay].kind, 0);
+    assert_eq!(model.paths[bay].direction, 0, "the closest lane is forward");
     std::fs::remove_dir_all(root).unwrap();
 }
 #[test]

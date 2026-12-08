@@ -1658,10 +1658,14 @@ impl App {
             Action::ImportRoadSpec(rel, name) => {
                 if let Some(roots) = &self.roots {
                     let left_hand = self.ed.doc.as_ref().is_some_and(|doc| doc.global.left_hand_traffic);
-                    match crate::road_maker::sli_import::create(roots, &rel, name, left_hand) {
-                        Ok(path) => {
+                    match crate::road_maker::sli_import::create_with_report(roots, &rel, name, left_hand) {
+                        Ok((path, missing)) => {
                             self.road_blocks.open_import(&path, left_hand);
-                            self.ed.toast(format!("{}: {}", tr("Road Maker settings created", "Настройки конструктора дороги созданы"), path.display()));
+                            let mut message = format!("{}: {}", tr("Road Maker settings created", "Настройки конструктора дороги созданы"), path.display());
+                            if !missing.is_empty() {
+                                message.push_str(&format!("\n{}: {}", tr("Missing textures", "Отсутствующие текстуры"), missing.join(", ")));
+                            }
+                            self.ed.toast(message);
                         },
                         Err(error) => self.ed.error(format!("{}: {error:#}", tr("Could not import this road spline", "Не удалось импортировать этот дорожный сплайн"))),
                     }

@@ -58,7 +58,7 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
                             bus_only,
                             path_offset,
                         } => {
-                            ui.add(egui::Slider::new(width, 2.5..=5.0).suffix(" m"));
+                            ui.add(egui::Slider::new(width, 2.5..=5.0).clamping(egui::SliderClamping::Edits).suffix(" m"));
                             ui.selectable_value(
                                 dir,
                                 Direction::Fwd,
@@ -73,7 +73,7 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
                             offset_field(ui, path_offset, *width);
                         }
                         Strip::Median { width, raised, height, .. } => {
-                            ui.add(egui::Slider::new(width, 0.0..=12.0).suffix(" m"));
+                            ui.add(egui::Slider::new(width, 0.0..=12.0).clamping(egui::SliderClamping::Edits).suffix(" m"));
                             ui.add_enabled(
                                 height.is_none(),
                                 egui::Checkbox::new(raised, crate::i18n::tr("raised", "приподнят")),
@@ -81,13 +81,13 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
                             height_field(ui, height, if *raised { 0.10 + kerb } else { 0.10 });
                         }
                         Strip::Footway { width, path, height, path_offset, .. } => {
-                            ui.add(egui::Slider::new(width, 0.1..=8.0).suffix(" m"));
+                            ui.add(egui::Slider::new(width, 0.1..=8.0).clamping(egui::SliderClamping::Edits).suffix(" m"));
                             ui.checkbox(path, crate::i18n::tr("AI path", "Путь ИИ"));
                             height_field(ui, height, 0.10 + kerb);
                             offset_field(ui, path_offset, *width);
                         }
                         Strip::BusBay { width } => {
-                            ui.add(egui::Slider::new(width, 0.1..=4.0).suffix(" m"));
+                            ui.add(egui::Slider::new(width, 0.1..=4.0).clamping(egui::SliderClamping::Edits).suffix(" m"));
                         }
                     }
                 });

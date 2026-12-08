@@ -451,7 +451,7 @@ mod tests {
         let lo = vertices.clone().map(|p| p.x).reduce(f32::min).unwrap();
         let hi = vertices.map(|p| p.x).reduce(f32::max).unwrap();
         assert_eq!((lo, hi), range);
-        let written: Vec<_> = emitted.paths.iter().map(|p| p.start[0]).collect();
+        let written: Vec<_> = emitted.paths.iter().filter(|p| p.kind == 0).map(|p| p.start[0]).collect();
         assert_eq!(written, paths);
         for width in [72.0, 218.0, 540.0] {
             let top = drawn_x(spec, width, true);
@@ -491,7 +491,7 @@ mod tests {
     #[test]
     fn road_maker_preview_places_imported_wilhelm2_at_the_origin_edge() {
         let spec = crate::road_maker::sli_import::wilhelm2_test_spec();
-        verify_drawn_and_written(&spec, (0.0, 8.9), &[1.45, 4.4, 7.4]);
+        verify_drawn_and_written(&spec, (-4.5, 13.9), &[1.45, 4.4, 7.4]);
     }
 
     #[test]
