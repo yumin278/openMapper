@@ -737,6 +737,12 @@ pub struct Editor {
     pub paint_erase: bool,
     // roads
     pub road_type: Option<String>,
+    /// Last catalogue pick was an ordinary spline, rather than an object or AI path.
+    pub road_pick_active: bool,
+    /// Catalogue-only hidden folders, stored as lower-case paths relative to Splines.
+    pub hidden_road_folders: Vec<String>,
+    /// Minimum radius for automatically planned curves.
+    pub min_road_radius: f64,
     road_start: Option<(Anchor, bool)>,
     road_plan: Option<(Vec<Seg>, f64, f64, Option<Anchor>)>,
     pub follow_ground: bool,
@@ -1044,6 +1050,9 @@ impl Default for Editor {
             paint_layer: 1,
             paint_erase: false,
             road_type: None,
+            road_pick_active: false,
+            hidden_road_folders: Vec::new(),
+            min_road_radius: roads::MIN_RADIUS,
             road_start: None,
             road_plan: None,
             follow_ground: true,
@@ -1587,6 +1596,23 @@ impl Editor {
 
     pub fn error(&mut self, text: impl Into<String>) {
         self.toasts.push(Toast { text: text.into(), at: Instant::now(), error: true });
+    }
+
+    /// Arm the explicitly chosen road type without placing anything on the map.
+    /// Returns true if N belongs to the road catalogue rather than object placement.
+    pub fn arm_picked_road(&mut self) -> bool {
+        if self.tool == Tool::Roads {
+            return true;
+        }
+        if self.tool != Tool::Select || !self.road_pick_active {
+            return false;
+        }
+        if self.road_type.is_some() {
+            self.set_tool(Tool::Roads);
+        } else {
+            self.toast(tr("Pick a road type in the catalogue first", "Сначала выберите тип дороги в каталоге"));
+        }
+        true
     }
 
     pub fn set_tool(&mut self, t: Tool) {

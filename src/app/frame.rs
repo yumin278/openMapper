@@ -550,6 +550,10 @@ impl App {
         for (id, delta) in &full.textures_delta.set {
             g.egui_renderer.update_texture(&g.gpu.device, &g.gpu.queue, *id, delta);
         }
+        if self.ed.hidden_road_folders != self.prefs.hidden_road_folders {
+            self.prefs.hidden_road_folders = self.ed.hidden_road_folders.clone();
+            self.prefs.save();
+        }
         let snap = self.ed.snap_settings();
         if snap != self.prefs.snap {
             self.prefs.snap = snap;

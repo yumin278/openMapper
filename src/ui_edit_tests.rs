@@ -184,13 +184,13 @@ fn four_arm_junction(tag: &str) -> (Roots, Assets, crate::doc::Document, DVec3, 
 }
 
 #[test]
-#[ignore = "fork junction feature (signal positions beside the .sco): comes back with the junction port"]
 fn an_auto_junction_with_lights_shows_at_once_without_a_restart() {
     let (roots, mut assets, mut doc, centre, arms) = four_arm_junction("ui-edit-auto-lights");
     let content = roots.content.clone();
     let opts = crate::junction::Options { lights: true, crossings: vec![0.0, 180.0], ..Default::default() };
     let id = crate::junction::make_with(&mut doc, &mut assets, &content, None, centre, &arms, &opts).unwrap();
     let object = doc.tiles[&(0, 0)].tile.objects.iter().find(|o| o.id == id).unwrap().clone();
+    assert!(!doc.tiles.values().any(|t| t.tile.objects.iter().any(|o| o.var_parent == Some(id))));
     let mut ed = Editor::default();
     ed.content_dir = Some(content.clone());
     ed.install_dir = Some(roots.omsi.clone());

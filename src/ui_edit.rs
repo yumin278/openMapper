@@ -185,7 +185,7 @@ pub fn paint_cut(ctx: &egui::Context, ed: &Editor, cam: &crate::camera::Camera, 
 }
 
 /// How many of the status bar's snapping units there are (see `snap_unit`).
-const SNAP_UNITS: usize = 10;
+const SNAP_UNITS: usize = 11;
 
 /// The width a snapping unit takes in the status bar (its toggles are as wide as their text).
 fn snap_unit_width(ui: &egui::Ui, i: usize) -> f32 {
@@ -202,8 +202,9 @@ fn snap_unit_width(ui: &egui::Ui, i: usize) -> f32 {
         4 => toggle(tr("Auto-Terrain", "Авто-рельеф")),
         5 => toggle(tr("Auto-Switch", "Авто-стрелки")),
         6 => toggle(tr("Auto-Junction", "Авто-перекрёсток")),
-        7 => toggle(tr("Auto-Adapt", "Авто-переход")),
-        8 => toggle(tr("Surface", "Поверхность")),
+        7 => GRID_W + gap + toggle(tr("Min. radius", "Мин. радиус")),
+        8 => toggle(tr("Auto-Adapt", "Авто-переход")),
+        9 => toggle(tr("Surface", "Поверхность")),
         _ => REACH_W + gap + toggle(tr("Auto-Align", "Авто-выравнивание")),
     }
 }
@@ -279,9 +280,17 @@ fn snap_unit(ui: &mut egui::Ui, ed: &mut Editor, i: usize) {
             check(ui, &mut ed.auto_junctions, RichText::new(tr("Auto-Junction", "Авто-перекрёсток")).small()).on_hover_text(tr("Make junctions where roads meet", "Делать перекрёстки, где дороги встречаются"));
         }
         7 => {
-            check(ui, &mut ed.auto_adapt, RichText::new(tr("Auto-Adapt", "Авто-переход")).small()).on_hover_text(tr("Where roads of different width meet, a plate tapers one into the other", "Где встречаются дороги разной ширины, между ними плавный переход"));
+            ui.label(RichText::new(tr("Min. radius", "Мин. радиус")).small());
+            let before = ed.min_road_radius;
+            step_combo(ui, "minimum road radius", &mut ed.min_road_radius, &[0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 10.0, 15.0, 25.0], " m", GRID_W, 0.5..=1000.0, tr("Minimum radius for automatically drawn curves", "Минимальный радиус автоматически рисуемых кривых"));
+            if before != ed.min_road_radius {
+                ed.replan = true;
+            }
         }
         8 => {
+            check(ui, &mut ed.auto_adapt, RichText::new(tr("Auto-Adapt", "Авто-переход")).small()).on_hover_text(tr("Where roads of different width meet, a plate tapers one into the other", "Где встречаются дороги разной ширины, между ними плавный переход"));
+        }
+        9 => {
             check(ui, &mut ed.snap_surface, RichText::new(tr("Surface", "Поверхность")).small())
                 .on_hover_text(tr("A road drawn or a spline's end dragged onto a road lands on its edge (the ground just beside it counts, so an edge is easy to hold) and at the road's own height; over an object it lands on the object's own face (a kerb, a pavement, a bridge's deck, a platform - a ring marks the place).", "Дорога или конец сплайна, наведённые на дорогу, ложатся на её край (земля рядом тоже считается, чтобы за край было легко взяться) и на её высоту; над объектом - на его грань (бордюр, тротуар, настил моста, платформа; место отмечено кольцом)."));
         }

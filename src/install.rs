@@ -59,6 +59,9 @@ pub struct Prefs {
     /// Catalogue entries chosen lately, newest first.
     #[serde(default)]
     pub recent_assets: Vec<String>,
+    /// Spline folders hidden from the road catalogue (not removed from the library).
+    #[serde(default)]
+    pub hidden_road_folders: Vec<String>,
     /// The interface's zoom (0: not chosen, as 1).
     #[serde(default)]
     pub ui_scale: f32,
@@ -214,6 +217,8 @@ pub struct SnapBar {
     pub auto_adapt: bool,
     #[serde(default = "default_on")]
     pub auto_junction: bool,
+    #[serde(default = "default_min_road_radius")]
+    pub min_road_radius: f64,
     #[serde(default = "default_on")]
     pub auto_switch: bool,
     #[serde(default = "default_on")]
@@ -244,6 +249,10 @@ fn default_on() -> bool {
     true
 }
 
+fn default_min_road_radius() -> f64 {
+    crate::roads::MIN_RADIUS
+}
+
 fn default_grid_step() -> f64 {
     1.0
 }
@@ -265,7 +274,7 @@ pub fn default_rot_drag() -> f64 {
 
 impl Default for SnapBar {
     fn default() -> Self {
-        Self { auto_align: true, auto_adapt: true, auto_junction: true, auto_switch: true, auto_terrain: true, surface: false, knife: false, ruler: false, grid: false, grid_step: 1.0, angle: false, angle_step: 15.0, rot_drag: default_rot_drag(), align_reach: default_align_reach() }
+        Self { auto_align: true, auto_adapt: true, auto_junction: true, min_road_radius: default_min_road_radius(), auto_switch: true, auto_terrain: true, surface: false, knife: false, ruler: false, grid: false, grid_step: 1.0, angle: false, angle_step: 15.0, rot_drag: default_rot_drag(), align_reach: default_align_reach() }
     }
 }
 
@@ -316,6 +325,7 @@ impl Default for Prefs {
             guide_off: Default::default(),
             favourites: Default::default(),
             recent_assets: Default::default(),
+            hidden_road_folders: Default::default(),
             ui_scale: Default::default(),
             theme: Default::default(),
             camera: Default::default(),
@@ -632,6 +642,18 @@ mod tests {
         assert!((SnapBar::default().rot_drag - 0.05).abs() < 1e-12);
         let set: SnapBar = serde_json::from_str(r#"{"rot_drag":0.5}"#).unwrap();
         assert!((set.rot_drag - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn road_workflow_settings_are_backward_compatible_and_persisted() {
+        let old: SnapBar = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.min_road_radius, crate::roads::MIN_RADIUS);
+        let mut prefs = Prefs::default();
+        prefs.snap.min_road_radius = 2.5;
+        prefs.hidden_road_folders.push("marcel".into());
+        let restored: Prefs = serde_json::from_str(&serde_json::to_string(&prefs).unwrap()).unwrap();
+        assert_eq!(restored.snap.min_road_radius, 2.5);
+        assert_eq!(restored.hidden_road_folders, vec!["marcel"]);
     }
 
     #[test]

@@ -31,16 +31,20 @@ fn angle_off(a: f64, b: f64) -> f64 {
 
 /// The arcs from `a` to `b` keeping whichever headings are given.
 pub fn fit(a: End, b: End) -> Option<Vec<Seg>> {
+    fit_with_min_radius(a, b, roads::MIN_RADIUS)
+}
+
+pub fn fit_with_min_radius(a: End, b: End, min_radius: f64) -> Option<Vec<Seg>> {
     match (a.heading, b.heading) {
         (Some(ha), Some(hb)) => {
             // (one arc when it happens to arrive right, else two)
-            if let Some(s) = roads::arc_to(a.pos, ha, b.pos).filter(|s| angle_off(s.end_heading(), hb) < 0.5) {
+            if let Some(s) = roads::arc_to_with_min_radius(a.pos, ha, b.pos, min_radius).filter(|s| angle_off(s.end_heading(), hb) < 0.5) {
                 return Some(vec![s]);
             }
-            roads::biarc(a.pos, ha, b.pos, hb)
+            roads::biarc_with_min_radius(a.pos, ha, b.pos, hb, min_radius)
         }
-        (Some(ha), None) => roads::arc_to(a.pos, ha, b.pos).map(|s| vec![s]),
-        (None, Some(hb)) => roads::arc_to(b.pos, roads::norm_deg(hb + 180.0), a.pos).map(|s| vec![roads::reverse(&s)]),
+        (Some(ha), None) => roads::arc_to_with_min_radius(a.pos, ha, b.pos, min_radius).map(|s| vec![s]),
+        (None, Some(hb)) => roads::arc_to_with_min_radius(b.pos, roads::norm_deg(hb + 180.0), a.pos, min_radius).map(|s| vec![roads::reverse(&s)]),
         (None, None) => roads::straight(a.pos, b.pos).map(|s| vec![s]),
     }
 }
@@ -139,6 +143,10 @@ fn ends_of(s: &MapSpline, k: TileKey) -> Ends {
 /// kept. `ground` gives the ground's height (the end keeps its height above it), `locked`
 /// says where a junction holds an end.
 pub fn drag_end(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, ground: &dyn Fn(DVec2) -> f64, locked: &dyn Fn(DVec2) -> bool) -> Result<Plan, &'static str> {
+    drag_end_with_min_radius(doc, k, id, at_end, p, ground, locked, roads::MIN_RADIUS)
+}
+
+pub fn drag_end_with_min_radius(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, ground: &dyn Fn(DVec2) -> f64, locked: &dyn Fn(DVec2) -> bool, min_radius: f64) -> Result<Plan, &'static str> {
     let s = doc.spline(k, id).ok_or("gone")?;
     let e = ends_of(s, k);
     let old = if at_end { e.b } else { e.a };
@@ -146,23 +154,31 @@ pub fn drag_end(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, gro
     if link == 0 && locked(old.truncate()) {
         return Err(crate::i18n::tr("This end belongs to a junction: select the junction and move it, the road follows", "Этот конец принадлежит перекрёстку: выберите перекрёсток и двигайте его, дорога последует"));
     }
-    end_to(doc, k, id, at_end, p, None, ground(p) + (old.z - ground(old.truncate())), locked)
+    end_to(doc, k, id, at_end, p, None, ground(p) + (old.z - ground(old.truncate())), locked, min_radius)
 }
 
 /// Drag a spline's end to `p` and have it arrive there heading `arrive` (the way along the road
 /// towards that end): onto the end of a lane it is to join, tangent to it.
 pub fn drag_end_aligned(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, arrive: f64, ground: &dyn Fn(DVec2) -> f64, locked: &dyn Fn(DVec2) -> bool) -> Result<Plan, &'static str> {
+    drag_end_aligned_with_min_radius(doc, k, id, at_end, p, arrive, ground, locked, roads::MIN_RADIUS)
+}
+
+pub fn drag_end_aligned_with_min_radius(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, arrive: f64, ground: &dyn Fn(DVec2) -> f64, locked: &dyn Fn(DVec2) -> bool, min_radius: f64) -> Result<Plan, &'static str> {
     let s = doc.spline(k, id).ok_or("gone")?;
     let e = ends_of(s, k);
     let old = if at_end { e.b } else { e.a };
-    carry_end(doc, k, id, at_end, p, arrive, ground(p) - ground(old.truncate()), locked)
+    carry_end_with_min_radius(doc, k, id, at_end, p, arrive, ground(p) - ground(old.truncate()), locked, min_radius)
 }
 
 /// Drag a spline's end to `p` and put it at the height `zp`: the place and height a face of an
 /// object was met at under the cursor (a bridge's deck, a platform, a ramp), rather than the
 /// ground's height plus the height the end kept above it.
 pub fn drag_end_at(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, zp: f64, locked: &dyn Fn(DVec2) -> bool) -> Result<Plan, &'static str> {
-    end_to(doc, k, id, at_end, p, None, zp, locked)
+    drag_end_at_with_min_radius(doc, k, id, at_end, p, zp, locked, roads::MIN_RADIUS)
+}
+
+pub fn drag_end_at_with_min_radius(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, zp: f64, locked: &dyn Fn(DVec2) -> bool, min_radius: f64) -> Result<Plan, &'static str> {
+    end_to(doc, k, id, at_end, p, None, zp, locked, min_radius)
 }
 
 /// The splines linked on after `id`, in order, not including it. A piece joined end to end
@@ -212,6 +228,10 @@ pub fn shift_chain(doc: &mut Document, id: i64, from: DVec3, from_h: f64, to: DV
 /// Turn one end so the road runs `heading` there, and leave the spline it is joined to
 /// alone: the caller moves that one, and whatever follows it, without refitting them.
 pub fn turn_this(doc: &Document, k: TileKey, id: i64, at_end: bool, heading: f64) -> Result<Plan, &'static str> {
+    turn_this_with_min_radius(doc, k, id, at_end, heading, roads::MIN_RADIUS)
+}
+
+pub fn turn_this_with_min_radius(doc: &Document, k: TileKey, id: i64, at_end: bool, heading: f64, min_radius: f64) -> Result<Plan, &'static str> {
     let s = doc.spline(k, id).ok_or("gone")?;
     let e = ends_of(s, k);
     let (p, z, now, arrive) = if at_end { (e.b.truncate(), e.b.z, e.hb, roads::norm_deg(heading)) } else { (e.a.truncate(), e.a.z, e.ha, roads::norm_deg(heading + 180.0)) };
@@ -220,7 +240,7 @@ pub fn turn_this(doc: &Document, k: TileKey, id: i64, at_end: bool, heading: f64
     }
     let (f, hf, gf) = if at_end { (e.a, e.ha, e.ga) } else { (e.b, roads::norm_deg(e.hb + 180.0), -e.gb) };
     let too_sharp = crate::i18n::tr("That bend is too sharp", "Слишком крутой поворот");
-    let segs = fit(End { pos: f.truncate(), heading: Some(hf) }, End { pos: p, heading: Some(arrive) }).ok_or(too_sharp)?;
+    let segs = fit_with_min_radius(End { pos: f.truncate(), heading: Some(hf) }, End { pos: p, heading: Some(arrive) }, min_radius).ok_or(too_sharp)?;
     let gp = (z - f.z) / roads::total_length(&segs).max(0.1) * 100.0;
     let mine = Piece { key: k, id, segs, z0: f.z, z1: z, g0: Some(gf), g1: Some(gp) };
     Ok(Plan { pieces: vec![if at_end { mine } else { mine.reversed() }] })
@@ -230,16 +250,20 @@ pub fn turn_this(doc: &Document, k: TileKey, id: i64, at_end: bool, heading: f64
 /// `p`, arriving there heading `arrive` (the way along the road towards that end), its height
 /// changed by `dz`.
 pub fn carry_end(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, arrive: f64, dz: f64, locked: &dyn Fn(DVec2) -> bool) -> Result<Plan, &'static str> {
+    carry_end_with_min_radius(doc, k, id, at_end, p, arrive, dz, locked, roads::MIN_RADIUS)
+}
+
+pub fn carry_end_with_min_radius(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, arrive: f64, dz: f64, locked: &dyn Fn(DVec2) -> bool, min_radius: f64) -> Result<Plan, &'static str> {
     let s = doc.spline(k, id).ok_or("gone")?;
     let e = ends_of(s, k);
     let old = if at_end { e.b } else { e.a };
     // (the height above the ground is not kept: the junction's plate sets it)
-    end_to(doc, k, id, at_end, p, Some(arrive), old.z + dz, locked).or_else(|e| through_neighbour(doc, k, id, at_end, p, arrive, old.z + dz).ok_or(e))
+    end_to(doc, k, id, at_end, p, Some(arrive), old.z + dz, locked, min_radius).or_else(|e| through_neighbour(doc, k, id, at_end, p, arrive, old.z + dz, min_radius).ok_or(e))
 }
 
 /// A road too short to bend to where its end must go: it and the road before it are
 /// shaped again as one, from that road's far end, the joint between them sliding along.
-fn through_neighbour(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, arrive: f64, zp: f64) -> Option<Plan> {
+fn through_neighbour(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, arrive: f64, zp: f64, min_radius: f64) -> Option<Plan> {
     let s = doc.spline(k, id)?;
     let link = if at_end { s.prev_id } else { s.next_id };
     let (nk, n) = doc.find_spline(link)?;
@@ -247,7 +271,7 @@ fn through_neighbour(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2
     let n_at_start = if n.prev_id == id { true } else if n.next_id == id { false } else { return None };
     // the stretch runs from the neighbour's far end, through the joint, to `p`
     let (g, hg, gg) = if n_at_start { (ne.b, roads::norm_deg(ne.hb + 180.0), -ne.gb) } else { (ne.a, ne.ha, ne.ga) };
-    let segs = fit(End { pos: g.truncate(), heading: Some(hg) }, End { pos: p, heading: Some(arrive) })?;
+    let segs = fit_with_min_radius(End { pos: g.truncate(), heading: Some(hg) }, End { pos: p, heading: Some(arrive) }, min_radius)?;
     let total = roads::total_length(&segs);
     let at = total * n.length / (n.length + s.length).max(0.01);
     let (first, second) = cut(&segs, at);
@@ -283,14 +307,14 @@ fn cut(segs: &[Seg], at: f64) -> (Vec<Seg>, Vec<Seg>) {
 }
 
 /// The end moved to `p` at height `zp` (arriving with heading `arrive`, when given).
-fn end_to(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, arrive: Option<f64>, zp: f64, locked: &dyn Fn(DVec2) -> bool) -> Result<Plan, &'static str> {
+fn end_to(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, arrive: Option<f64>, zp: f64, locked: &dyn Fn(DVec2) -> bool, min_radius: f64) -> Result<Plan, &'static str> {
     let s = doc.spline(k, id).ok_or("gone")?;
     let e = ends_of(s, k);
     // the stretch runs from the end that stays to the one dragged
     let (f, hf, gf, old) = if at_end { (e.a, e.ha, e.ga, e.b) } else { (e.b, roads::norm_deg(e.hb + 180.0), -e.gb, e.a) };
     let link = if at_end { s.next_id } else { s.prev_id };
     let too_sharp = crate::i18n::tr("That bend is too sharp", "Слишком крутой поворот");
-    let segs = fit(End { pos: f.truncate(), heading: Some(hf) }, End { pos: p, heading: arrive }).ok_or(too_sharp)?;
+    let segs = fit_with_min_radius(End { pos: f.truncate(), heading: Some(hf) }, End { pos: p, heading: arrive }, min_radius).ok_or(too_sharp)?;
     let hp = segs.last().unwrap().end_heading();
     let gp = (zp - f.z) / roads::total_length(&segs).max(0.1) * 100.0;
     let mine = Piece { key: k, id, segs, z0: f.z, z1: zp, g0: Some(gf), g1: Some(gp) };
@@ -301,7 +325,7 @@ fn end_to(doc: &Document, k: TileKey, id: i64, at_end: bool, p: DVec2, arrive: O
         let at_start = if n.prev_id == id { true } else if n.next_id == id { false } else { (ne.a - old).length() <= (ne.b - old).length() };
         let (g, hg, gg, far_link) = if at_start { (ne.b, ne.hb, ne.gb, n.next_id) } else { (ne.a, roads::norm_deg(ne.ha + 180.0), -ne.ga, n.prev_id) };
         let keep = far_link != 0 || locked(g.truncate());
-        let segs = fit(End { pos: p, heading: Some(hp) }, End { pos: g.truncate(), heading: keep.then_some(hg) }).ok_or(too_sharp)?;
+        let segs = fit_with_min_radius(End { pos: p, heading: Some(hp) }, End { pos: g.truncate(), heading: keep.then_some(hg) }, min_radius).ok_or(too_sharp)?;
         let theirs = Piece { key: nk, id: n.id, segs, z0: zp, z1: g.z, g0: Some(gp), g1: keep.then_some(gg) };
         plan.pieces.push(if at_start { theirs } else { theirs.reversed() });
     }

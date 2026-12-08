@@ -75,14 +75,14 @@ impl App {
         {
             return;
         }
-        // (the same N, on the map itself: a spline is selected and the roads tool is not the
-        // one in hand, so a piece is carried on from its end instead of a new object)
+        // N first arms the explicitly picked catalogue road. Otherwise retain the existing
+        // shortcut that continues a selected map spline, and finally the new-object command.
         if !self.crossing.open
             && code == Some(KeyCode::KeyN)
             && !self.keys.ctrl
             && !self.keys.alt
             && !self.keys.shift
-            && self.ed.continue_spline()
+            && (self.ed.arm_picked_road() || self.ed.continue_spline())
         {
             return;
         }
@@ -168,6 +168,8 @@ impl App {
                 // (only the linking is called off, the object stays selected)
             } else if self.ed.take_path_connect() {
                 // (only the path connect is called off, the point stays picked)
+            } else if self.ed.tool == Tool::Roads {
+                self.ed.set_tool(Tool::Select);
             } else if self.ed.tool != Tool::Select && !self.ed_has_pending() {
                 self.ed.set_tool(Tool::Select);
             } else {
@@ -282,7 +284,7 @@ impl App {
             Cmd::Commands => self.ui.palette.show(),
             Cmd::Settings => self.ui.help_open = true,
             Cmd::ToolSelect => self.ed.set_tool(Tool::Select),
-            Cmd::ToolRoads => self.ed.set_tool(Tool::Roads),
+            Cmd::ToolRoads => crate::ui::show_road_catalogue(&mut self.ui, &mut self.ed),
             Cmd::ToolObjects => self.ed.set_tool(Tool::Objects),
             Cmd::ToolLogic => self.ed.set_tool(Tool::Logic),
             Cmd::ToolTerrain => self.ed.set_tool(Tool::Terrain),
@@ -346,7 +348,11 @@ impl App {
             Cmd::BuildRoad => actions.push(Action::BuildRoad),
             // (Enter, as OMSI 2's editor has it: what is being drawn is finished)
             Cmd::Confirm => actions.push(Action::BuildRoad),
-            Cmd::NewObject => self.ed.new_object(&self.lib),
+            Cmd::NewObject => {
+                if !self.ed.arm_picked_road() {
+                    self.ed.new_object(&self.lib);
+                }
+            }
             Cmd::TileGrid => self.ed.show_grid = !self.ed.show_grid,
             Cmd::Group => self.ed.group_selection(),
             Cmd::Ungroup => self.ed.ungroup_selection(),

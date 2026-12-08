@@ -25,7 +25,7 @@ pub(crate) fn is_on(id: &str, st: &UiState, ed: &Editor) -> Option<bool> {
         "Move handles" => xform(Xform::Move),
         "Rotate handles" => xform(Xform::Rotate),
         "Scale handles" => xform(Xform::Scale),
-        "Roads" => tool(Tool::Roads),
+        "Roads" => Some(ed.tool == Tool::Roads || (ed.tool == Tool::Select && st.road_catalogue && !st.outliner.open)),
         "Objects" => tool(Tool::Objects),
         "Game logic" => tool(Tool::Logic),
         "Terrain" => tool(Tool::Terrain),

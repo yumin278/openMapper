@@ -360,6 +360,7 @@ impl Editor {
     }
 
     pub(super) fn took(&mut self, file: String, spline: bool) {
+        self.road_pick_active = spline;
         if spline {
             self.road_type = Some(file.clone());
         } else {

@@ -96,16 +96,140 @@ fn blend_edges(doc: &Document, k: TileKey, t: &mut TileDoc) {
     }
 }
 
-/// The other map's tiles `chosen` put into this one moved by `offset` tiles and raised by
+/// Clockwise quarter turns, viewed from above (north up).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Rotation {
+    #[default]
+    None,
+    Cw90,
+    Cw180,
+    Cw270,
+}
+
+impl Rotation {
+    pub const ALL: [Self; 4] = [Self::None, Self::Cw90, Self::Cw180, Self::Cw270];
+
+    pub fn degrees(self) -> f64 {
+        match self {
+            Self::None => 0.0,
+            Self::Cw90 => 90.0,
+            Self::Cw180 => 180.0,
+            Self::Cw270 => 270.0,
+        }
+    }
+
+    fn inverse(self) -> Self {
+        match self {
+            Self::Cw90 => Self::Cw270,
+            Self::Cw270 => Self::Cw90,
+            other => other,
+        }
+    }
+
+    // A position in a square whose origin is its south-west corner.
+    fn xy(self, x: f64, y: f64, edge: f64) -> (f64, f64) {
+        match self {
+            Self::None => (x, y),
+            Self::Cw90 => (y, edge - x),
+            Self::Cw180 => (edge - x, edge - y),
+            Self::Cw270 => (edge - y, x),
+        }
+    }
+
+    fn position(self, p: &mut [f64; 3]) {
+        (p[0], p[1]) = self.xy(p[0], p[1], omsi_map::TILE_SIZE);
+    }
+
+    fn heading(self, h: f64) -> f64 {
+        if self == Self::None { h } else { (h + self.degrees()).rem_euclid(360.0) }
+    }
+
+    // Row-major square with row zero at the south edge. For north-first
+    // texture masks, use the inverse rotation.
+    fn grid<T: Copy>(self, data: &mut [T], n: usize) {
+        if self == Self::None || n == 0 {
+            return;
+        }
+        assert_eq!(data.len(), n * n);
+        let old = data.to_vec();
+        for y in 0..n {
+            for x in 0..n {
+                let (nx, ny) = match self {
+                    Self::None => (x, y),
+                    Self::Cw90 => (y, n - 1 - x),
+                    Self::Cw180 => (n - 1 - x, n - 1 - y),
+                    Self::Cw270 => (n - 1 - y, x),
+                };
+                data[ny * n + nx] = old[y * n + x];
+            }
+        }
+    }
+
+    fn tile(self, t: &mut TileDoc) {
+        if self == Self::None {
+            return;
+        }
+        for o in &mut t.tile.objects {
+            self.position(&mut o.pos);
+            o.rot[0] = self.heading(o.rot[0]);
+        }
+        for s in &mut t.tile.splines {
+            self.position(&mut s.pos);
+            s.heading = self.heading(s.heading);
+        }
+        // Attachments use their parent's frame, and spline attachments use
+        // the spline's frame: neither their offsets nor their angles change.
+        let samples = t.terrain.samples();
+        self.grid(&mut t.terrain.heights, samples);
+        for m in t.masks.iter_mut().flatten() {
+            let n = (m.len() as f64).sqrt() as usize;
+            self.inverse().grid(m, n);
+        }
+        if let Some(w) = &mut t.water {
+            self.grid(w, 2);
+        }
+    }
+}
+
+/// A single transform used for both the preview and the actual import.
+/// Keep the south-west corner of the source bounds fixed as the rotation
+/// changes; the offset still moves the whole group by integer tiles.
+#[derive(Clone, Copy)]
+pub struct Placement {
+    lo: TileKey,
+    hi: TileKey,
+    offset: TileKey,
+    rotation: Rotation,
+}
+
+impl Placement {
+    pub fn new(keys: &[TileKey], offset: TileKey, rotation: Rotation) -> Self {
+        let lo = keys.iter().copied().reduce(|a, b| (a.0.min(b.0), a.1.min(b.1))).unwrap_or((0, 0));
+        let hi = keys.iter().copied().reduce(|a, b| (a.0.max(b.0), a.1.max(b.1))).unwrap_or(lo);
+        Self { lo, hi, offset, rotation }
+    }
+
+    pub fn destination(self, k: TileKey) -> TileKey {
+        let (x, y) = match self.rotation {
+            Rotation::None => (k.0, k.1),
+            Rotation::Cw90 => (self.lo.0 + k.1 - self.lo.1, self.lo.1 + self.hi.0 - k.0),
+            Rotation::Cw180 => (self.lo.0 + self.hi.0 - k.0, self.lo.1 + self.hi.1 - k.1),
+            Rotation::Cw270 => (self.lo.0 + self.hi.1 - k.1, self.lo.1 + k.0 - self.lo.0),
+        };
+        (x + self.offset.0, y + self.offset.1)
+    }
+}
+
+/// The other map's tiles `chosen` put into this one with a placement and raised by
 /// `dz` metres, in one undo step; `abs`: whether an object stands at a height of its own
 /// (else on the ground). Tiles that would land on one of this map's are left out. How many
 /// tiles were added.
 #[allow(clippy::too_many_arguments)]
-pub fn add_tiles(doc: &mut Document, hist: &mut History, src: &Source, chosen: &[TileKey], offset: (i32, i32), dz: f32, blend: bool, abs: impl Fn(&str) -> bool) -> Result<usize, String> {
+pub fn add_tiles(doc: &mut Document, hist: &mut History, src: &Source, chosen: &[TileKey], placement: Placement, dz: f32, blend: bool, abs: impl Fn(&str) -> bool) -> Result<usize, String> {
     if doc.global.world_coordinates {
         return Err(tr("This map lies on the world's grid ([worldcoordinates]): tiles cannot be added from another yet", "Эта карта лежит на мировой сетке ([worldcoordinates]): тайлы из другой пока нельзя добавить").into());
     }
-    let to = |k: TileKey| (k.0 + offset.0, k.1 + offset.1);
+    let to = |k: TileKey| placement.destination(k);
     let mut read: Vec<(TileKey, TileDoc)> = Vec::new();
     for t in src.global.tiles.iter().filter(|t| chosen.contains(&(t.x, t.y)) && !doc.tiles.contains_key(&to((t.x, t.y)))) {
         if let Some(td) = crate::doc::load_tile(&src.dir, &src.global, &[], t) {
@@ -128,10 +252,24 @@ pub fn add_tiles(doc: &mut Document, hist: &mut History, src: &Source, chosen: &
     }
     let link = |id: i64| ids.get(&id).copied().unwrap_or(0);
     let n_layers = doc.global.ground_textures.len();
+    // Repeater records reference the source global.cfg tile-list index, not its coordinates.
+    // Compute destination indices in the same order as the tiles will be appended.
+    let mut order = doc.order.clone();
+    let mut imported_indices = HashMap::new();
+    for (k, _) in &read {
+        let nk = to(*k);
+        let index = order.iter().position(|&p| p == nk).unwrap_or_else(|| {
+            let index = order.len();
+            order.push(nk);
+            index
+        });
+        imported_indices.insert(*k, index);
+    }
     let mut added = Vec::new();
     for (k, mut t) in read {
         let nk = to(k);
         hist.touch_tile(doc, nk);
+        placement.rotation.tile(&mut t);
         let tile = &mut t.tile;
         for o in &mut tile.objects {
             o.id = link(o.id);
@@ -145,6 +283,7 @@ pub fn add_tiles(doc: &mut Document, hist: &mut History, src: &Source, chosen: &
         for a in &mut tile.attach_objects {
             a.id = link(a.id);
             a.parent_id = a.parent_id.map(link);
+            a.var_parent = a.var_parent.and_then(|p| ids.get(&p).copied());
         }
         for s in &mut tile.splines {
             s.id = link(s.id);
@@ -152,9 +291,18 @@ pub fn add_tiles(doc: &mut Document, hist: &mut History, src: &Source, chosen: &
             s.next_id = link(s.next_id);
             s.pos[2] += dz as f64;
         }
-        for a in &mut tile.spline_attachments {
+        // A repeater whose master tile was not imported cannot reference a valid row.
+        tile.spline_attachments.retain_mut(|a| {
+            if let Some((master, first)) = a.repeater {
+                let Some(&index) = src.global.raw_tiles.get(master).and_then(|k| imported_indices.get(k)) else {
+                    return false;
+                };
+                a.repeater = Some((index, first));
+            }
             a.id = link(a.id);
-        }
+            a.var_parent = a.var_parent.and_then(|p| ids.get(&p).copied());
+            true
+        });
         // (the other map's scenarios and files are not this one's)
         tile.chrono_changes.clear();
         tile.terrain_from = None;
@@ -210,6 +358,77 @@ mod tests {
     use crate::selection::tests::flat_map;
 
     #[test]
+    fn quarter_turns_rotate_positions_and_rasters() {
+        let mut t = TileDoc::new_flat(0.0);
+        t.tile.objects.push(omsi_map::MapObject { pos: [10.0, 20.0, 3.0], rot: [350.0, 2.0, 4.0], ..Default::default() });
+        t.tile.splines.push(omsi_map::MapSpline { pos: [10.0, 20.0, 5.0], heading: 90.0, radius: -60.0, ..Default::default() });
+        t.tile.attach_objects.push(omsi_map::MapObject { pos: [1.0, 2.0, 3.0], rot: [10.0, 20.0, 30.0], ..Default::default() });
+        t.tile.spline_attachments.push(omsi_map::SplineAttachment { offset: [1.0, 2.0, 3.0], rot: [10.0, 20.0, 30.0], ..Default::default() });
+        let n = t.terrain.samples();
+        t.terrain.heights[0] = 7.0;
+        t.masks = vec![None, Some(vec![1, 2, 3, 4])];
+        t.water = Some([1.0, 2.0, 3.0, 4.0]);
+        for (r, pos, h, terrain_index, mask, water) in [
+            (Rotation::None, [10.0, 20.0, 3.0], 350.0, 0, [1, 2, 3, 4], [1.0, 2.0, 3.0, 4.0]),
+            (Rotation::Cw90, [20.0, 290.0, 3.0], 80.0, (n - 1) * n, [3, 1, 4, 2], [2.0, 4.0, 1.0, 3.0]),
+            (Rotation::Cw180, [290.0, 280.0, 3.0], 170.0, n * n - 1, [4, 3, 2, 1], [4.0, 3.0, 2.0, 1.0]),
+            (Rotation::Cw270, [280.0, 10.0, 3.0], 260.0, n - 1, [2, 4, 1, 3], [3.0, 1.0, 4.0, 2.0]),
+        ] {
+            let mut copy = t.clone();
+            r.tile(&mut copy);
+            assert_eq!(copy.tile.objects[0].pos, pos);
+            assert_eq!(copy.tile.objects[0].rot, [h, 2.0, 4.0]);
+            assert_eq!(copy.tile.splines[0].pos, [pos[0], pos[1], 5.0]);
+            assert_eq!(copy.tile.splines[0].heading, r.heading(90.0));
+            assert_eq!(copy.tile.splines[0].radius, -60.0);
+            assert_eq!(copy.terrain.heights[terrain_index], 7.0);
+            assert_eq!(copy.masks[1].as_deref(), Some(mask.as_slice()));
+            assert_eq!(copy.water, Some(water));
+            assert_eq!(copy.tile.attach_objects[0].rot, [10.0, 20.0, 30.0]);
+            assert_eq!(copy.tile.spline_attachments[0].offset, [1.0, 2.0, 3.0]);
+            r.inverse().tile(&mut copy);
+            assert_eq!(copy.terrain.heights, t.terrain.heights);
+            assert_eq!(copy.masks, t.masks);
+            assert_eq!(copy.water, t.water);
+        }
+    }
+
+    #[test]
+    fn rotated_import_keeps_the_road_connected_across_tiles() {
+        let roots = crate::doc::tests::scratch("merge-rotation");
+        let mut other = crate::doc::tests::sample_map(&roots);
+        crate::doc::save(&mut other).unwrap();
+        let src = open(&other.dir.join("global.cfg")).unwrap();
+        for r in Rotation::ALL {
+            let mut doc = flat_map(1);
+            let mut hist = History::default();
+            let placement = Placement::new(&src.keys, (4, 4), r);
+            let a_key = placement.destination((0, 0));
+            let b_key = placement.destination((1, 0));
+            let count = add_tiles(&mut doc, &mut hist, &src, &src.keys, placement, 0.0, false, |_| false).unwrap();
+            assert_eq!(count, 3);
+            let a = &doc.tiles[&a_key].tile.splines[0];
+            let b = &doc.tiles[&b_key].tile.splines[0];
+            assert_eq!((a.next_id, b.prev_id), (b.id, a.id));
+            assert_eq!(a.heading, r.heading(90.0));
+            assert_eq!(a.heading, b.heading);
+            let delta = (b_key.0 - a_key.0, b_key.1 - a_key.1);
+            let expected = match r {
+                Rotation::None => (1, 0),
+                Rotation::Cw90 => (0, -1),
+                Rotation::Cw180 => (-1, 0),
+                Rotation::Cw270 => (0, 1),
+            };
+            assert_eq!(delta, expected);
+            assert_eq!(a.pos[0] + expected.0 as f64 * a.length, b.pos[0] + delta.0 as f64 * omsi_map::TILE_SIZE);
+            assert_eq!(a.pos[1] + expected.1 as f64 * a.length, b.pos[1] + delta.1 as f64 * omsi_map::TILE_SIZE);
+            hist.undo(&mut doc);
+            assert_eq!(doc.tiles.len(), 1);
+        }
+        let _ = std::fs::remove_dir_all(&roots.content);
+    }
+
+    #[test]
     fn layers_are_found_in_order_or_added_and_masks_resampled() {
         let mut doc = flat_map(1);
         let g = |t: &str, p: f32| omsi_map::GroundTex { texture: t.into(), detail_texture: String::new(), params: [p, 16.0, 4.0] };
@@ -259,11 +478,11 @@ mod tests {
         let mut hist = History::default();
         let all = src.keys.clone();
         // (one would land on this map's own tile: left out)
-        let n = add_tiles(&mut doc, &mut hist, &src, &all, (0, 0), 5.0, false, |_| false).unwrap();
+        let n = add_tiles(&mut doc, &mut hist, &src, &all, Placement::new(&src.keys, (0, 0), Rotation::None), 5.0, false, |_| false).unwrap();
         assert_eq!(n, 2);
         hist.undo(&mut doc);
         assert_eq!(doc.tiles.len(), 1);
-        let n = add_tiles(&mut doc, &mut hist, &src, &all, (1, 0), 5.0, true, |_| false).unwrap();
+        let n = add_tiles(&mut doc, &mut hist, &src, &all, Placement::new(&src.keys, (1, 0), Rotation::None), 5.0, true, |_| false).unwrap();
         assert_eq!(n, 3);
         let t = &doc.tiles[&(1, 0)];
         assert_eq!(t.tile.objects.len(), 2);

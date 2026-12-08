@@ -60,7 +60,8 @@ fn the_default_bar_runs_its_commands() {
     let sep = 2.0 * 2.0 + 6.0;
     let roads = button(12) + Vec2::new(2.0 * sep - 2.0 * 2.0, 0.0);
     run.click(&mut st, &mut ed, roads);
-    assert_eq!(ed.tool, Tool::Roads);
+    assert_eq!(ed.tool, Tool::Select);
+    assert!(st.road_catalogue, "opening the road catalogue must not arm drawing");
     // (nothing was changed: the settings keep no buttons of their own)
     assert_eq!(st.quick, QuickBar::default());
 }

@@ -2104,7 +2104,7 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
     } else {
         vec![None; arms.len()]
     };
-    // (the signal heads stand on the map, arm by arm as the roads came)
+    // (the signal positions use the light of each arm, as the roads came)
     let mut light_of = vec![None; arms.len()];
     for (n, i) in plate.order.iter().enumerate() {
         light_of[*i] = plate_lights[n];
@@ -2274,6 +2274,42 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
         sco.push_str(&body);
         std::fs::write(&sco_path, omsi_cfg::encode_text(&sco.replace('\n', "\r\n")))?;
     }
+    // Store the signal positions in the plate's frame, without placing any objects.
+    let rot = roads::norm_deg(plate.turn);
+    let left_hand = doc.global.left_hand_traffic;
+    let signals = if let Some(p) = &plan {
+        signals::positions(&plate, p, &zebras, left_hand)
+    } else {
+        let mut signals = Vec::new();
+        for (i, g) in geo.iter().enumerate() {
+            let Some(light) = light_of[i] else { continue };
+            if !lanes.iter().any(|l| l.arm == i && l.kind == 0 && l.incoming) {
+                continue;
+            }
+            // (traffic coming in keeps to the left of the way out where it keeps right)
+            let side = if left_hand { roads::right(g.out) * (g.right_w + 1.2) } else { -roads::right(g.out) * (g.left_w + 1.2) };
+            // (at the mouth, in from the road's end by an approach)
+            let inward = approaches.iter().find(|a| plate.order.get(a.arm) == Some(&i)).map(|a| a.length).unwrap_or(0.0);
+            let world = g.end.truncate() + side - roads::dir(g.out) * (1.0 + inward);
+            let local = crate::selection::turn_point(world - centre.truncate(), DVec2::ZERO, -rot);
+            signals.push(crate::crossing_config::SignalPoint {
+                light, set: String::new(), x: local.x as f32,
+                up: (g.end.z + g.road_z - centre.z) as f32,
+                fwd: local.y as f32, heading: roads::norm_deg(g.out - rot) as f32,
+            });
+        }
+        signals
+    };
+    // The geometry hash is shared. Preserve the existing rule template and other settings.
+    let mut config = crate::crossing_config::CrossingConfig::load(&sco_path, recs.len()).unwrap_or_default();
+    config.signals = signals;
+    let config_path = crate::crossing_config::path_for(&sco_path);
+    log::info!("junction {id}: before writing {}: {} signal position(s), points={:?}", config_path.display(), config.signals.len(), config.signals);
+    crate::crossing_config::write(&sco_path, &config, recs.len())?;
+    log::info!("junction {id}: after writing {}: {} signal position(s), points={:?}", config_path.display(), config.signals.len(), config.signals);
+    for (i, s) in config.signals.iter().enumerate() {
+        log::info!("junction {id} signal {i}: light={} set={:?} local=({}, {}, {}) heading={}", s.light, s.set, s.x, s.up, s.fwd, s.heading);
+    }
     crate::hot::own_change();
     let k = tile_of(centre.truncate());
     let k = if doc.tiles.contains_key(&k) { k } else { arms[0].key };
@@ -2284,37 +2320,9 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
     let ways: Vec<(i32, Option<usize>, i32)> = recs.iter().map(|p| (p.kind, p.from, p.blinker)).collect();
     let rules = crate::traffic_rules::junction_rules(&ways, &signs, doc.global.left_hand_traffic);
     let t = doc.tiles.get_mut(&k).ok_or_else(|| anyhow::anyhow!("no tile"))?;
-    t.tile.objects.push(MapObject { file: rel, id, pos: [centre.x - org.x, centre.y - org.y, centre.z], rot: [roads::norm_deg(plate.turn), 0.0, 0.0], rules, ..Default::default() });
+    t.tile.objects.push(MapObject { file: rel.clone(), id, pos: [centre.x - org.x, centre.y - org.y, centre.z], rot: [roads::norm_deg(plate.turn), 0.0, 0.0], rules, ..Default::default() });
     t.touch_content();
-    // the signal heads, on poles, bound to the junction's lights by [varparent]
-    let left_hand = doc.global.left_hand_traffic;
-    if let Some(p) = &plan {
-        signals::heads(doc, id, &plate, centre, p, &zebras, left_hand);
-        light_of = vec![None; arms.len()];
-    }
-    for (i, g) in geo.iter().enumerate() {
-        let Some(light) = light_of[i] else { continue };
-        if !lanes.iter().any(|l| l.arm == i && l.kind == 0 && l.incoming) {
-            continue;
-        }
-        // (traffic coming in keeps to the left of the way out where it keeps right)
-        let side = if left_hand { roads::right(g.out) * (g.right_w + 1.2) } else { -roads::right(g.out) * (g.left_w + 1.2) };
-        // (at the mouth, in from the road's end by an approach)
-        let inward = approaches.iter().find(|a| plate.order.get(a.arm) == Some(&i)).map(|a| a.length).unwrap_or(0.0);
-        let p = g.end.truncate() + side - roads::dir(g.out) * (1.0 + inward);
-        let hk = tile_of(p);
-        if !doc.tiles.contains_key(&hk) {
-            continue;
-        }
-        let org = tile_origin(hk);
-        for (file, z, extra) in [(LIGHT_POLE, 0.0, Vec::new()), (LIGHT_HEAD, 2.55, vec![light.to_string()])] {
-            let oid = doc.new_id();
-            let t = doc.tiles.get_mut(&hk).unwrap();
-            let flag = extra.len() as i32;
-            t.tile.objects.push(MapObject { file: file.to_string(), id: oid, pos: [p.x - org.x, p.y - org.y, z], rot: [g.out, 0.0, 0.0], flag, extra, var_parent: Some(id), ..Default::default() });
-            t.touch_content();
-        }
-    }
+    crate::library::note_written(content, &rel);
     Ok(id)
 }
 

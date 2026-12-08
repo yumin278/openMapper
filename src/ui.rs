@@ -302,6 +302,8 @@ pub struct UiState {
     pub plan: crate::ui_plan::PlanWindow,
     pub object_cat: Option<Category>,
     pub spline_cat: Option<Category>,
+    /// The road catalogue can remain open while the map is in Select mode.
+    pub road_catalogue: bool,
     pub new_map: Option<crate::ui_newmap::NewMapForm>,
     pub help_open: bool,
     /// The command whose key is being chosen (the next key pressed becomes it).
@@ -402,6 +404,7 @@ impl Default for UiState {
             plan: Default::default(),
             object_cat: None,
             spline_cat: None,
+            road_catalogue: false,
             new_map: None,
             help_open: false,
             key_capture: None,
@@ -707,6 +710,7 @@ fn theme_choice(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
 mod dialogs;
 mod editor_view;
 mod left_panel;
+pub(crate) use left_panel::show_road_catalogue;
 mod quick_bar;
 mod quick_dialog;
 mod right_panel;

@@ -286,9 +286,9 @@ impl Editor {
                 let ground = |q: DVec2| doc.ground(q);
                 self.reshape = Some(match h {
                     Handle::Start | Handle::End => match (&lane, surf) {
-                        (Some(a), _) => reshape::drag_end_aligned(doc, k, id, h == Handle::End, p, roads::norm_deg(a.heading + 180.0), &ground, &|_| false).or_else(|_| reshape::drag_end(doc, k, id, h == Handle::End, p, &ground, &locked)),
-                        (None, Some(q)) => reshape::drag_end_at(doc, k, id, h == Handle::End, q.truncate(), q.z, &locked),
-                        (None, None) => reshape::drag_end(doc, k, id, h == Handle::End, p, &ground, &locked),
+                        (Some(a), _) => reshape::drag_end_aligned_with_min_radius(doc, k, id, h == Handle::End, p, roads::norm_deg(a.heading + 180.0), &ground, &|_| false, self.min_road_radius).or_else(|_| reshape::drag_end_with_min_radius(doc, k, id, h == Handle::End, p, &ground, &locked, self.min_road_radius)),
+                        (None, Some(q)) => reshape::drag_end_at_with_min_radius(doc, k, id, h == Handle::End, q.truncate(), q.z, &locked, self.min_road_radius),
+                        (None, None) => reshape::drag_end_with_min_radius(doc, k, id, h == Handle::End, p, &ground, &locked, self.min_road_radius),
                     },
                     // (an AI path bent in the middle keeps the way it leaves and meets the lanes it is joined to)
                     Handle::Mid if ai => reshape::drag_mid(doc, k, id, p, &|_| true).or_else(|_| reshape::drag_mid(doc, k, id, p, &locked)),
