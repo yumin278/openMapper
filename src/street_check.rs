@@ -65,7 +65,7 @@ fn carriageway(model: &crate::assets::SplineModel, mirror: bool) -> Option<(f64,
 }
 
 /// Whether the ground at `p` is paved: a ground layer of asphalt, concrete or paving laid there
-/// (half strength or more) — a yard drive or car park a road may end on.
+/// (half strength or more), a yard drive or car park a road may end on.
 pub fn on_paving(doc: &Document, p: DVec2) -> bool {
     let k = tile_of(p);
     let Some(t) = doc.tiles.get(&k) else { return false };
@@ -285,7 +285,7 @@ pub fn check(doc: &Document, lib: &Library, assets: &mut Assets, area: Option<(D
                 if !near(pa.truncate()) {
                     continue;
                 }
-                // (structures off the ground — a footbridge's flights and landings — are drawn as they
+                // (structures off the ground (a footbridge's flights and landings) are drawn as they
                 // are built, turning at their landings)
                 if pa.z - doc.ground(pa.truncate()) > 1.5 && pb.z - doc.ground(pb.truncate()) > 1.5 {
                     continue;
@@ -431,7 +431,7 @@ mod tests {
         crate::selection::tests::add_spline(&mut doc, (0, 0), 2, 100.0, 200.0, 180.0, 50.0, 0, 1);
         doc.tiles.get_mut(&(0, 0)).unwrap().tile.splines[1].pos[2] = 1.0;
         let mut lib = Library::default();
-        lib.assets.push(Asset { kind: Kind::Spline, rel: "Splines\\road.sli".into(), name: "road".into(), dir: String::new(), category: Category::Roads, haystack: String::new(), from_content: false, is_bus_stop: false, is_entry_point: false, is_car_park: false, abs_height: false, lamp: false, light_head: false, light_program: false, helpers: Vec::new(), paths: 0, half_width: 0.0, lanes: (0, 0, 0) });
+        lib.assets.push(Asset { kind: Kind::Spline, rel: "Splines\\road.sli".into(), name: "road".into(), dir: String::new(), category: Category::Roads, haystack: String::new(), from_content: false, is_bus_stop: false, is_entry_point: false, is_car_park: false, abs_height: false, lamp: false, light_head: false, light_program: false, helpers: Vec::new(), paths: 0, half_width: 0.0, lanes: (0, 0, 0), spline_paths: Vec::new() });
         lib.reindex_for_tests();
         let dir = std::env::temp_dir().join("openmapper-street-check-none");
         let mut assets = Assets::new(dir.clone(), dir);
@@ -456,7 +456,7 @@ mod tests {
         crate::selection::tests::add_spline(&mut doc, (0, 0), 3, 160.0, 100.0, 0.0, 50.0, 0, 0);
         crate::selection::tests::add_spline(&mut doc, (0, 0), 4, 161.0, 150.0, 0.0, 50.0, 0, 0);
         let mut lib = Library::default();
-        lib.assets.push(Asset { kind: Kind::Spline, rel: "Splines\\road.sli".into(), name: "road".into(), dir: String::new(), category: Category::Roads, haystack: String::new(), from_content: false, is_bus_stop: false, is_entry_point: false, is_car_park: false, abs_height: false, lamp: false, light_head: false, light_program: false, helpers: Vec::new(), paths: 0, half_width: 0.0, lanes: (0, 0, 0) });
+        lib.assets.push(Asset { kind: Kind::Spline, rel: "Splines\\road.sli".into(), name: "road".into(), dir: String::new(), category: Category::Roads, haystack: String::new(), from_content: false, is_bus_stop: false, is_entry_point: false, is_car_park: false, abs_height: false, lamp: false, light_head: false, light_program: false, helpers: Vec::new(), paths: 0, half_width: 0.0, lanes: (0, 0, 0), spline_paths: Vec::new() });
         lib.reindex_for_tests();
         let dir = std::env::temp_dir().join("openmapper-street-check-none");
         let mut assets = Assets::new(dir.clone(), dir);
@@ -475,7 +475,7 @@ mod tests {
         crate::selection::tests::add_spline(&mut doc, (0, 0), 2, 100.0, 150.0, 180.0, 50.0, 1, 0);
         doc.tiles.get_mut(&(0, 0)).unwrap().tile.splines[1].pos[2] = 1.0;
         let mut lib = Library::default();
-        lib.assets.push(Asset { kind: Kind::Spline, rel: "Splines\\road.sli".into(), name: "road".into(), dir: String::new(), category: Category::Roads, haystack: String::new(), from_content: false, is_bus_stop: false, is_entry_point: false, is_car_park: false, abs_height: false, lamp: false, light_head: false, light_program: false, helpers: Vec::new(), paths: 0, half_width: 0.0, lanes: (0, 0, 0) });
+        lib.assets.push(Asset { kind: Kind::Spline, rel: "Splines\\road.sli".into(), name: "road".into(), dir: String::new(), category: Category::Roads, haystack: String::new(), from_content: false, is_bus_stop: false, is_entry_point: false, is_car_park: false, abs_height: false, lamp: false, light_head: false, light_program: false, helpers: Vec::new(), paths: 0, half_width: 0.0, lanes: (0, 0, 0), spline_paths: Vec::new() });
         lib.reindex_for_tests();
         let dir = std::env::temp_dir().join("openmapper-street-check-none");
         let mut assets = Assets::new(dir.clone(), dir);

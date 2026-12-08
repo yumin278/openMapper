@@ -1,0 +1,477 @@
+//! Objects along roads, drawing by numbers, roundabouts, the ruler, snapping and the selection's marks.
+
+use super::*;
+
+impl Editor {
+    // ------------------------------------------------------------ objects along roads
+
+    /// Put the object type chosen in the catalogue along the selected roads.
+    pub fn place_rows(&mut self) {
+        let Some(file) = self.object_type.clone() else {
+            self.toast(tr("Pick an object in the Objects tool's catalogue first", "Сначала выберите объект в каталоге инструмента «Объекты»"));
+            return;
+        };
+        let sels = self.selection();
+        let Some(doc) = self.doc.as_mut() else { return };
+        let chains = crate::rows::chains(doc, &sels);
+        let rows: Vec<_> = chains.iter().flat_map(|c| crate::rows::plan(doc, c, &file, &self.row_params)).collect();
+        if rows.is_empty() {
+            self.toast(tr("The road is too short for that", "Дорога для этого слишком короткая"));
+            return;
+        }
+        self.history.begin(tr("Objects along the road", "Объекты вдоль дороги"));
+        for (k, _, _) in &rows {
+            self.history.touch_tile(doc, *k);
+        }
+        self.history.touch_global(doc);
+        // (splines whose chain distance the game would refuse the new rows by: given the one
+        // their tile's links say, in the same step, #155)
+        for (k, id, to) in crate::rows::chain_repairs(doc, &chains) {
+            self.history.touch_tile(doc, k);
+            crate::rows::set_chain_offset(doc, k, id, to);
+        }
+        let objects = crate::rows::objects_in(&rows);
+        let n = crate::rows::add(doc, rows);
+        self.history.commit();
+        self.toast(format!("{} {objects} ({} {n})", tr("Objects placed:", "Расставлено объектов:"), tr("rows:", "рядов:")));
+    }
+
+    /// Change a row (the road's properties): one step while a number is dragged.
+    pub fn edit_row(&mut self, k: TileKey, row: usize, f: impl FnOnce(&mut omsi_map::SplineAttachment)) {
+        self.begin_panel_step(tr("Edit row of objects", "Изменение ряда объектов"));
+        let Some(doc) = self.doc.as_mut() else { return };
+        self.history.touch_tile(doc, k);
+        if let Some(t) = doc.tiles.get_mut(&k) {
+            if let Some(a) = t.tile.spline_attachments.get_mut(row) {
+                f(a);
+                t.touch_content();
+            }
+        }
+    }
+
+    pub fn remove_row(&mut self, k: TileKey, row: usize) {
+        let Some(doc) = self.doc.as_mut() else { return };
+        self.history.begin(tr("Remove row of objects", "Удаление ряда объектов"));
+        self.history.touch_tile(doc, k);
+        crate::rows::remove(doc, k, row);
+        self.history.commit();
+    }
+
+    /// Take every row off the selected roads.
+    pub fn remove_rows_of_selection(&mut self) {
+        let sels = self.selection();
+        let Some(doc) = self.doc.as_mut() else { return };
+        self.history.begin(tr("Remove rows of objects", "Удаление рядов объектов"));
+        for s in &sels {
+            let Sel::Spline(k, id) = *s else { continue };
+            self.history.touch_tile(doc, k);
+            // (from the last: the places of the others stay)
+            for r in crate::rows::rows_on(doc, k, id).into_iter().rev() {
+                crate::rows::remove(doc, k, r);
+            }
+        }
+        self.history.commit();
+    }
+
+    // ------------------------------------------------------------ drawing by numbers
+
+    /// The numbers typed for the road being drawn.
+    pub fn typed(&self) -> crate::draw::Typed {
+        let t = &self.typed_text;
+        crate::draw::Typed { length: crate::draw::parse(&t[0]).filter(|v| *v > 0.0), radius: crate::draw::parse(&t[1]), heading: crate::draw::parse(&t[2]).map(roads::norm_deg) }
+    }
+
+    /// How much a road that keeps its height climbs to its end (m).
+    pub fn typed_rise(&self) -> f64 {
+        crate::draw::parse(&self.typed_text[3]).unwrap_or(0.0)
+    }
+
+    /// The road being drawn, as it would be built: length, radius of its last arc (0:
+    /// straight), heading at its end, rise.
+    pub fn road_plan_facts(&self) -> Option<(f64, f64, f64, f64)> {
+        let (segs, z0, z1, _) = self.road_plan.as_ref()?;
+        let last = segs.last()?;
+        Some((roads::total_length(segs), last.radius, roads::norm_deg(last.end_heading()), z1 - z0))
+    }
+
+    /// Build the road drawn so far (Enter).
+    pub fn confirm_road(&mut self, assets: &mut Assets, lib: &Library) {
+        if self.shape_drawing() {
+            self.finish_shape_draw();
+            return;
+        }
+        if self.tool == Tool::Objects && self.poly_draw {
+            self.finish_polygon();
+            return;
+        }
+        if self.tool == Tool::Objects && !self.plant_outline.is_empty() {
+            self.finish_plant_outline(assets);
+            return;
+        }
+        if self.tool == Tool::Terrain && !self.water_pts.is_empty() {
+            self.make_water();
+            return;
+        }
+        if self.acts_as() == Tool::Roads && self.multi.on && self.multi.drawing() {
+            self.plan_road(assets);
+            self.multi_click(assets);
+            return;
+        }
+        if self.acts_as() == Tool::Roads && self.road_start.is_some() {
+            self.plan_road(assets);
+            self.road_click(assets, lib);
+        }
+    }
+
+    // ------------------------------------------------------------ roundabouts
+
+    /// The ring's radius for the cursor now (None: no centre yet).
+    pub(super) fn ring_radius(&self) -> Option<(DVec3, f64)> {
+        let c = self.ring_centre?;
+        let r = (self.cursor?.truncate() - c.truncate()).length();
+        // (nor a ring round half the world, the cursor looking at the horizon)
+        (r * std::f64::consts::TAU <= crate::draw::MAX_LENGTH).then_some((c, r.max(crate::roundabout::MIN_RADIUS)))
+    }
+
+    /// The ring goes the way traffic goes round: anticlockwise where it keeps right, unless
+    /// the road type's lanes run backwards.
+    pub(super) fn ring_clockwise(&self, assets: &mut Assets, rel: &str) -> bool {
+        let left = self.doc.as_ref().map(|d| d.global.left_hand_traffic).unwrap_or(false);
+        let backwards = assets.spline(rel).map(|m| {
+            let streets: Vec<i32> = m.def.paths.iter().filter(|p| p.kind == 0).map(|p| p.direction).collect();
+            !streets.is_empty() && streets.iter().all(|d| *d == 1)
+        });
+        left != backwards.unwrap_or(false)
+    }
+
+    pub(super) fn ring_click(&mut self, assets: &mut Assets) {
+        let Some(c) = self.cursor else { return };
+        if self.ring_centre.is_none() {
+            self.ring_centre = Some(c);
+            return;
+        }
+        let Some((centre, r)) = self.ring_radius() else { return };
+        self.ring_centre = None;
+        self.build_roundabout(assets, centre, r);
+    }
+
+    /// Build a roundabout of the chosen road type: the ring, the roads inside it cut back
+    /// to its edge, junctions where they meet it.
+    pub fn build_roundabout(&mut self, assets: &mut Assets, centre: DVec3, r: f64) {
+        let Some(rel) = self.road_type.clone() else {
+            self.toast(tr("Pick a road type in the catalogue first", "Сначала выберите тип дороги в каталоге"));
+            return;
+        };
+        let Some(model) = assets.spline(&rel) else { return };
+        let two_way = {
+            let dirs: Vec<i32> = model.def.paths.iter().filter(|p| p.kind == 0).map(|p| p.direction).collect();
+            dirs.contains(&2) || (dirs.contains(&0) && dirs.contains(&1))
+        };
+        let half = model.half_width as f64;
+        let clockwise = self.ring_clockwise(assets, &rel);
+        let segs = crate::roundabout::ring(centre.truncate(), r, clockwise);
+        let Some(doc) = self.doc.as_ref() else { return };
+        // (the roads one sees that come into the circle: they are cut back to it)
+        let mut inside: Vec<(TileKey, i64)> = Vec::new();
+        for (k, t) in &doc.tiles {
+            let org = tile_origin(*k);
+            for s in t.tile.splines.iter().filter(|s| !s.deleted) {
+                if !assets.spline(&s.file).map(|m| m.joinable()).unwrap_or(false) {
+                    continue;
+                }
+                let c = omsi_geometry::SplineCurve::from_map(s, org);
+                let n = (s.length / 2.0).ceil().max(2.0) as usize;
+                if (0..=n).any(|i| (c.point_at(s.length * i as f64 / n as f64).truncate() - centre.truncate()).length() < r) {
+                    inside.push((*k, s.id));
+                }
+            }
+        }
+        // (level, at the height the roads meet it)
+        let z = crate::roundabout::ring_height(&crate::roundabout::heights_at(doc, &inside, centre.truncate(), r), doc.ground(centre.truncate()));
+        let Some(made) = self.build_road(assets, &rel, &segs, z, z, Anchor::default(), None, half) else { return };
+        let Some(doc) = self.doc.as_mut() else { return };
+        // the ring closes on itself
+        let (first, last) = (made[0], *made.last().unwrap());
+        if let Some(s) = doc.tiles.get_mut(&first.0).and_then(|t| t.tile.splines.iter_mut().find(|s| s.id == first.1)) {
+            s.prev_id = last.1;
+        }
+        if let Some(s) = doc.tiles.get_mut(&last.0).and_then(|t| t.tile.splines.iter_mut().find(|s| s.id == last.1)) {
+            s.next_id = first.1;
+        }
+        // (cut a metre inside the ring's centre line, so each road still crosses it there)
+        let (_, cut) = crate::roundabout::clear_inside(doc, &inside, centre.truncate(), r - 1.0);
+        // openMapper's junctions inside go with the roads they joined
+        crate::roundabout::remove_junctions_inside(doc, centre.truncate(), r - 1.0);
+        for k in made.iter().map(|m| m.0).collect::<Vec<_>>() {
+            doc.tiles.get_mut(&k).map(|t| t.touch_content());
+        }
+        // the roads brought in square to the ring, at its height
+        self.ring_entries(assets, centre.truncate(), r, z, half, &made, &cut);
+        let n = if self.auto_junctions { self.make_junctions(assets, &made, half, None, None) } else { 0 };
+        self.history.commit();
+        self.toast(format!("{} {n}", tr("Roundabout built; roads joined to it:", "Кольцо построено; дорог присоединено:")));
+        if two_way {
+            self.error(tr("This road type carries traffic both ways: pick a one-way road for a proper roundabout", "У этого типа дороги движение в обе стороны: для настоящего кольца выберите одностороннюю дорогу"));
+        }
+    }
+
+    // ------------------------------------------------------------ ruler
+
+    /// The status bar's switches, to be kept for the next time the program opens.
+    pub fn snap_settings(&self) -> crate::install::SnapBar {
+        crate::install::SnapBar {
+            auto_align: self.align_to_road,
+            align_reach: self.align_reach,
+            auto_adapt: self.auto_adapt,
+            auto_junction: self.auto_junctions,
+            auto_switch: self.auto_switches,
+            auto_terrain: self.auto_terrain,
+            surface: self.snap_surface,
+            knife: self.cutting,
+            ruler: self.ruler.is_some(),
+            grid: self.snap_grid,
+            grid_step: self.grid_step,
+            angle: self.snap_angle,
+            angle_step: self.angle_step,
+            rot_drag: self.rot_drag,
+        }
+    }
+
+    /// Puts the status bar back as it was saved.
+    pub fn apply_snap_settings(&mut self, s: crate::install::SnapBar) {
+        self.align_to_road = s.auto_align;
+        self.auto_adapt = s.auto_adapt;
+        self.auto_junctions = s.auto_junction;
+        self.auto_switches = s.auto_switch;
+        self.auto_terrain = s.auto_terrain;
+        self.snap_surface = s.surface;
+        self.cutting = s.knife;
+        self.ruler = if s.ruler { Some((None, None)) } else { None };
+        self.snap_grid = s.grid;
+        self.grid_step = s.grid_step;
+        self.snap_angle = s.angle;
+        self.angle_step = s.angle_step;
+        self.rot_drag = if s.rot_drag > 0.0 { s.rot_drag } else { crate::install::default_rot_drag() };
+        self.align_reach = if s.align_reach > 0.0 { s.align_reach } else { crate::install::default_align_reach() };
+        // (a step typed in: anything above nothing)
+        if !(self.grid_step > 0.0) {
+            self.grid_step = 1.0;
+        }
+        if !(self.angle_step > 0.0) {
+            self.angle_step = 15.0;
+        }
+    }
+
+    /// Toggle `rel` in the plant brush mix (Shift+click multi-select). If the mix was empty and
+    /// a different object was currently picked, keep that object in the mix too.
+    pub fn toggle_plant_mix(&mut self, rel: &str) {
+        if self.plant_mix.is_empty() {
+            if let Some(cur) = self.object_type.clone() {
+                if !cur.eq_ignore_ascii_case(rel) {
+                    self.plant_mix.push(cur);
+                }
+            }
+        }
+        if let Some(i) = self.plant_mix.iter().position(|m| m.eq_ignore_ascii_case(rel)) {
+            self.plant_mix.remove(i);
+        } else {
+            self.plant_mix.push(rel.to_string());
+            self.object_type = Some(rel.to_string());
+        }
+    }
+
+    /// The spray brush (the Objects tool's plant brush, which sows any objects) armed with
+    /// `rel`: in place of what it held, or added to its mix. Painting with the mouse held
+    /// down sows them at once, as Hammer's object spray does.
+    pub fn spray_with(&mut self, rel: &str, add: bool) {
+        if self.tool != Tool::Objects {
+            self.set_tool(Tool::Objects);
+        }
+        self.plant_brush = true;
+        self.plant_erase = false;
+        self.plant_area = false;
+        self.plant_line = false;
+        if add {
+            if !self.plant_mix.iter().any(|m| m.eq_ignore_ascii_case(rel)) {
+                self.toggle_plant_mix(rel);
+            }
+        } else {
+            self.plant_mix.clear();
+            self.plant_mix.push(rel.to_string());
+            self.object_type = Some(rel.to_string());
+        }
+    }
+
+    /// The plant brush's settings and chosen mix, to save in prefs.
+    pub fn plant_settings(&self, prev: &crate::install::PlantSettings) -> crate::install::PlantSettings {
+        crate::install::PlantSettings {
+            mix: self.plant_mix.clone(),
+            spacing: self.plant_spacing,
+            radius: if self.plant_brush { self.brush_radius } else { prev.radius },
+            area: self.plant_area,
+            erase: self.plant_erase,
+            opts: self.scatter.clone(),
+            line: self.plant_line,
+            presets: Some(self.plant_presets.clone()),
+        }
+    }
+
+    /// Puts the plant brush's settings and mix back as they were saved.
+    pub fn apply_plant_settings(&mut self, s: &crate::install::PlantSettings) {
+        self.plant_mix = s.mix.clone();
+        self.plant_spacing = s.spacing.clamp(1.0, 40.0);
+        self.plant_area = s.area;
+        self.plant_erase = s.erase;
+        self.plant_line = s.line && !s.area;
+        self.scatter = s.opts.clone();
+        self.plant_presets = s.presets.clone().unwrap_or_else(crate::scatter::starter_presets);
+        self.brush_radius = s.radius.clamp(3.0, 150.0);
+        if self.object_type.is_none() {
+            self.object_type = s.mix.first().cloned();
+        }
+    }
+
+    /// The brush as it is now, kept under `name` (in place of one of that name).
+    pub fn keep_plant_preset(&mut self, name: &str) {
+        let p = crate::scatter::Preset { name: name.trim().to_string(), mix: self.plant_mix.clone(), spacing: self.plant_spacing, radius: self.brush_radius, opts: self.scatter.clone() };
+        crate::scatter::keep_preset(&mut self.plant_presets, p);
+    }
+
+    /// The brush set as a preset keeps it (one without a palette keeps the palette chosen).
+    pub fn use_plant_preset(&mut self, i: usize) {
+        let Some(p) = self.plant_presets.get(i).cloned() else { return };
+        if !p.mix.is_empty() {
+            self.plant_mix = p.mix.clone();
+            self.object_type = p.mix.first().cloned();
+        }
+        self.plant_spacing = p.spacing.clamp(0.5, 60.0);
+        self.brush_radius = p.radius.clamp(3.0, 150.0);
+        self.scatter = p.opts;
+        self.plant_brush = true;
+    }
+
+    /// The ruler on or off.
+    pub fn toggle_ruler(&mut self) {
+        self.ruler = if self.ruler.is_some() { None } else { Some((None, None)) };
+        self.ruler_area.clear();
+        if self.tool == Tool::Traffic {
+            self.set_tool(Tool::Select);
+        }
+    }
+
+    /// What the ruler measures: from its first point to its second (or the cursor).
+    pub fn ruler_line(&self) -> Option<(DVec3, DVec3)> {
+        let (Some(a), b) = self.ruler? else { return None };
+        Some((a, b.or(self.cursor)?))
+    }
+
+    // ------------------------------------------------------------ snapping
+
+    /// A point to the grid, when the grid snaps.
+    pub fn snap_point(&self, p: DVec2) -> DVec2 {
+        if self.snap_grid && self.grid_step > 0.0 {
+            (p / self.grid_step).round() * self.grid_step
+        } else {
+            p
+        }
+    }
+
+    /// A heading to whole 15 degrees, when angles snap.
+    pub fn snap_heading(&self, h: f64) -> f64 {
+        if self.snap_angle { snap_deg(h, self.angle_step) } else { h }
+    }
+
+    // ------------------------------------------------------------ drawing
+
+    /// The selection drawn over the view: splines' centre lines, a ring round each object
+    /// selected with others, the grips of a spline selected alone, a reshape's new shape.
+    pub(super) fn selection_extras(&self, x: &mut FrameExtras, cam: &crate::camera::Camera, w: f32, assets: &mut Assets) {
+        let Some(doc) = self.doc.as_ref() else { return };
+        let sels = self.selection();
+        // (the handles are about as long as the selection is big: read for the one thing it is
+        // about, never for a selection of thousands, whose every record would be looked up
+        // and its model found for a number then thrown away)
+        let size = if sels.len() != 1 { f64::INFINITY } else { sels.iter().map(|s| match *s {
+            Sel::Object(k, id) => doc.object(k, id).and_then(|o| assets.object(&o.file)).map(|m| m.radius() as f64 * 1.3).unwrap_or(f64::INFINITY),
+            Sel::Attached(k, id) => doc.attachment(k, id).and_then(|a| assets.object(&a.file)).map(|m| m.radius() as f64 * 1.3).unwrap_or(f64::INFINITY),
+            Sel::Spline(..) => f64::INFINITY,
+        }).fold(0.0, f64::max) };
+        self.gizmo_cap.set(if sels.len() == 1 { size.max(2.0) } else { f64::INFINITY });
+        // (what is selected glows in the scene itself: no outline or ball is drawn over it)
+        // what one record takes its state from (cyan) and what takes it from it. A record is any
+        // of the three the map has - an object, one hanging on another, or one laid along a
+        // road - and a link is drawn whichever of them the selected thing is and whichever the
+        // other end is: a signal head on a pole placed along a road took its light from the
+        // pole, and no line was drawn because the pole is a `[splineAttachement]`.
+        if let (Some(sel), 1) = (self.selected, sels.len())
+            && let Some(me) = record_point(doc, sel)
+        {
+            let others = record_links(doc, sel);
+            for (other, up) in others {
+                let Some(there) = record_point(doc, other) else { continue };
+                let r = record_radius(doc, assets, other).clamp(0.15, 1.5) as f32;
+                let (dash, gap) = ((w as f64 * 1.2).max(0.25), (w as f64 * 0.8).max(0.18));
+                // (thin, but a share of the view's own scale: a fixed few centimetres was under a
+                // pixel at any ordinary distance)
+                dashed_line(&mut x.overlay, cam, me, there, (w * 0.25).min(r), dash, gap, LINK);
+                disc(&mut x.overlay, cam, there, r * if up { 1.4 } else { 1.0 }, LINK);
+            }
+        }
+        if self.acts_as() == Tool::Select {
+            let eye = cam.eye();
+            // (the balls of the other selected splines that go with the one held or pointed at)
+            let held = match self.drag {
+                Drag::Reshape(k, i, d) => Some(((k, i), d)),
+                _ => self.hover_handle_of.zip(self.hover_handle),
+            };
+            let along = held.map(|((k, i), d)| self.grip_followers(k, i, d)).unwrap_or_default();
+            for (sp, h, p) in self.handles() {
+                let on = (self.hover_handle == Some(h) && self.hover_handle_of == Some(sp)) || matches!(self.drag, Drag::Reshape(k, i, d) if d == h && (k, i) == sp) || along.contains(&(sp, h));
+                let picked = self.path_point == Some((sp, h));
+                let (c, r) = self.grip(assets, sp, h, p, (p - eye).length());
+                ball(&mut x.overlay_depth, c, r, if picked { ORANGE } else if on { GREEN } else { WHITE });
+            }
+            if let Some((sp, h)) = self.path_connect {
+                if let Some(s) = doc.spline(sp.0, sp.1) {
+                    let c = omsi_geometry::SplineCurve::from_map(s, tile_origin(sp.0));
+                    let p = match h {
+                        Handle::Start => c.point_at(0.0),
+                        Handle::End => c.end_point(),
+                        Handle::Mid => c.point_at(s.length * 0.5),
+                    };
+                    if let Some(cur) = self.cursor {
+                        line(&mut x.overlay, cam, p + DVec3::Z * 0.3, cur + DVec3::Z * 0.3, w, ORANGE);
+                    }
+                }
+            }
+        }
+        // (the face of an object under the cursor a spline's end would be laid on: a ring on it)
+        if let (Some((color, ka, kb)), Some(q)) = (surface_ring(self.tool), self.surface) {
+            disc(&mut x.overlay, cam, q, (w * ka).max(0.045), color);
+            disc(&mut x.overlay, cam, q, (w * kb).max(0.0225), WHITE);
+        }
+        for plan in &self.carry_preview {
+            for mut s in reshape::preview(doc, plan) {
+                s.pos[2] += 0.03;
+                let file = s.file.clone();
+                x.ghost_splines.push((file, s, [0.35, 0.85, 0.45, 0.35]));
+            }
+        }
+        match &self.reshape {
+            Some(Ok(plan)) => {
+                for s in reshape::preview(doc, plan) {
+                    let mut s = s;
+                    s.pos[2] += 0.03;
+                    let file = s.file.clone();
+                    x.ghost_splines.push((file, s, [0.35, 0.85, 0.45, 0.35]));
+                }
+            }
+            Some(Err(_)) => {
+                if let Some(c) = self.cursor {
+                    disc(&mut x.overlay, cam, c, w * 3.0, [1.0, 0.3, 0.3, 0.9]);
+                }
+            }
+            None => {}
+        }
+    }
+}

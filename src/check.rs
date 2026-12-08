@@ -77,6 +77,13 @@ pub enum Fix {
     OwnDepot(String),
     /// Give a bus stop a name no stop far from it has.
     UniqueStopName(TileKey, i64),
+    /// Give a road (tile, its IDCode) the distance along its chain its links say, its rows
+    /// moved with it: they counted from a shorter one and the game refused them (#155).
+    ChainFromLinks(TileKey, i64),
+    /// Put a car park (tile, IDCode) at this point (world x, y), facing this way.
+    ParkSpace(TileKey, i64, [f64; 2], f64),
+    /// Give the map the parking list of OMSI 2's own maps (the roots, the installation last).
+    StockParked(Vec<PathBuf>),
 }
 
 #[derive(Debug, Clone)]
@@ -122,6 +129,10 @@ pub enum Kind {
     HeadUnlinked,
     DepotFile,
     RowBeforeSpline,
+    LanesNowhere,
+    ParkingSpace,
+    ParkingList,
+    SignalConflict,
 }
 
 impl Kind {
@@ -156,6 +167,10 @@ impl Kind {
             Kind::HeadUnlinked => tr("Signal heads linked to no crossing", "Светофоры без перекрёстка"),
             Kind::DepotFile => tr("Depot files (destinations)", "Файлы депо (конечные)"),
             Kind::RowBeforeSpline => tr("Rows the game does not show", "Ряды, которые игра не показывает"),
+            Kind::LanesNowhere => tr("Junction lanes leading nowhere", "Полосы перекрёстков, ведущие в никуда"),
+            Kind::ParkingSpace => crate::parking_check::space_label(),
+            Kind::ParkingList => crate::parking_check::list_label(),
+            Kind::SignalConflict => tr("Traffic light conflicts", "Конфликты светофоров"),
         }
     }
 
@@ -189,6 +204,10 @@ impl Kind {
             Kind::HeadUnlinked => tr("A traffic light's signal head takes its light from a crossing's program ([varparent]); this one is linked to none while others like it are, so it stays dark in the game. Select it and link it in its properties (Linked objects).", "Головка светофора берёт сигнал из программы перекрёстка ([varparent]); эта ни с чем не связана, хотя такие же связаны, и в игре она не горит. Выберите её и свяжите в свойствах («Связанные объекты»)."),
             Kind::DepotFile => tr("A depot file (.hof) gives the buses their destinations, the stop names on their displays and the routes their IBIS knows. Without one the signs stay empty and the IBIS knows no line. \"Fix\" makes it from the map's lines, or adds what the lines need to the map's own (Map > Depot files to see and change it).", "Файл депо (.hof) даёт автобусам конечные, имена остановок на табло и маршруты, которые знает IBIS. Без него указатели пусты, а IBIS не знает ни одной линии. «Исправить» создаст его по линиям карты или добавит в собственный файл карты то, чего не хватает линиям (Карта > Файлы депо, чтобы посмотреть и изменить)."),
             Kind::RowBeforeSpline => tr("A row of objects along a road (lamps, posts, parking bays) starts before the road it is laid on: its distance counts from the start of the road's chain, and this one is smaller than the length of the chain before its road. OMSI 2 and openOMSI show none of it, and neither does the editor. Lay the row again, or give it a larger start in its properties.", "Ряд объектов вдоль дороги (фонари, столбики, парковочные места) начинается раньше дороги, на которой лежит: его расстояние считается от начала цепочки дороги, а здесь оно меньше длины цепочки до этой дороги. OMSI 2 и openOMSI не показывают его совсем, редактор тоже. Положите ряд заново или увеличьте его начало в свойствах."),
+            Kind::LanesNowhere => tr("The lanes through one of openMapper's junctions are chosen by hand, and a lane coming in leads on to no lane going out: the traffic on it stops dead at the junction. Select the junction and join the lane to a lane going out under \"Lanes through the junction\", or reset them to automatic.", "Полосы через перекрёсток openMapper выбраны вручную, и полоса въезда не ведёт ни к одной полосе выезда: движение по ней встаёт на перекрёстке. Выделите перекрёсток и соедините полосу с полосой выезда в разделе «Полосы через перекрёсток» или сбросьте их на автоматически."),
+            Kind::ParkingSpace => crate::parking_check::space_help(),
+            Kind::ParkingList => crate::parking_check::list_help(),
+            Kind::SignalConflict => tr("A crossing's light program lets streams that cross go at the same time, leaves too little time between one stream's green and a crossing one's, or never lets a stream go. Select the junction and look at its signal plan, or open the crossing in the crossing editor: its timeline marks where.", "Программа светофора перекрёстка пускает пересекающиеся потоки одновременно, оставляет слишком мало времени между зелёным одного потока и пересекающего его или никогда не пускает поток. Выделите перекрёсток и посмотрите его план регулирования или откройте его в редакторе перекрёстков: временная диаграмма покажет где."),
             Kind::TrolleyWire => tr("openOMSI makes a switch only where exactly three spans of the overhead wire meet, and a switch set where none meet any more is left out; a span in a section the network lacks has no substation. Open Map > Trolleybus wire to put it right.", "openOMSI делает стрелку только там, где сходятся ровно три пролёта контактной сети, а стрелку там, где они больше не сходятся, пропускает; пролёт в секции, которой нет в сети, остаётся без подстанции. Откройте Карта > Контактная сеть троллейбуса, чтобы исправить."),
             Kind::SignalRouteBroken => tr("A signal route names a signal or track pieces no longer on the map: the signal may never clear. Open Map > Signal routes and take the track again, or delete the route.", "Маршрут сигнала указывает сигнал или участки пути, которых больше нет на карте: сигнал может так и не открыться. Откройте Карта > Маршруты сигналов и возьмите пути заново или удалите маршрут."),
         }
@@ -224,7 +243,11 @@ struct Snapshot {
     stops: Vec<(TileKey, crate::stops::Found)>,
     /// Rows the game does not draw (their first object before their own spline): tile,
     /// IDCode, file, where their spline starts.
-    refused_rows: Vec<(TileKey, i64, String, DVec2)>,
+    /// (tile, row, file, where, the row's road when giving it its chain distance brings
+    /// the row back)
+    refused_rows: Vec<(TileKey, i64, String, DVec2, Option<i64>)>,
+    /// The car parks and the lanes they may stand beside.
+    parking: crate::parking_check::Input,
 }
 
 /// What the catalogue says of a file.
@@ -346,10 +369,14 @@ fn snapshot(doc: &Document, lib: &Library) -> Snapshot {
                 let splines = &t.tile.splines;
                 t.tile.spline_attachments.iter().filter(|a| a.repeater.is_none() && omsi_world::map_index::row_starts_before_its_spline(a, splines)).map(move |a| {
                     let s = &splines[a.spline_index.max(0) as usize];
-                    (*k, a.id, a.file.clone(), tile_origin(*k) + DVec2::new(s.pos[0], s.pos[1]))
+                    // (the row starts on its road as its road counts: only the road's own
+                    // distance is short)
+                    let fix = (a.offset[2] - crate::place::chain_offset_of(doc, s) >= -1e-6 && crate::rows::chain_repair(doc, *k, s.id).is_some()).then_some(s.id);
+                    (*k, a.id, a.file.clone(), tile_origin(*k) + DVec2::new(s.pos[0], s.pos[1]), fix)
                 })
             })
             .collect(),
+        parking: crate::parking_check::input(doc, lib),
         tt_doc: (!doc.timetable.lines.is_empty() || !doc.timetable.trips.is_empty() || !doc.traffic.veh_groups.is_empty()).then(|| doc.for_reading()),
     }
 }
@@ -506,6 +533,24 @@ fn run(s: Snapshot, roots: Vec<PathBuf>) -> Vec<Issue> {
                     obj_paths.insert(file.clone(), paths);
                 }
             }
+        }
+    }
+    // openMapper's junctions whose ways are chosen by hand, with lanes coming in that lead on to
+    // none (their plates write them down as they are made)
+    let mut nowhere: HashMap<String, Vec<(f64, usize)>> = HashMap::new();
+    for o in s.objects.iter().filter(|o| crate::editor::is_own_junction(&o.file)) {
+        let lanes = nowhere.entry(o.file.to_lowercase()).or_insert_with(|| find_file(&o.file, &roots).map(|p| crate::junction::Options::read(&p).stopping).unwrap_or_default());
+        for (h, k) in lanes.iter() {
+            out.push(issue(Severity::Warning, Kind::LanesNowhere, short(&o.file), format!("{} {:.0}°, {} {}", tr("road", "дорога"), h, tr("lane from the right", "полоса справа"), k + 1), Some(o.world), Some(Sel::Object(o.tile, o.id)), None));
+        }
+    }
+    // crossings whose light program lets conflicting streams go together (each file once)
+    let mut signal: HashMap<String, Vec<String>> = HashMap::new();
+    for o in &s.objects {
+        let found = signal.entry(o.file.to_lowercase()).or_insert_with(|| find_file(&o.file, &roots).map(|p| crate::signal_conflicts::file_findings(&p)).unwrap_or_default());
+        let sev = if crate::editor::is_own_junction(&o.file) { Severity::Warning } else { Severity::Info };
+        for f in found.iter() {
+            out.push(issue(sev, Kind::SignalConflict, short(&o.file), f.clone(), Some(o.world), Some(Sel::Object(o.tile, o.id)), None));
         }
     }
     let mut tex: Vec<_> = tex_missing.into_iter().collect();
@@ -696,6 +741,7 @@ fn run(s: Snapshot, roots: Vec<PathBuf>) -> Vec<Issue> {
     if let Some(d) = &s.tt_doc {
         timetable_issues(d, &roots, &mut out);
     }
+    crate::parking_check::issues(&s.parking, &roots, &mut out);
 
     // tiles
     for (x, y, file) in &s.listed_missing {
@@ -738,8 +784,8 @@ fn run(s: Snapshot, roots: Vec<PathBuf>) -> Vec<Issue> {
         let file = s.objects.iter().find(|o| o.id == *id).map(|o| short(&o.file)).unwrap_or_default();
         out.push(issue(Severity::Warning, Kind::LinkLost, file, format!("[varparent] {p}"), Some(*at), Some(Sel::Object(*k, *id)), Some(Fix::DropVarParent(*k, *id))));
     }
-    for (k, id, file, at) in &s.refused_rows {
-        out.push(issue(Severity::Warning, Kind::RowBeforeSpline, short(file), format!("IDCode {id}"), Some(*at), Some(Sel::Attached(*k, *id)), None));
+    for (k, id, file, at, road) in &s.refused_rows {
+        out.push(issue(Severity::Warning, Kind::RowBeforeSpline, short(file), format!("IDCode {id}"), Some(*at), Some(Sel::Attached(*k, *id)), road.map(|r| Fix::ChainFromLinks(*k, r))));
     }
     out.sort_by(|a, b| a.severity.cmp(&b.severity).then(a.kind.cmp(&b.kind)));
     out
@@ -748,7 +794,7 @@ fn run(s: Snapshot, roots: Vec<PathBuf>) -> Vec<Issue> {
 /// Where the depot file of this name is that a bus finds: the map's own (None), the
 /// shared `HOFs` folder or any bus's folder (OMSI 2's maps keep theirs there); by its file
 /// name or the `[name]` in it, as the game looks. `Some(None)`: nowhere.
-fn depot_file(name: &str, d: &Document, roots: &[PathBuf]) -> Option<Option<PathBuf>> {
+pub(crate) fn depot_file(name: &str, d: &Document, roots: &[PathBuf]) -> Option<Option<PathBuf>> {
     let name = name.trim();
     if d.traffic.depots.iter().any(|h| h.file.eq_ignore_ascii_case(name) || h.name.trim().eq_ignore_ascii_case(name)) {
         return None;
@@ -1049,6 +1095,14 @@ pub fn apply(ed: &mut Editor, fix: &Fix) -> bool {
                 _ => false,
             }
         }
+        Fix::ChainFromLinks(k, id) => match crate::rows::chain_repair(doc, *k, *id) {
+            Some(to) => {
+                ed.history.touch_tile(doc, *k);
+                crate::rows::set_chain_offset(doc, *k, *id, to);
+                true
+            }
+            None => false,
+        },
         Fix::DropVarParent(k, id) => {
             ed.history.touch_tile(doc, *k);
             let cleared = if let Some(o) = crate::selection::any_object_mut(doc, *k, *id) {
@@ -1177,6 +1231,8 @@ pub fn apply(ed: &mut Editor, fix: &Fix) -> bool {
             }
             None => false,
         },
+        Fix::ParkSpace(k, id, to, heading) => crate::parking_check::put(doc, &mut ed.history, *k, *id, DVec2::new(to[0], to[1]), *heading),
+        Fix::StockParked(roots) => crate::parking_check::fill_stock(doc, &mut ed.history, roots),
         Fix::DropEntry(id) => {
             ed.history.touch_global(doc);
             let before = doc.global.entry_points.len();
@@ -1443,7 +1499,7 @@ mod tests {
     fn snap(splines: Vec<SplineRec>) -> Snapshot {
         let mut kinds = HashMap::new();
         kinds.insert("splines\\road.sli".to_string(), KindRec { cat: Category::Roads, half_width: 4.0, bus_stop: false, lanes: true, abs_height: false, lamp: false, light_head: false });
-        Snapshot { objects: Vec::new(), splines, chrono_lanes: Vec::new(), kinds, entries: Vec::new(), next_id: 100, listed_missing: Vec::new(), no_terrain: Vec::new(), unlit: HashSet::new(), ground: Vec::new(), map_dir: PathBuf::new(), tiles: HashSet::new(), parents: HashSet::new(), var_links: Vec::new(), object_ids: HashSet::new(), tt_doc: None, stops: Vec::new(), refused_rows: Vec::new() }
+        Snapshot { objects: Vec::new(), splines, chrono_lanes: Vec::new(), kinds, entries: Vec::new(), next_id: 100, listed_missing: Vec::new(), no_terrain: Vec::new(), unlit: HashSet::new(), ground: Vec::new(), map_dir: PathBuf::new(), tiles: HashSet::new(), parents: HashSet::new(), var_links: Vec::new(), object_ids: HashSet::new(), tt_doc: None, stops: Vec::new(), refused_rows: Vec::new(), parking: Default::default() }
     }
 
     #[test]
@@ -1702,6 +1758,36 @@ mod tests {
         let issues = run(snapshot(&doc, &Library::default()), Vec::new());
         let rows: Vec<_> = issues.iter().filter(|i| i.kind == Kind::RowBeforeSpline).map(|i| i.sel).collect();
         assert_eq!(rows, vec![Some(Sel::Attached((0, 0), 5))]);
+        // (one that starts before its road: no fix brings it back where it was meant)
+        assert!(issues.iter().all(|i| i.kind != Kind::RowBeforeSpline || i.fix.is_none()));
+    }
+
+    /// A row refused because its road counts its chain from 0 though a road was drawn into
+    /// its start: the fix gives the road the distance its links say, and the row is drawn
+    /// where it was meant to stand, 5 m along its road (#155).
+    #[test]
+    fn a_row_refused_for_its_road_s_chain_is_put_right() {
+        use crate::selection::tests::{add_spline, flat_map};
+        let mut doc = flat_map(1);
+        add_spline(&mut doc, (0, 0), 1, 100.0, 0.0, 0.0, 20.0, 0, 2);
+        add_spline(&mut doc, (0, 0), 2, 100.0, 20.0, 0.0, 40.0, 1, 0);
+        for (i, c) in [0.0, 0.0].into_iter().enumerate() {
+            doc.tiles.get_mut(&(0, 0)).unwrap().tile.splines[i].map_chain_offset = Some(c);
+        }
+        let row = omsi_map::SplineAttachment { file: "Sceneryobjects\\lamp.sco".into(), id: 5, spline_index: 1, offset: [3.0, 0.0, 5.0], ..Default::default() };
+        doc.tiles.get_mut(&(0, 0)).unwrap().tile.spline_attachments = vec![row];
+        let mut ed = Editor::default();
+        ed.open(doc);
+        let issues = run(snapshot(ed.doc.as_ref().unwrap(), &Library::default()), Vec::new());
+        let fix = issues.iter().find(|i| i.kind == Kind::RowBeforeSpline).and_then(|i| i.fix.clone());
+        assert_eq!(fix, Some(Fix::ChainFromLinks((0, 0), 2)));
+        assert!(apply(&mut ed, &fix.unwrap()));
+        let doc = ed.doc.as_ref().unwrap();
+        let t = &doc.tiles[&(0, 0)].tile;
+        let objs = crate::place::row_objects(&t.spline_attachments[0], &t.splines, tile_origin((0, 0)), &crate::place::row_index(doc));
+        assert_eq!(objs.len(), 1);
+        assert!((objs[0].pose.pos.truncate() - DVec2::new(103.0, 25.0)).length() < 1e-6, "{:?}", objs[0].pose.pos);
+        assert!(run(snapshot(doc, &Library::default()), Vec::new()).iter().all(|i| i.kind != Kind::RowBeforeSpline));
     }
 
     #[test]

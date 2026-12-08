@@ -457,9 +457,7 @@ fn junctions_build_with_raised_strips_and_only_from_footways_that_have_paths() {
             None,
             centre,
             &arms,
-            &crate::junction::Options::default(),
-            crate::junction::MakeEdit::default(),
-        )
+            &crate::junction::Options::default())
         .unwrap();
         let obj = doc.tiles[&(0, 0)].tile.objects.iter().find(|o| o.id == id).unwrap();
         let text = omsi_cfg::vfs::read_text(&omsi_cfg::resolve_path(&content, &obj.file))

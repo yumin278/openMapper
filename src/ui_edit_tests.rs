@@ -96,6 +96,7 @@ fn the_counts_come_from_the_settings_beside_the_sco() {
         paths: 2,
         half_width: 0.0,
         lanes: (0, 0, 0),
+        spline_paths: Vec::new(),
     });
     lib.reindex_for_tests();
     assert!(sco_light_program(&ed, &lib, file), "the catalogue's own answer is taken first");
@@ -186,9 +187,10 @@ fn four_arm_junction(tag: &str) -> (Roots, Assets, crate::doc::Document, DVec3, 
 fn an_auto_junction_with_lights_shows_at_once_without_a_restart() {
     let (roots, mut assets, mut doc, centre, arms) = four_arm_junction("ui-edit-auto-lights");
     let content = roots.content.clone();
-    let opts = crate::junction::Options { lights: true, crossings: vec![0.0, 180.0], zebra_texture: false, ..Default::default() };
-    let id = crate::junction::make_with(&mut doc, &mut assets, &content, None, centre, &arms, &opts, crate::junction::MakeEdit::default()).unwrap();
+    let opts = crate::junction::Options { lights: true, crossings: vec![0.0, 180.0], ..Default::default() };
+    let id = crate::junction::make_with(&mut doc, &mut assets, &content, None, centre, &arms, &opts).unwrap();
     let object = doc.tiles[&(0, 0)].tile.objects.iter().find(|o| o.id == id).unwrap().clone();
+    assert!(!doc.tiles.values().any(|t| t.tile.objects.iter().any(|o| o.var_parent == Some(id))));
     let mut ed = Editor::default();
     ed.content_dir = Some(content.clone());
     ed.install_dir = Some(roots.omsi.clone());

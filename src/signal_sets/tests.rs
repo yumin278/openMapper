@@ -261,3 +261,30 @@ fn junction_signal_configuration_is_untouched_when_saving_a_copy() {
     assert_eq!(std::fs::read(config_path(&to)).unwrap(), before);
     let _ = std::fs::remove_dir_all(&roots.content);
 }
+
+#[test]
+fn junction_signal_roles_have_builtins_and_allow_map_overrides() {
+    let roots = scratch("junction-signal-role-sets");
+    fixtures(&roots);
+    let map = roots.content.join("maps").join("map");
+    let mut sets = SignalSets::default();
+    write_config(&map, &config("custom", &[fixture("custom")]));
+    sets.reload(&map, &roots.content);
+    assert_eq!(report(&sets, ""), "custom");
+    assert_eq!(report(&sets, "unknown"), "custom");
+    let (left, _) = sets.resolve("mc_left");
+    assert_eq!(left.head, r"Sceneryobjects\Verkehrszeichen_MC\Ampel_KfzL_1.sco");
+    assert_eq!(left.pole_offset, [0.0, -0.47, -2.55]);
+    let (walk, _) = sets.resolve("mc_walk");
+    assert_eq!(walk.head, r"Sceneryobjects\Verkehrszeichen_MC\Ampel_Mensch_1.sco");
+    assert_eq!(walk.head_height, 2.1);
+    assert_eq!(walk.pole_offset, [0.0, -0.47, -2.1]);
+    write_config(&map, &config("custom", &[fixture("custom"), fixture("mc_left"), fixture("mc_walk")]));
+    sets.reload(&map, &roots.content);
+    for role in ["mc_left", "mc_walk"] {
+        let (set, reason) = sets.resolve(role);
+        assert_eq!(reason, "requested ID");
+        assert_eq!(set.head, r"Sceneryobjects\Fixtures\Head.sco");
+    }
+    let _ = std::fs::remove_dir_all(&roots.content);
+}

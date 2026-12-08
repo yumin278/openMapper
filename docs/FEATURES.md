@@ -11,13 +11,18 @@ The complete list. A short overview is in the [README](../README.md).
 | Roundabouts | - | Roads tool option: click the centre, then the ring (or drag out to it). A one-way ring of the chosen road type, anticlockwise where traffic keeps right and clockwise where it keeps left; the roads that ran into the circle are cut back and joined to the ring with junctions |
 | Drawing by numbers | - | each road is two clicks (going on from the end just built is an option); while a road is drawn: type its length, radius or heading in the fields at the view's corner (empty ones follow the cursor), `Shift` draws a straight, `Enter` builds it. "Keep the height" draws bridges and embankments: an even gradient, a rise typed for the end, the ground left alone (pillars: objects along the road) |
 | Junction lights and crossings | - | select one of openMapper's junctions: "Traffic lights" writes OMSI's light program into it (main road and side roads, greens editable) with the installation's own signal heads on poles bound to it, the AI stopping at red; zebra crossings per road, with a footway across. A road drawn into a plate, or a road end dropped on one, becomes another arm of it |
+| Traffic rules | `8` | A tab of its own in the toolbar (Tools menu, the command search): a catalogue of signs in four tabs (Right of way, Speed, Overtaking, Density), each clicked to arm it or dragged onto the map, and an overlay. **Right of way**: click a road where it comes into one of openMapper's junctions, or drag a sign onto it: priority road, give way, no sign, or automatic (the junction's main road goes first, the others give way). The junction is made again with it: `[rule] priority` on its paths as the stock maps' crossings have it (192 on the priority road's ways straight on and round the kerb, 64 on every way in from a give way arm) and no stop line across a priority road; a sign set by hand is kept with the junction (by the arm's heading) and is there again when the junction is made again for roads that moved. Junctions made by an earlier version get their right of way when they are made again (a button in the tab). **Speed limit** (20 to 120 km/h or one's own), **overtaking ban** and **traffic density** (×0 to ×3 or one's own): a click puts it on the lanes for cars of the road piece, `Shift`+click, a double-click or the switch on the whole road (its pieces of the same type up to a junction or its end); its end sign takes it away. While the tool is on the lanes for cars are coloured by their speed limit or their traffic density (or not), with a legend, a red edge under the lanes with an overtaking ban; each road piece shows one row of signs at its middle, one for each of its rules (speed, overtaking ban, density, buses only, no cars, trucks), nearest first and none over another, out to several kilometres (a switch hides them); the lanes and signs are gathered tile by tile in the background while the models load; each junction arm shows its sign (a dot under the signs set by hand); the road under the cursor is marked and a card beside it lists each lane's rules (speed, density, overtaking, priority, trucks, cars, buses) and what a click would do. The tab also holds the rules by lane of the selected roads with their presets, and buttons for the road types' rules, the traffic lights (the crossing editor's Traffic lights page), the complex junction editor, Traffic and AI, and the map check. Each click is one undo step |
+| Turning lanes | - | select one of openMapper's junctions: "Lanes through the junction" draws its roads from above with their lanes' ends (coming in a dot, going out a ring) and the ways through as curves with arrows; a click on a lane coming in and then on one going out joins them or takes the way away (one undo step each), "Reset to automatic" goes back to the junction's own ways (each lane on straight ahead, right turns from the right, left turns from the left). The plate's `[path]`s are made from the ways chosen, signalled with the blinker as they turn, and its lanes coming in get painted arrows for them (left, straight on, right and their combinations, as long as the room before the stop line allows, up to 5 m, on roads with markings). The choice is kept in the options line of the junction's `.sco` (the arms by their heading, the lanes counted from the right), so it outlasts the plate being made again when a road moves; a way to a lane no longer there is dropped. The map check lists a lane coming in that leads nowhere |
+| Signal plans | - | select one of openMapper's junctions with "Traffic lights" on: "Signal plan" proposes a plan from its movements (the lanes chosen under "Lanes through the junction" when there are any): **Two phases** (main road, side roads), **Two phases and a turning phase** (a protected turn where the turn across traffic has a lane of its own; an arrow head for it), **Three phases (T junction)** or **Crossing on request** (green for the vehicles until someone waiting at the crossing asks: a `[traffic_light_stop]` with `if_request`); the zebra crossings get a pedestrian phase and pedestrian heads (`Ampel_Mensch_1`) on both kerbs bound to it. Each stage's green and the yellow, all-red and red-and-yellow times are editable before Apply, which makes the junction again in one undo step; the all-red time is raised so people still on the crossing get off it. A conflict matrix (red: they cross or merge, amber: one gives way: a turn across oncoming traffic, a turn across people walking) and a check: conflicting streams green at once, too short a time between one's green ending and a conflicting one's starting (4 s for vehicles, the crossing's length at 1.2 m/s for people), a movement never green. The same check runs on any crossing's light program in the crossing editor (red marks on the timeline, a list under it, the paths followed from their lights) and in the map check (Traffic light conflicts). The plan is kept in the junction's options line (template and times), so it is worked out again for its roads when the junction is made again |
+| Insert crossing | - | Roads tool option: a click on a road cuts in a 6 m piece of the same road, a junction plate of two arms of its own, with zebra bars across its middle, the kerbs lowered there and a footpath across the carriageway joined to the footways on both sides; its lanes meet the road's ends so the AI drives on through. Cars give way to people on it (openOMSI stops the cars where a footpath crosses a lane of the same object). "With lights on request" adds the Crossing on request plan with heads for the cars and the people. One undo step; in the piece's properties it gets lights or a plan like any junction, and "Take the crossing out" makes it again with no crossing: the road is joined across the gap |
+| Left-turn lanes | - | select one of openMapper's junctions and tick a road under "Left-turn lanes" ("Right-turn lanes" on a map where traffic keeps left; greyed out, with the reason, on a one-way road, one with tracks, or one whose lanes each way are apart): the road is cut back by the taper and storage (default 30 + 30 m, taper 10–100 m, storage 5–150 m, applied with the button) and the plate takes that stretch over, laid from the road type's own profiles and texture. The far half (lanes going out, kerb, footway) moves away over the taper along a reverse curve of two equal arcs, the centre line with it; on a road with a raised median the lane is taken out of the median first (down to a 0.5 m island ending in a rounded, kerbed nose), and a median can end as such an island without a lane. The turning lane (as wide as the lane beside it, 2.75–3.75 m) branches off the inner lane halfway along the taper and is its own lane coming in: by default it only turns left and the lanes beside it lose the left turn (the lane connector can change both); the stop line spans it. Markings: hatched wedge, broad broken line, solid line along the storage, arrows. Kept as `turns=` in the options line of the junction's `.sco` (by the arm's heading), so it is laid again when the plate is made again; unticking carries the road on again with a straight piece of its type. One undo step each; a junction without it is made byte for byte as before |
 | Junction moves | - | a junction (or any piece with spline helpers) moved, turned or raised carries the ends of its roads along, tangent, the road before a short arm bending with it; the ground follows its plate; openMapper's own junction plates are made again for their roads, and deleting an arm leaves the others joined (two left: a smooth joint) |
 | Objects along a road | - | select a road or a chain: put the object chosen in the catalogue every so many metres beside it (one or both sides, margins, height, turn, leaning), as OMSI spline attachment rows that follow the road; the road's properties list its rows to change (step, side, height, turn, leaning with the road, the texts its objects show) or remove |
 | Parallel copy | - | select a road, a track or a chain: copy it alongside to the left or right at a distance (a second track, the other carriageway); bends stay exact arcs about the same centre, the copies linked as the originals. A track's overhead wire (trams, electric trains): a wire spline (`Fahrdraht`, `Oberleitung`…) laid on the selected track piece for piece and linked, as the stock maps lay theirs; the masts go in with Objects along a road |
 | Move, Rotate, Scale | V, C, X | next to Select in the toolbar: handles on the selection as in Blender, the same size on the screen however far the camera is: arrows along X, Y and Z (up) and squares to move in a plane, the circle over the ground; rings to turn about X, Y or Z (snapping to the angle step; a road turns only about Z); arrows ending in cubes to scale along an axis, squares for two, the circle for all three (one object along its own axes). An OMSI 2 map keeps no size for an object, so a scaled one becomes a scaled copy of its type beside the original (`name~s1.5_1.5_2.sco` in the content folder: its meshes, collision mesh, lamps and paths scaled; scaled back to 1 it is the original again) |
 | Location, rotation, scale | - | an object's properties: X, Y and Z (the height above sea level, whatever the object keeps it as; its height above the ground under it shown beneath), rotation about X, Y and Z, and its size along each axis (proportions kept or not), each on a row of its own to drag or type |
 | Auto-Switch, Auto-Junction, Auto-Align | - | status bar: switches where a track branches off, junctions where roads meet, objects lined up with the nearest road (an imported model is never lined up) |
-| Controls | - | File > Controls: every key, each one changeable (click it, press the new key; kept in the settings), the mouse, and which set of keys to start from: openMapper's own, OMSI 2's editor's (with its mouse too) or Blender's |
+| Controls | - | Help > Controls (or File > Settings…, `Ctrl+,`, its Keys tab): every key, each one changeable (click it, press the new key; kept in the settings), the mouse, and which set of keys to start from: openMapper's own, OMSI 2's editor's (with its mouse too) or Blender's |
 | Ruler | U | status bar: click two points for the distance, the height between them and the gradient, written on the line in the view; `Shift` + clicks put the corners of an outline, closed back to the first, its area (m², hectares) and perimeter seen from above written over it and in the status bar |
 | Snapping | - | status bar: `Grid` (0.5–10 m) for placing, moving, road ends and reshaping, the grid drawn on the ground round the cursor while it is on; `Angle` with its step (1° to 90°) for headings, also what `R` turns by |
 | Roads | 2 | click the start, then the end: the arc builds itself. A road continues smoothly from a road end it starts at, joins another end with an S-curve or bend (biarc), is cut into OMSI splines and linked with its neighbours. It can shape the ground under itself. |
@@ -27,14 +32,17 @@ The complete list. A short overview is in the [README](../README.md).
 | Plants | 3 | Objects tool: "Plant brush" sows the chosen tree (or a mix: right-click entries, "Add to the plant mix") with a spacing and random turns; "Clear" takes trees away; "In an outline": click round an area (a wood, a park) and it is filled at once, or cleared, roads and tracks left free, one undo step |
 | Lining up | 3 | buildings face the nearest road with their front at a set distance from its edge (Shift: put freely); junction and crossing pieces (spline helpers) click onto the road ends near them |
 | AI paths | 4 | Game logic > AI paths > "Edit existing": pick a path, drag its ends and middle, Ctrl+click on it adds a point, Del deletes it; lanes are drawn thin with small arrows |
-| Bus Pocket Tool | - | Roads tool: tick "Bus Pocket Tool", pick the road type of the pocket (a road type made with a Bus pocket lane in the road maker, or any other that is wider on the right) and how long the bay is at full width, then press on a road: that stretch (the bay and a taper at each end) is cut out and takes the pocket's type, moved sideways so the through lanes stay where they were, and the width adapter lays a tapering plate (1:6) with its lanes joined at each end. One undo step each; the tool stays on, pocket after pocket, until the box is unticked |
+| Bus Bay Tool | - | Roads tool: tick "Bus Bay Tool" and point at a road: the bay is shown where it would go, on the side of the road the cursor is on, its stop centred where the cursor is along the road; a press lays it. Its stop length, depth and the two tapers are set in metres. The kerb always moves outward: the road beside the bay keeps its type, its texture and its lanes; only the bay's stretch takes a copy of the road's own type with that footway taken off and the asphalt carried out at the roadway's own texture scale. The footway, with its walkers' path, is laid round the bay as a spline of its own (arcs out, along, and back, its ends meeting the road's footway), and a bus lane leaves the outer lane at the bay's start and joins it again at its end. A dashed line and a bus stop only if ticked. One undo step takes the whole bay away; the tool stays on, bay after bay, until the box is unticked |
 | Complex junction editor | - | Tools > Complex junction editor…: a top view to draw a junction out of small splines (asphalt, road markings, footways, kerbs, any type of the catalogue) with Line and Arc (three points) tools, snapping to a grid and to other pieces' ends; pieces picked, moved, given a lift above the asphalt, put under one another. "Put on the map" lays the drawing as ordinary linked-per-piece splines at the middle of the view, turned as chosen: not automatic in any way, so it can be changed spline by spline afterwards. Painted lines (solid, dashed, double, a crossing's bars; colour, width, dash and gap) are made in the editor itself as splines with a transparent ground (`Splines\openMapper\marks`) and laid like any piece. Drawings are saved in the content folder (`openMapper\junctions\<name>.json`) and can be opened again |
 | Custom junctions | - | a drawing with its arms marked (Arm tool: where a road comes in, then a point out along it; with the road type it takes) saved as a junction piece: a scenery object (`Sceneryobjects\openMapper\Junctions\…`) whose mesh is swept from the drawing's splines, with `[splinehelper]`s at the arms and a `[path]` along every lane of its pieces, so the AI drives through it. It is in the catalogue under Junctions like any junction piece (roads snap to it, it moves with its roads), and where "Use in automatic junctions" is on, the Roads tool's automatic junctions use it instead of their own plate when the roads meet as its arms do: the same number of roads, each facing within 30° of an arm once the piece is turned to fit, of the same type (or about as wide); the roads are cut back to its arms and bent onto them |
 | Road types | - | Roads tool > "Road types and junctions…": a road maker (lanes each way, a bus pocket lane, a top view and a side view of the road made, lane width, middle strip, footways, kerb, textures) writing an ordinary OMSI spline, and per road type how its junctions are made (corners, lights, zebras, or no junction at all) and which junction piece it is joined with; the maker starts from ready-made roads and has a middle strip (textured, raised or level) and different footways each side. A road's free end takes a junction piece with its place for that road type meeting the end (Junction on an end in its properties). Tracks branch off one another as switches and cross roads on the level |
+| Textures and looks | - | select an object, "Textures and looks…" (properties or the Assets panel): its looks side by side, a click puts one on the selected objects or on all of their kind; each picture changed live (another picture or one dropped on the window, hue, saturation, brightness, contrast, colour, mirror) and saved as a new look: a texture variant in `Variants\<name>\` beside the original (a `.sco` whose `[model]` is the original's, its own `texture` folder with only the changed pictures). One model, any number of looks; the original is never touched |
+| Made buildings | - | the map generator makes every OSM building no catalogue model fits: walls from its footprint (courtyards kept), a roof of its `roof:shape` (flat with parapet, gabled, hipped, pyramidal, half-hipped, skillion, gambrel, saltbox, round, mansard, dome, onion), facades one storey and bay a picture in real metres, textures drawn by openMapper by use and colour. Kept in `Sceneryobjects\openMapper\Buildings\<map>\`, named by a hash (made once, the same every time), editable in the mesh editor. Properties: Export OBJ… (with PNG textures), UV layout… (packed layout as a 2048 px PNG plus the building's baked texture to paint, put back with Textures and looks) |
 | PBR maker | - | an object's "Create PBR" (or Tools > PBR maps for a picture): normal, roughness, metal and occlusion maps made from a texture with a live preview, written as openOMSI reads them (`_nn`, `_orm`); then "Configure PBR" to tune them again or delete them |
 | Objects | 3 | catalogue as the installation's folder tree with thumbnails; classes read from the files themselves (roads, tracks, footpaths, decoration, technical AI/helper splines; trees, stops, junction pieces, technical helpers), search, turning towards the nearest road |
 | Game logic | 4 | start points (`[entrypoint]`), bus stops (compulsory, request or terminus; at the kerb of the nearest lane, and with "On both sides of the road" a twin of the same name across it facing the other way; renaming one renames the other until "Split"; the people waiting, getting off, the length and the platform's side in their properties; names never twice on stops far apart), car parks (one by one or in a row along the kerb), AI paths for cars and people drawn like roads and snapped to lane ends, sound sources and other editor-only helpers |
 | Terrain | 5 | raise / lower / smooth / flatten (to where the drag starts or to a height typed) / roughen brush (rolls and dips of a natural field); Ramp: click a start and an end and the ground between becomes one even slope as wide as the brush (an embankment, a ramp, a level bed), its gradient said; Level ground in an object's properties makes the ground under its outline level with its foot (a house on a slope). Height map: the whole map's ground exported as a 16-bit grey PNG (a pixel per terrain sample, its lowest and highest height in a `.txt` beside it) to shape in World Machine, Gaea or an image editor, and any grey picture (8- or 16-bit PNG, TIFF) laid back over all the tiles, replacing the ground or added to it, smoothed if it steps |
+| LiDAR | - | Import LiDAR (Terrain panel, Map menu, command search): LAS 1.0 to 1.4 (point formats 0 to 10), LAZ, plain text (x y z [intensity] [class]) and GeoTIFF elevation rasters, several files of one area at once. The window says what they hold (points, extent, density, coordinate system, classes) and lays them on the map as its ground in one undo step: the ground points (class 2, or the lowest of each cell when the cloud has no classes, cars and bushes taken off), placed by their coordinates (UTM in WGS84, ETRS89 or NAD83, read from the GeoTIFF keys, the well-known text or a `.prj`) on the map's place on the Earth, or put on the view's middle and moved by hand; replacing the ground or blended into it at the edges; holes under buildings filled; heights as measured or lowered by the map's base. A fine surface (0.25 to 2 m cells: the ground, the strength of the returns, what stands on it) is kept in `<map>/openMapper/lidar_surface.bin`. From it a road's properties show what was measured there (roadway width, lanes, footways, read from the kerbs' steps and the asphalt every 3 m) and the catalogue's road type that fits best, applied with a click (or another of the close fits); Road types from LiDAR (Map menu) lists every road whose type does not fit, with Apply per road or Apply all |
 | Paint | 6 | painting with the map's ground textures (OMSI `[groundtex]` masks), each layer's texture and detail texture (the fine grain seen close up) changed with its painting kept, their repeats, the layers' order (a later one drawn over an earlier one, its painting moving with it) and paint detail (128 to 1024 texels a tile: its masks made again at the new size); a selected road's (or chain's) "Paint the ground along it" lays a layer beside it or under it too, out from its edge with a soft rim (a gravel verge, dirt by a track); By slope and height paints the chosen layer over the whole map where the ground is so steep (and so high), fading in at the edges: rock on slopes, sand by the water, snow on the tops |
 | Tiles | 7 | add a 300 × 300 m tile next to the map (or a whole ring of them round it with one button), remove one with right-click; a tile clicked gets water (OMSI's `[water]`, a surface at a height, seen where the ground lies below it: lower the ground for a lake or a river) and says whether its street lamps light the ground at night (`[variable_terrainlightmap]`, on for every new tile as on the stock maps' tiles) |
 
@@ -84,7 +92,9 @@ The complete list. A short overview is in the [README](../README.md).
   added with another click, what is there kept. The sample map and a town from OpenStreetMap
   get theirs with their lines (their depot's buses use it, not Grundorf's). Every text of a destination or stop, a
   route's code, destination and stops in order can be changed. Saved into the map's folder
-  (where OMSI 2 looks) and the content's `HOFs` folder (where openOMSI looks). The map check
+  (where OMSI 2 looks) and the content's `HOFs` folder (where openOMSI looks). A stock map
+  whose depot files lie in its buses' folders (or the content's `HOFs`) shows those, each
+  with a button that copies it into the map to edit; the bus's own file is not touched. The map check
   names a depot file a depot uses that is nowhere, one of another map that knows none of the
   lines' destinations (a new map's depot has Grundorf's), and one lacking what the lines
   need, each put right with one click.
@@ -147,6 +157,18 @@ The complete list. A short overview is in the [README](../README.md).
   A map without a start point gets one on a lane some 40 m before a bus stop, so the town
   can be driven at once. All a build brings is one undo step. © OpenStreetMap contributors
   (ODbL).
+* **Import GTFS** (Map menu, command search): a transit agency's GTFS timetable (a `.zip`, or
+  a folder) for a map placed on the Earth. One window: the feed's agency and dates, its
+  vehicles (bus, trolleybus, tram) and the routes through the map ticked, the day (the busiest
+  weekday; weekdays, Saturday and Sunday each with their own tours; or a date). Import puts
+  each stop down at the kerb of the nearest road on the side its buses go (a stop served both
+  ways one each side, a stop the map has there used, a stop with no road within 25 m or too
+  near the map's edge left out), makes a line for each route named by its number, a trip for
+  each way through the map's stops (the way found along the roads, the feed's times at the
+  stops fixed in the trip's profiles), and the day's departures tours: those of one GTFS block
+  together, else each bus taking the next departure from where it ended. The timetable is the
+  feed's own departures, or as many spread evenly from the first to the last. One undo step;
+  a report says what was placed, left out and made.
 * **Tiles from another map** (Map menu): another map's tiles (ground, painting, water,
   objects, roads, start points) put beside or into this one: its tiles shown over this
   map's on a small plan, picked by a click and moved into place, raised if wanted, the
@@ -174,12 +196,49 @@ The complete list. A short overview is in the [README](../README.md).
 * **Search for a command** (`Ctrl+K`, Edit menu): every command, tool and window found by
   its name or a word about it in either language ("timetable", "lake", "уклон"); for what
   lives in a panel (a road's height profile, a junction's lights, planting a wood) it opens
-  the tool and says where to look. The arrows choose, `Enter` runs it.
+  the tool and says where to look. Every keyboard command is in it too, by its name (the
+  handles, editing the mesh, grouping, looking straight down), run as if its key were pressed.
+  The arrows choose, `Enter` runs it.
+* **Contour lines** (View menu, the command search, or the switch in the status bar; a
+  right-click on it sets the spacing): lines of one height over the terrain, in the top view and
+  in 3D, drawn by the terrain's shader from each point's height, so they follow a terrain edit at
+  once and cost nothing while off. The spacing follows the zoom and the map's height range
+  (0.25 to 10 m, never so coarse the map shows fewer than four lines) or is fixed between 0.25 and
+  10 m; every fifth line is thicker and has its height written on it near the camera; the ground
+  can be coloured by height under them. A legend in the view's corner gives the spacing and the
+  map's lowest and highest ground, and the status bar the ground's height under the pointer.
 * **Saved views** (View menu): places of the map to come back to (a busy junction, the
   depot, a stop), named and kept with the map; `Ctrl+1…9` flies to the first nine,
   `Ctrl+Shift+1…9` keeps the view there.
 * **Layers** (View > Show): trees, other objects, roads and splines each hidden or shown;
   what is hidden is not picked or box-selected either, handy in a dense town.
+* **Hiding as in Hammer**: `H` hides the selection (objects and roads alike), `Shift+H` hides
+  everything else, `Ctrl+H` (`Cmd+Shift+H` on a Mac, where `Cmd+H` hides the program) shows it
+  all again; also in Edit > Visibility, View > Hidden things, the right-click menu's
+  Visibility, and the status bar's eye with the count (a click shows all). What is hidden is
+  not drawn, picked, box-selected or taken by `Ctrl+A`; nothing is written into the map.
+* **Visgroups in the Objects list** (Select tool > Objects): an eye on every folder, every kind
+  and every single thing hides or shows it (dimmed while hidden; half hidden: the eye hides all
+  of it), "All / Objects / Splines" beside the search, and how many are hidden with Show all.
+* **Selection sets** (Objects list > Selection sets): "Save the selection as a set" keeps it
+  under a name until the map is closed; a click selects it again, `Shift`+click adds it. Unlike
+  a group, its things are still picked one by one.
+* **Paste special** (`Ctrl+Shift+V`, Edit menu, right-click > Paste special…, command search):
+  N copies of the selection, each an offset (east, north, up) on from the one before, turned
+  a step more round its middle and grown a step (scaled copies of the type, as the scale
+  handles make them), or along the selected road (else the nearest) every so many metres,
+  turning as the road turns. Green ghosts show where they go while the window is open; one
+  undo step.
+* **Randomize** (Edit menu, right-click > Align > Randomize…): each selected object turned,
+  tilted, moved and grown by its own random amount within the ranges given; one undo step, and
+  pressing again gives another throw.
+* **Replace with the chosen asset** (Edit menu, command search; right-click > Replace with for a
+  search): the selected objects become the object chosen in the catalogue, where they stand,
+  turned and lifted as they were; a scaled copy keeps its size.
+* **Cordon** (View > Cordon, right-click > Visibility > Cordon to the selection, the status bar):
+  a box on the map, drawn with two clicks or a drag or put round the selection, outside which
+  tiles, objects and roads are not drawn or picked. Only the view: the map is saved whole. The
+  status bar's "cordon" switches it off and on.
 * **Copies in a row** (an object's or a selection's properties): a fence, a row of houses, an
   avenue: N copies a step apart, each turned a few degrees more if wanted, and in several
   rows for a grid (an orchard, a car park), in one undo step.
@@ -204,14 +263,49 @@ The complete list. A short overview is in the [README](../README.md).
   display to its stop; a crossing lists the heads that take their lights from it, and a signal head put within 40 m of a crossing with a light program is linked to it at once. The map
   check names objects linked to one that is gone.
 * **Path rules** (a road's or an object's properties), as in OMSI 2's editor: a speed limit,
-  traffic density, priority, trucks, no cars or buses only, each for one path (lane), the
-  paths' numbers shown on the road or object in the view while its rules are open.
+  traffic density, priority, trucks, no cars, buses only or no overtaking
+  (`overtaking_prohib`), each for one path (lane), the paths' numbers shown on the road or
+  object in the view while its rules are open. The Traffic rules tool (key `8`) sets right of
+  way, speed limits, overtaking bans and the traffic density on the map with a click and shows
+  them on the lanes.
+* **Traffic rules of a road type** (Road types window, for road types of the content folder): a
+  speed limit, the traffic density and who may drive (all, no trucks, no cars, buses only) for
+  every lane and for each lane by its path number, kept in `openMapper\road_styles.json`. Every
+  road of the type built from then on gets them as path rules (drawn, parallel copies,
+  roundabouts, OpenStreetMap and GPS imports, knife cuts, the agent's `draw_road`; a mirrored road
+  on the same lanes); rules a road already has stay when it is reshaped or cut. "Apply to all
+  roads of this type" puts them on every road of it on the map in one undo step. A road maker
+  type's bus pocket lane and a bus bay's lane are for buses only.
+* **Lanes of a kind** (spline editor): a bike lane (its own colour, a painted bike, a line
+  towards the roadway, no path), a parking lane (the roadway's asphalt, a thin line, no path)
+  or a tram track (grooved rails in the asphalt and a rail `[path]` of kind 2, over a car lane
+  that keeps its car path, or on a lane of its own that may take cars too) put into the
+  cross-section at a place, the roadway's edge or the selected corner; what lies beyond moves
+  out by its width. Its pictures are made and copied beside the spline on saving.
+* **Rows of objects of a road type** (Road types window, for road types of the content folder):
+  rows of any catalogue object beside the spline's line, an edge or a lane, with offset, step,
+  height, turn, free ends, both sides and lean, kept in `openMapper\road_styles.json` and laid
+  as "Objects along a road" rows on every road of the type built from then on (a mirrored road
+  on its other side, a cut road once). "Lay on all roads of this type" lays them on every road
+  of it in one undo step, in place of the rows the type laid before; rows put on by hand stay.
+  A parking lane gets a row of car parks by itself, filled with parked cars in the game.
+  "Rebuild junctions of this type" makes openMapper's junctions its roads come into again
+  after the type was changed, in one undo step.
 * **Signal routes** (Map menu), as OMSI 2's editor keeps them in `signalroutes.cfg`: for each
   railway signal the track pieces it protects (taken from the tracks and switches selected in
   the view), its distant signal, the next signal, its aspect and a speed limit; each piece's
   place among its tile's paths is counted again on saving, as the game counts it (all 649
   pieces of the stock maps come out the same). The map check names routes whose signal or
-  track is gone.
+  track is gone. **New route from a signal…** plans one over the rails: the signal picked with
+  the pipette in the view (or the one selected), the rail `[path]`s of the tracks and switches
+  searched from the track beside it in the way it faces (as openOMSI links them: ends within
+  1.5 m, headings within 40°) to the next signal on each branch, to a signal or to a track
+  piece picked on the map. The ways are listed shortest first with the switches each passes
+  and which way (straight on or turning off), the chosen one drawn in orange and the others
+  thin; an overlap of up to 8 pieces past the target signal, the next signal filled in from the
+  way and the distant signal from the signal's other routes where they agree, a speed limit
+  and the kind; "Create route" is one undo step. The route chosen in the list is drawn in
+  orange on the map too, and the switches it passes are marked and named.
 * **Trolleybus wire** (Map menu), openOMSI's overhead wire for its trolleybuses (`trolley.txt`
   beside the map; OMSI 2 has none and ignores it): spans laid over the kerb lane of the
   selected roads (each way, or one way) at a height, over the ticked lanes of a selected
@@ -298,7 +392,7 @@ The complete list. A short overview is in the [README](../README.md).
   one another but not joined, links to splines that are gone, bus stops with no lane near,
   start points away from a road, IDCodes used twice, a too low NextIDCode, objects off their
   tile, tiles without a file or ground, street lamps on a tile the game lights no ground from, tiles far fuller than the stock maps' (a wood planted too densely); trips no way is found for, tours without departures or
-  a depot, traffic groups missing from the AI lists (copied from OMSI 2's own maps with one click where they have them), objects linked to one that is gone, stops no trip calls at, trolleybus wire the game cannot use (four spans in one point, a switch with no frog). Every issue is explained, a click flies there, many
+  a depot, traffic groups missing from the AI lists (copied from OMSI 2's own maps with one click where they have them), objects linked to one that is gone, stops no trip calls at, trolleybus wire the game cannot use (four spans in one point, a switch with no frog), car parks openOMSI's cars cannot use (judged as the game does: the nearest street lane, the space 1.2 to 4.2 m right of it, within 12° of its way, 8 m after its start and 4 m before its end, a lane open to cars; on a left-hand map the left), each with why: no lane beside it, in the lane, on the wrong side, too far out, facing against the traffic, askew, at a lane's end (a road piece's joint), beside a bus lane; turned to face the traffic or moved to the kerb with one click; car parks with no parking list (the stock maps' list copied with one click) or a list naming cars not installed. Every issue is explained, a click flies there, many
   are put right with one more click (and can be undone). `openmapper --check path/to/global.cfg`
   prints the same without a window.
 * **Safe saving**: every file is written under a temporary name and put in place only once
@@ -307,6 +401,28 @@ The complete list. A short overview is in the [README](../README.md).
   versions… puts the map back as it was before any of them. The changes are autosaved every
   3 minutes to `<content>/openMapper/autosave` (never into the map) and offered back at the next
   start if openMapper ended without saving (the timetable and the traffic too).
+* **History and branches** (File > History and branches…): every save is kept as a version of
+  the map, its message the edits made since (it can be written anew); "Keep a version" keeps one
+  with a message of your own, and the first time a map is opened its history starts with it as
+  it is. Versions are the map's files (tiles, ground, painting, global.cfg, timetable, traffic),
+  each kept once however many versions have it, in `<content>/openMapper/history/<map>`
+  (never in the map). On the timeline, a click on a version lists what it changed: objects and
+  splines added, removed, moved or changed (by their IDCode), tiles whose terrain, painting or
+  water changed, and the other files; a click on a line flies there, and the changes can be
+  marked on the map (green added, red removed, yellow moved or changed, the tiles outlined).
+  Ctrl+click a second version to compare the two, or compare one with the map as saved.
+  Branches start from any version; switching writes the branch's files (what they replace
+  kept as a backup) and reads the map in again. An old version can be restored as a new one,
+  nothing after it lost, or opened as a new branch. Merging a branch into the current one
+  goes object by object and spline by spline from the version both came from, text files line
+  by line: what only one side changed is taken, what both changed differently is a conflict to
+  decide (mine or theirs) in a window that lists every change the other branch brings, each
+  one to keep or leave out. New objects that both sides numbered alike get new IDCodes, and
+  NextIDCode ends above them all. "Send as a proposal" puts what a branch changed into one
+  `.ompatch` file; "Open a proposal" brings it in as a branch `proposal/<name>` to look at and
+  merge, also into a copy of the map that never had the version it was made from. With an object
+  or spline selected, "Who changed it?" names the version (author, date, message) that added it
+  and the one that changed it last.
 * **Map picture** (`picture.jpg`, shown where maps are chosen) taken from the view, and the
   view the map opens with (`[mapcam]`), both in the map's properties. A map opened again
   opens where it was left (kept in openMapper's settings, not in the map).
@@ -320,9 +436,28 @@ The complete list. A short overview is in the [README](../README.md).
     becomes a folder under `Sceneryobjects`, its objects ready to place; one of `.sli` files a
     folder under `Splines`; models anywhere in a folder or `.zip` (not only at its top) become
     objects each, and a folder with only a `texture` folder beside its models is not taken for a mod;
-  * a 3D model (`.obj`, `.gltf` / `.glb`, `.fbx` from Blender, 3ds Max, Maya and asset stores, `.x`, `.o3d`) becomes a new object, with every node's transform, its materials' colours and textures (embedded ones too; any picture format is turned into one OMSI reads), and their normal and roughness / metalness / occlusion maps as `_nn` / `_orm`: a `.sco` is
-    written for it, the textures are copied, and so are their **PBR maps** (`_nn`, `_orm`,
-    `_rr`, `_mm`, `_aa` …, the way openOMSI finds them).
+  * a 3D model (`.obj`, `.gltf` / `.glb`, `.fbx` from Blender, 3ds Max, Maya and asset stores,
+    `.stl` binary or ASCII, `.ply` from scans, `.x`, `.o3d`) becomes a new object, with its materials'
+    colours and textures (embedded ones too; looked for beside the `.mtl` and in texture folders, in
+    any case of letters), and their normal and roughness / metalness / occlusion maps as `_nn` /
+    `_orm`: a `.sco` is written for it, the textures are copied, and so are their **PBR maps**
+    (`_nn`, `_orm`, `_rr`, `_mm`, `_aa` …, the way openOMSI finds them);
+  * a **picture** (`.png .jpg .bmp .tga .dds .webp .tif`) becomes an upright sign or billboard, a
+    decal lying on the ground, or a standee cut to its outline, its size in metres;
+  * an **`.svg` drawing** becomes its shapes filled (holes kept) and its lines, a material for each
+    colour, flat or extruded to a thickness, standing up or lying on the ground;
+  * the **import dialog** shows it as it will come out (a preview to turn and zoom, its size in
+    metres, back faces left out as in the game) with its options: unit (m, cm, mm, inch, foot) and
+    scale, up axis (Y or Z) and the way its front looks, origin (bottom centre, centre or as in the
+    file), node transforms applied or dropped, a mesh for each piece, one mesh or one for each
+    material, normals from the file or recomputed, faces turned inside out or drawn from both
+    sides, the UV set where there are several, vertex colours made into a small colour texture,
+    each material's transparency (opaque, cut out, see-through); textures copied as they are where
+    OMSI 2 reads them, or written as PNG or compressed DDS with mipmaps, brought to power-of-two
+    sides and a largest size; collision on or off, the target folder and the name. The options are
+    remembered for each kind of file; large models are read and written on threads of their own
+    with a progress bar. Several files dropped at once are shown one after another, or the rest
+    imported the same way at once.
 * **Meshes** (openMapper's own objects, kept as `<name>.openmapper.json` beside the `.sco`
   and `.x` files written from it, so OMSI 2 and openOMSI read them as any other object):
   * **Shapes** (Objects tool > Shapes and lamps, the Assets panel's Shapes…): cube, plane,
@@ -412,6 +547,10 @@ The complete list. A short overview is in the [README](../README.md).
 
 ## Controls
 
+Each tool's panel starts with a line on what the mouse does with it (also in the status bar
+while nothing else is said and there is room). Lists that are still empty say how to fill
+them.
+
 * **Mouse (as in Unity's scene view):** hold the right button to look round and fly with
   `W A S D` (`Q / E` down / up, `Shift` faster, the wheel sets the speed meanwhile), the wheel
   zooms, the middle button pans, `Alt` + left / right / middle drag orbits / zooms / pans, a
@@ -428,7 +567,7 @@ The complete list. A short overview is in the [README](../README.md).
   (`Shift` + right click: the menu), the wheel zooms. `G` moves the selection (the tile grid
   moves to `Shift+G`), `R` turns it, `N` puts the object chosen in the catalogue at the cursor
   and goes into move mode for it, `Enter` confirms what is being drawn (the road is built on
-  `Ctrl+Enter`), `Del` deletes. View > Controls shows the set and every key is changeable
+  `Ctrl+Enter`), `Del` deletes. Help > Controls shows the set and every key is changeable
   there; one's own keys are kept when the set is changed.
 * **Blender (View > Preset Key Shortcut (from other applications) > "Blender's keys"):** Blender's own keys over the map:
   `G` moves the selection (the tile grid moves to `Shift+G`), `Shift+S` scales it, `R` turns it,
@@ -437,5 +576,30 @@ The complete list. A short overview is in the [README](../README.md).
   `P`, `Alt+Z`…), `F3` searches for a command, `Numpad 7` looks straight down. `W A S D` and
   `Q / E` move the camera here as they do in every other set (the camera is first, as it is
   everywhere in openMapper), so Blender's scale is on `Shift+S` and its select all is left to
-  the menu; the mouse stays openMapper's own. Every key is changeable in View > Controls.
+  the menu; the mouse stays openMapper's own. Every key is changeable in Help > Controls.
+
+## Hammer users
+
+Coming from Hammer (Source 2's level editor)? Its tools and where they are here:
+
+| Hammer | openMapper |
+| --- | --- |
+| `H` hide selected | `H` (Edit > Visibility > Hide the selection) |
+| `Shift+H` hide unselected | `Shift+H` (Hide everything else) |
+| `U` / `Ctrl+H` unhide all | `Ctrl+H`, `Cmd+Shift+H` on a Mac (`U` is the ruler here) |
+| Visgroups / layers | the eyes in Select > Objects; View > Show for whole layers (trees, objects, roads) |
+| Selection sets | Select > Objects > Selection sets |
+| Cordon | View > Cordon (draw a box, or round the selection) |
+| Paste Special (`Ctrl+Shift+V`) | `Ctrl+Shift+V` (Paste special: copies, offset, turn, size step, along a road) |
+| Duplicate (`Ctrl+D` / `Shift`+drag) | `Ctrl+D` |
+| Randomize transform | Edit > Randomize… |
+| Replace entity / model | Edit > Replace with the chosen asset; right-click > Replace with |
+| Select all of this model | right-click > Select > on the map |
+| Groups (`Ctrl+G`) | `Ctrl+G` / `Ctrl+Shift+G` |
+| Command palette | `Ctrl+K` |
+| Mesh vertex / edge / face modes | `Tab` on an object (openMapper's own mesh editor) |
+| Grid snap, `[` `]` | status bar Grid; `[` `]` are the brush size here |
+| Hide / lock | right-click > Visibility > Lock |
+
+Every key is changeable in Help > Controls.
 

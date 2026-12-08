@@ -359,6 +359,7 @@ mod tests {
             paths: 0,
             half_width: 0.0,
             lanes: (0, 0, 0),
+            spline_paths: Vec::new(),
         }
     }
 
