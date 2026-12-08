@@ -113,3 +113,39 @@ fn road_maker_full_section_unsupported_path_reports_kind_and_x() {
     let message = infer(&parse(&input), "Track".into(), false).unwrap_err().to_string();
     assert!(message.contains("2") && message.contains("1.25"), "{message}");
 }
+
+
+#[test]
+fn road_maker_full_section_altonaer1_keeps_both_sidewalks() {
+    let source = parse(include_str!("../../../tests/fixtures/sli-marcel/str_2spur_8m_altonaer1.sli"));
+    let mut spec = infer_section(&source, "Altonaer1".into(), false, |name| Some(PathBuf::from(name))).unwrap().0;
+    assert_eq!(spec.strips.len(), 4);
+    close(spec.total_width(), 14.0);
+    for (i, strip) in spec.strips.iter().enumerate() {
+        match (i, strip) {
+            (0 | 3, Strip::Footway { width, tex, path: true, height: Some(h), path_offset }) => {
+                close(*width, 3.0);
+                close(*h, 0.25);
+                close(*path_offset, if i == 0 { 0.116 } else { -0.116 });
+                assert_eq!(tex, &PathBuf::from("str_side1.bmp"));
+            }
+            (1, Strip::Lane { dir: Direction::Back, width, path_offset, .. })
+            | (2, Strip::Lane { dir: Direction::Fwd, width, path_offset, .. }) => {
+                close(*width, 4.0);
+                close(*path_offset, 0.0);
+            }
+            _ => panic!("unexpected strip {i}: {strip:?}"),
+        }
+    }
+    assert_eq!(spec.source_height_profile.len(), 3);
+    close(spec.source_height_profile[0].x0, -7.0);
+    close(spec.source_height_profile[2].x1, 7.0);
+    let (root, out) = save_fixture("altonaer1", &mut spec);
+    assert_eq!(out.paths.len(), 4);
+    for (p, x) in out.paths.iter().zip([-5.384, -2.0, 2.0, 5.384]) {
+        close(p.start[0], x);
+    }
+    assert_eq!(out.paths.iter().filter(|p| p.kind == 1).count(), 2);
+    assert!(out.textures.iter().any(|t| t.file.eq_ignore_ascii_case("str_side1.bmp")));
+    std::fs::remove_dir_all(root).unwrap();
+}
