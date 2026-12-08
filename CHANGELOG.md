@@ -6,6 +6,14 @@ version from this file.
 
 ## Unreleased
 
+## 0.3.9 - 2026-12-08
+
+### Fixed
+- **Junctions on bridges**: the plate is laid at the height its roads are driven on, as wide as their roadway and with its asphalt, not at the underside of a bridge deck with the underside's texture.
+- **Mirrored one-way roads** keep their direction of travel through a junction.
+- **Joints of two roads** (a bend, or a narrow road meeting a wide one): every vehicle lane continues through, with no blinkers.
+- **Footways at junctions** follow the kerbs instead of cutting straight across the corners, and run along both sides of a two-road joint.
+
 ## 0.3.8 - 2026-12-07
 
 ### Added
