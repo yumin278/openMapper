@@ -233,6 +233,32 @@ pub(crate) fn show_road_catalogue(st: &mut UiState, ed: &mut Editor) {
     ed.road_pick_active = true;
 }
 
+/// Closes the road catalogue: the Select panel shows the tools again and the picked road type
+/// no longer answers N (the type itself stays chosen for the next time the Roads tool draws).
+pub(crate) fn close_road_catalogue(st: &mut UiState, ed: &mut Editor) {
+    st.road_catalogue = false;
+    ed.road_pick_active = false;
+}
+
+/// Keeps the road catalogue to Select and Roads: another tool taken (by its key, a menu, the
+/// toolbar or the command search) closes it, so Select comes back to the tools.
+pub(crate) fn sync_road_catalogue(st: &mut UiState, ed: &mut Editor) {
+    if st.road_catalogue && !matches!(ed.tool, Tool::Select | Tool::Roads) {
+        close_road_catalogue(st, ed);
+    }
+}
+
+/// Esc in Select with the road catalogue open: closes it (one step out, as Esc while drawing
+/// a road goes back to the catalogue). Whether it did.
+pub(crate) fn escape_road_catalogue(st: &mut UiState, ed: &mut Editor) -> bool {
+    if ed.tool == Tool::Select && st.road_catalogue {
+        close_road_catalogue(st, ed);
+        true
+    } else {
+        false
+    }
+}
+
 /// What a tool is for, in a few words (the Select panel's list; its hint says how to use it).
 fn tool_about(t: Tool) -> &'static str {
     match t {
@@ -972,6 +998,32 @@ pub(super) fn paint_panel(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, 
 #[cfg(test)]
 mod road_folder_tests {
     use super::*;
+
+    /// The ways out of the road catalogue: Esc steps out one level, another tool closes it,
+    /// and closing it lets go of the pick that N would arm.
+    #[test]
+    fn the_road_catalogue_can_be_left() {
+        let (mut st, mut ed) = (UiState::default(), Editor::default());
+        ed.road_type = Some("Splines\\r.sli".into());
+        show_road_catalogue(&mut st, &mut ed);
+        assert!(st.road_catalogue && ed.road_pick_active);
+        // drawing, then Esc back to Select: the catalogue is still there to pick another type
+        ed.set_tool(Tool::Roads);
+        ed.set_tool(Tool::Select);
+        sync_road_catalogue(&mut st, &mut ed);
+        assert!(st.road_catalogue);
+        // Esc again: the catalogue closes, N no longer arms the pick
+        assert!(escape_road_catalogue(&mut st, &mut ed));
+        assert!(!st.road_catalogue && !ed.road_pick_active);
+        assert!(!ed.arm_picked_road());
+        assert!(!escape_road_catalogue(&mut st, &mut ed), "nothing left to close");
+        // another tool taken closes it, and Select comes back to the tools
+        show_road_catalogue(&mut st, &mut ed);
+        ed.set_tool(Tool::Objects);
+        sync_road_catalogue(&mut st, &mut ed);
+        ed.set_tool(Tool::Select);
+        assert!(!st.road_catalogue && !ed.road_pick_active);
+    }
 
     #[test]
     fn hidden_folders_only_filter_road_sidebar_splines() {

@@ -2640,6 +2640,25 @@ fn n_carries_a_spline_on_from_the_selected_one() {
     assert!(!ed.continue_spline());
 }
 
+/// N on a selected road carries it on even with a road type picked in the catalogue: the
+/// pick only answers N when no road is selected (it used to come first and took the key for
+/// the rest of the session once the catalogue had been opened).
+#[test]
+fn n_carries_a_selected_road_on_before_the_catalogue_pick() {
+    let mut ed = editor();
+    ed.set_tool(Tool::Select);
+    ed.auto_terrain = false;
+    ed.road_type = Some("Splines\\r.sli".into());
+    ed.road_pick_active = true;
+    ed.select(Some(Sel::Spline((0, 0), 3)));
+    assert!(ed.n_key());
+    assert_eq!(ed.tool, Tool::Select, "carried on, not armed for drawing");
+    assert_ne!(ed.doc.as_ref().unwrap().spline((0, 0), 3).unwrap().next_id, 0);
+    ed.select(None);
+    assert!(ed.n_key());
+    assert_eq!(ed.tool, Tool::Roads, "nothing selected: the picked type draws");
+}
+
 /// R takes hold of the selection and turns it as the pointer goes round its middle, as
 /// Blender's R does: no fixed step, no clicking for every degree. A click keeps the turn, a
 /// typed number says the turn exactly, and Esc puts it back.

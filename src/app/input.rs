@@ -75,14 +75,16 @@ impl App {
         {
             return;
         }
-        // N first arms the explicitly picked catalogue road. Otherwise retain the existing
-        // shortcut that continues a selected map spline, and finally the new-object command.
+        // N on a selected road on the map carries it on by a piece; with no road selected it
+        // arms the road type picked in the open catalogue; otherwise the new-object command.
+        // (the catalogue's pick came first once, and N stopped carrying a selected road on
+        // for the rest of the session after the catalogue had been opened at all)
         if !self.crossing.open
             && code == Some(KeyCode::KeyN)
             && !self.keys.ctrl
             && !self.keys.alt
             && !self.keys.shift
-            && (self.ed.arm_picked_road() || self.ed.continue_spline())
+            && self.ed.n_key()
         {
             return;
         }
@@ -172,6 +174,9 @@ impl App {
                 self.ed.set_tool(Tool::Select);
             } else if self.ed.tool != Tool::Select && !self.ed_has_pending() {
                 self.ed.set_tool(Tool::Select);
+            } else if self.ed.selected.is_none() && crate::ui::escape_road_catalogue(&mut self.ui, &mut self.ed) {
+                // (Select with the road catalogue open and nothing selected: the catalogue
+                // closes, the tools come back - drawing, catalogue, tools, one Esc each)
             } else {
                 // (Select: Esc lets the selection go; another tool calls off what it was doing)
                 if self.ed.right_click() {
@@ -283,7 +288,11 @@ impl App {
             Cmd::Find => self.ui.find.show(),
             Cmd::Commands => self.ui.palette.show(),
             Cmd::Settings => self.ui.help_open = true,
-            Cmd::ToolSelect => self.ed.set_tool(Tool::Select),
+            Cmd::ToolSelect => {
+                // (Select's key goes to the tools, past the road catalogue)
+                self.ed.set_tool(Tool::Select);
+                crate::ui::close_road_catalogue(&mut self.ui, &mut self.ed);
+            }
             Cmd::ToolRoads => crate::ui::show_road_catalogue(&mut self.ui, &mut self.ed),
             Cmd::ToolObjects => self.ed.set_tool(Tool::Objects),
             Cmd::ToolLogic => self.ed.set_tool(Tool::Logic),
