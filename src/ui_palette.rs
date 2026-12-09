@@ -207,7 +207,11 @@ fn menus() -> Vec<Command> {
             st.outliner.open = true;
         }),
         // Tools
-        cmd!(Icon::Select, "Select", "Выбор", "tool move инструмент", "1", |_, ed, _| plain_select(ed)),
+        cmd!(Icon::Select, "Select", "Выбор", "tool move инструмент", "1", |st, ed, _| {
+            // (as its key: to the tools, past the road catalogue)
+            plain_select(ed);
+            crate::ui::close_road_catalogue(st, ed);
+        }),
         cmd!(Icon::Move, "Move handles", "Ручки перемещения", "gizmo arrows translate гизмо стрелки переместить", "V", |_, ed, _| toggle_xform(ed, crate::editor::Xform::Move)),
         cmd!(Icon::Rotate, "Rotate handles", "Ручки поворота", "gizmo ring turn гизмо кольцо повернуть", "C", |_, ed, _| toggle_xform(ed, crate::editor::Xform::Rotate)),
         cmd!(Icon::Scale, "Scale handles", "Ручки масштаба", "gizmo size resize гизмо размер", "X", |_, ed, _| toggle_xform(ed, crate::editor::Xform::Scale)),

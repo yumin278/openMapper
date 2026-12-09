@@ -1598,6 +1598,13 @@ impl Editor {
         self.toasts.push(Toast { text: text.into(), at: Instant::now(), error: true });
     }
 
+    /// N on the map (outside the crossing editor): a selected road carries on by a piece;
+    /// with none, the road type picked in the open catalogue starts drawing. Whether it took
+    /// the key (if not, N places a new object).
+    pub fn n_key(&mut self) -> bool {
+        self.continue_spline() || self.arm_picked_road()
+    }
+
     /// Arm the explicitly chosen road type without placing anything on the map.
     /// Returns true if N belongs to the road catalogue rather than object placement.
     pub fn arm_picked_road(&mut self) -> bool {

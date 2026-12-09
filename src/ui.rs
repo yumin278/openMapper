@@ -726,7 +726,7 @@ fn theme_choice(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
 mod dialogs;
 mod editor_view;
 mod left_panel;
-pub(crate) use left_panel::show_road_catalogue;
+pub(crate) use left_panel::{close_road_catalogue, escape_road_catalogue, show_road_catalogue, sync_road_catalogue};
 mod quick_bar;
 mod quick_dialog;
 mod right_panel;
