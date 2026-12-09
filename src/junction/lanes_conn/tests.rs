@@ -90,7 +90,8 @@ fn chosen_ways_make_their_paths_and_no_others() {
     // (each way starts at its lane, one piece or two: nothing from the other arms)
     let lane_starts: Vec<DVec2> = ins.iter().map(|l| l.pos.truncate()).collect();
     let firsts: Vec<&PathRec> = recs.iter().filter(|r| r.kind == 0 && lane_starts.iter().any(|p| (r.seg.start - *p).length() < 1e-6)).collect();
-    assert_eq!(firsts.len(), 3, "{starts:?}");
+    // The straight and left turn now share the same incoming tangent.
+    assert_eq!(firsts.len(), 2, "{starts:?}");
     assert_eq!(turns_of(&lanes, &ways, 2, 0), Turns { right: true, ..Default::default() });
     assert_eq!(turns_of(&lanes, &ways, 2, 1), Turns { left: true, straight: true, right: false });
     // the lanes coming in by the other arms lead nowhere now

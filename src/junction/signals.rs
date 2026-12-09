@@ -24,11 +24,6 @@ pub(super) fn plan_of(opts: &Options, plate: &PlateFrame, chosen: &Option<Vec<la
     crate::signal_plan::build(choice, &layout)
 }
 
-/// The vehicle paths through the junction, each waiting at its movement's light.
-pub(super) fn paths(plan: &Plan, ways: Vec<(&LaneEnd, &LaneEnd, i32, usize)>) -> Vec<PathRec> {
-    ways.into_iter().flat_map(|(a, b, blinker, i)| way(a, b, DVec3::ZERO, blinker, plan.light_of(i, b.arm))).collect()
-}
-
 /// The light of the pedestrians crossing arm `arm` on the piece of their footpath that crosses
 /// the carriageway (the one nearest its middle `mid`).
 pub(super) fn walk_light(recs: &mut [PathRec], plan: &Plan, arm: usize, mid: DVec2) {
@@ -168,8 +163,8 @@ pub(super) fn positions(plate: &PlateFrame, plan: &Plan, zebras: &[(DVec2, f64, 
         let g = &plate.arms[arm];
         let up = g.end.z + g.road_z;
         // (each seen from the kerb across: it faces that way)
-        points.push(point(*mid - r * (lw + 0.6) + d * 1.8, out + 90.0, "mc_walk", up, l));
-        points.push(point(*mid + r * (rw + 0.6) + d * 1.8, out + 270.0, "mc_walk", up, l));
+        points.push(point(*mid - r * (lw + 1.8) + d * 1.8, out + 90.0, "mc_walk", up, l));
+        points.push(point(*mid + r * (rw + 1.8) + d * 1.8, out + 270.0, "mc_walk", up, l));
     }
     points
 }

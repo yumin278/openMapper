@@ -1,0 +1,142 @@
+//! Road Blocks lane classification and tangent-preserving vehicle paths.
+use super::*;
+
+type Way<'a> = (&'a LaneEnd, &'a LaneEnd, i32, usize);
+
+pub(super) fn bus_path(kind: i32, index: usize, bus: &[usize], bay: &[usize]) -> bool {
+    kind == 0 && bus.contains(&index) && !bay.contains(&index)
+}
+
+/// As in the old separate bus pass, fill an otherwise unused bus lane from the nearest
+/// existing movement on the same arm; if none exists, use a compatible other arm.
+pub(super) fn repair_bus<'a>(lanes: &'a [LaneEnd], arms: usize, ways: &mut Vec<Way<'a>>) {
+    for entering in [false, true] {
+        let existing = ways.clone();
+        for arm in 0..arms {
+            let same: Vec<_> = lanes_conn::lanes_of(lanes, arm, entering).into_iter().filter(|l| l.bus).collect();
+            for (rank, lane) in same.into_iter().enumerate() {
+                let endpoint = |w: Way<'a>| if entering { w.0 } else { w.1 };
+                if ways.iter().any(|w| std::ptr::eq(endpoint(*w), lane)) { continue; }
+                let valid = |a: &LaneEnd, b: &LaneEnd| a.arm != b.arm && (arms == 2 || signed_turn(a.flow, b.flow).abs() <= 150.0);
+                let nearest = existing.iter().copied().filter(|w| endpoint(*w).arm == arm)
+                    .filter(|w| if entering { valid(lane, w.1) } else { valid(w.0, lane) })
+                    .min_by(|a, b| endpoint(*a).pos.distance_squared(lane.pos).total_cmp(&endpoint(*b).pos.distance_squared(lane.pos)))
+                    .map(|w| if entering { (lane, w.1) } else { (w.0, lane) });
+                let pair = nearest.or_else(|| {
+                    (0..arms).filter(|&i| i != arm).filter_map(|i| {
+                        let peers: Vec<_> = lanes_conn::lanes_of(lanes, i, !entering).into_iter().filter(|l| l.bus).collect();
+                        let p = *peers.first()?;
+                        let (a, b) = if entering { (lane, p) } else { (p, lane) };
+                        if !valid(a,b) { return None; }
+                        let t = signed_turn(a.flow,b.flow);
+                        let k = match blinker_of(t) { 3 => 0, 2 => peers.len()-1, _ => rank.min(peers.len()-1) };
+                        let p = peers[k];
+                        Some(if entering { (lane,p) } else { (p,lane) })
+                    }).min_by(|a,b| signed_turn(a.0.flow,a.1.flow).abs().total_cmp(&signed_turn(b.0.flow,b.1.flow).abs()))
+                });
+                if let Some((a,b)) = pair {
+                    let blinker = if arms == 2 { 0 } else { blinker_of(signed_turn(a.flow,b.flow)) };
+                    ways.push((a,b,blinker,a.arm));
+                }
+            }
+        }
+    }
+}
+
+fn turning(a: &LaneEnd, b: &LaneEnd, blinker: i32) -> bool {
+    blinker != 0 && signed_turn(a.flow,b.flow).abs() >= 30.0
+}
+
+/// The actual kerb is the same one used by the mesh. Only its tangent portions count
+/// and only the physical outermost lane on the turning side uses them.
+fn leads(a: &LaneEnd, b: &LaneEnd, blinker: i32, lanes: &[LaneEnd], corners: &[Corner], left_hand: bool) -> (f64,f64) {
+    if !turning(a,b,blinker) { return (0.0,0.0); }
+    let outer = |l: &LaneEnd| !lanes.iter().any(|other| other.kind == 0 && other.arm == l.arm && other.incoming == l.incoming &&
+        if l.incoming != left_hand { other.side > l.side + 1e-6 } else { other.side < l.side - 1e-6 });
+    let mut entry = TURN_LEAD;
+    let mut exit = TURN_LEAD;
+    if blinker == if left_hand { 2 } else { 3 } {
+        let c = corners.iter().find(|c| if blinker == 3 { c.from == a.arm && c.to == b.arm } else { c.from == b.arm && c.to == a.arm });
+        if let Some(c) = c {
+            let (first,last) = if blinker == 3 { (c.kerb.first(),c.kerb.last()) } else { (c.kerb.last(),c.kerb.first()) };
+            if outer(a) { if let Some(s) = first.filter(|s| s.radius == 0.0) { entry = entry.max(s.length); } }
+            if outer(b) { if let Some(s) = last.filter(|s| s.radius == 0.0) { exit = exit.max(s.length); } }
+        }
+    }
+    (entry,exit)
+}
+
+#[derive(Clone, Copy)]
+struct Stem<'a> {
+    lane: &'a LaneEnd,
+    light: Option<usize>,
+    bus: bool,
+    length: f64,
+}
+
+fn stem_index(stems: &mut Vec<Stem<'_>>, lane: &LaneEnd, light: Option<usize>, bus: bool) -> Option<usize> {
+    stems.iter().position(|s| std::ptr::eq(s.lane,lane) && s.light == light && s.bus == bus)
+}
+
+fn segment(lane: &LaneEnd, centre: DVec3, length: f64) -> Seg {
+    let at = lane.pos.truncate() - centre.truncate();
+    Seg { start: if lane.incoming { at } else { at - roads::dir(lane.flow)*length }, heading: lane.flow, length, radius: 0.0 }
+}
+
+fn middle(pa: DVec2, ha: f64, pb: DVec2, hb: f64, is_turn: bool) -> Option<Vec<Seg>> {
+    roads::biarc(pa,ha,pb,hb).or_else(|| if is_turn { None } else { roads::straight(pa,pb).map(|s| vec![s]) })
+}
+
+/// Each incoming lane shares one straight stem per signal group and lane class; each
+/// outgoing lane shares its departure stem. Protected turns keep their own light.
+/// A failed turn retains its tangents rather than creating a chord across the corner.
+pub(super) fn paths(centre: DVec3, ways: Vec<Way<'_>>, lanes: &[LaneEnd], corners: &[Corner], left_hand: bool, light_of: impl Fn(usize,usize)->Option<usize>) -> Vec<PathRec> {
+    let mut stems = Vec::new();
+    let mut routes = Vec::new();
+    for (a,b,blinker,i) in ways {
+        let light = light_of(i,b.arm);
+        let bus = a.bus && b.bus;
+        let (la,lb) = leads(a,b,blinker,lanes,corners,left_hand);
+        let mut register = |lane, light, length: f64| {
+            if let Some(n) = stem_index(&mut stems,lane,light,bus) {
+                stems[n].length = stems[n].length.max(length);
+                n
+            } else {
+                stems.push(Stem { lane,light,bus,length });
+                stems.len()-1
+            }
+        };
+        let from = register(a,light,la);
+        let to = register(b,None,lb);
+        routes.push((a,b,blinker,i,bus,from,to));
+    }
+    let mut out = Vec::new();
+    for s in &stems {
+        if s.length <= 0.0 { continue; }
+        let z = s.lane.pos.z - centre.z;
+        out.push(PathRec { seg: segment(s.lane,centre,s.length), z0:z,z1:z,kind:0,width:s.lane.width.max(2.5),direction:0,blinker:0,light:s.light,from:s.lane.incoming.then_some(s.lane.arm),bus:s.bus });
+    }
+    for (a,b,blinker,i,bus,from,to) in routes {
+        let entry = &stems[from];
+        let exit = &stems[to];
+        let pa = segment(a,centre,entry.length).end();
+        let pb = segment(b,centre,exit.length).start;
+        let is_turn = turning(a,b,blinker);
+        let Some(segs) = middle(pa,a.flow,pb,b.flow,is_turn) else {
+            log::warn!("junction movement {:?} -> {:?}: cannot connect fixed tangent ends {:?} -> {:?}, lengths {:.3}/{:.3}",a.pos,b.pos,pa,pb,entry.length,exit.length);
+            continue;
+        };
+        let total: f64 = segs.iter().map(|s|s.length).sum::<f64>().max(0.01);
+        let mut acc = 0.0;
+        for (n,seg) in segs.into_iter().enumerate() {
+            let z = |s:f64| a.pos.z+(b.pos.z-a.pos.z)*s/total-centre.z;
+            let z0 = z(acc);
+            acc += seg.length;
+            out.push(PathRec { seg,z0,z1:z(acc),kind:0,width:a.width.max(2.5),direction:0,blinker,light:if n==0 && entry.length<=0.0 { entry.light } else { None },from:Some(i),bus });
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests;

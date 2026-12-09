@@ -18,7 +18,7 @@ fn options_are_read_back_from_the_line_written() {
 /// blinking not. As a Y, each branch blinks its own way (the left one 2).
 #[test]
 fn a_fork_sends_each_lane_into_the_branch_on_its_side() {
-    let lane = |arm: usize, x: f64, y: f64, flow: f64, side: f64, incoming: bool| LaneEnd { arm, pos: DVec3::new(x, y, 0.0), flow, kind: 0, width: 3.5, side, incoming, turn: None };
+    let lane = |arm: usize, x: f64, y: f64, flow: f64, side: f64, incoming: bool| LaneEnd { arm, pos: DVec3::new(x, y, 0.0), flow, kind: 0, width: 3.5, side, incoming, turn: None, bus: false };
     let exit = |slip_out: f64, main_out: f64| {
         vec![
             // (the road, coming in from the south)
@@ -31,13 +31,13 @@ fn a_fork_sends_each_lane_into_the_branch_on_its_side() {
         ]
     };
     let lanes = exit(20.0, 0.0);
-    let ways: Vec<(f64, usize, f64, i32)> = fork_ways(&lanes, 3).unwrap().into_iter().map(|(a, b, k, _)| (a.pos.x, b.arm, b.pos.x, k)).collect();
+    let ways: Vec<(f64, usize, f64, i32)> = fork_ways(&lanes, 3, false).unwrap().into_iter().map(|(a, b, k, _)| (a.pos.x, b.arm, b.pos.x, k)).collect();
     assert_eq!(ways.len(), 3, "{ways:?}");
     assert!(ways.contains(&(1.75, 2, 9.0, 3)), "{ways:?}");
     assert!(ways.contains(&(1.75, 1, 1.75, 0)) && ways.contains(&(-1.75, 1, -1.75, 0)), "{ways:?}");
     // (a Y: the left branch turned 15° left)
     let lanes = exit(15.0, 345.0);
-    let blink: Vec<(usize, i32)> = fork_ways(&lanes, 3).unwrap().into_iter().map(|(_, b, k, _)| (b.arm, k)).collect();
+    let blink: Vec<(usize, i32)> = fork_ways(&lanes, 3, false).unwrap().into_iter().map(|(_, b, k, _)| (b.arm, k)).collect();
     assert!(blink.iter().all(|(arm, k)| *k == if *arm == 2 { 3 } else { 2 }), "{blink:?}");
     // (made with the paths: none from a branch into the other, nor a lane crossing over)
     let recs = paths(&lanes, DVec3::ZERO, &[None; 3], true);
@@ -1059,4 +1059,25 @@ fn regenerating_a_junction_updates_signal_positions_and_preserves_rules() {
     assert_eq!(cfg.rules, rules);
     assert_eq!(cfg.signals.len(), 4, "regeneration must replace stale signal positions");
     let _ = std::fs::remove_dir_all(content);
+}
+
+#[test]
+fn pedestrian_signal_positions_are_point_six_metres_outside_vehicle_positions() {
+    for left_hand in [false,true] {
+        let name = if left_hand { "signal-offset-lht" } else { "signal-offset-rht" };
+        let (mut doc, mut assets, content, arms) = signal_positions_fixture(name);
+        doc.global.left_hand_traffic = left_hand;
+        let plan = crate::signal_plan::Choice::read("turn/3/2/1/30,8,20").unwrap();
+        let opts = Options { lights:true,crossings:vec![0.0],plan:Some(plan),..Options::default() };
+        let (_,sco,n) = signal_positions_make(&mut doc,&mut assets,&content,&arms,&opts);
+        let cfg = crate::crossing_config::CrossingConfig::load(&sco,n).unwrap();
+        println!("left_hand={left_hand}, SCO={}\\npositions={:?}",sco.display(),cfg.signals);
+        let vehicle = cfg.signals.iter().find(|p|p.set.is_empty() && (p.heading-0.0).abs()<1e-4).unwrap();
+        let walks:Vec<_> = cfg.signals.iter().filter(|p|p.set=="mc_walk").collect();
+        assert_eq!(walks.len(),2);
+        let same = walks.iter().find(|p|p.x.signum()==vehicle.x.signum()).unwrap();
+        println!("old pedestrian x={:.3}, new x={:.3}; vehicle x={:.3}", same.x-same.x.signum()*1.2,same.x,vehicle.x);
+        assert!((same.x.abs()-vehicle.x.abs()-0.6).abs()<1e-4);
+        let _ = std::fs::remove_dir_all(content);
+    }
 }

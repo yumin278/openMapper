@@ -423,7 +423,7 @@ fn widen(plate: &mut PlateFrame, a: &Approach) {
     if lay.width > 0.0 {
         let h = inner.map(|l| l.pos.z - a.end.z).unwrap_or(lay.road_z);
         let p = a.mouth.truncate() + rin * (lay.sigma * lay.lane_x());
-        plate.lanes.push(LaneEnd { arm: n, pos: DVec3::new(p.x, p.y, a.mouth.z + h), flow: roads::norm_deg(a.out + 180.0), kind: 0, width: lay.width * 0.9, side: lay.sigma * lay.lane_x(), incoming: true, turn: Some(lay.blinker()) });
+        plate.lanes.push(LaneEnd { arm: n, pos: DVec3::new(p.x, p.y, a.mouth.z + h), flow: roads::norm_deg(a.out + 180.0), kind: 0, width: lay.width * 0.9, side: lay.sigma * lay.lane_x(), incoming: true, turn: Some(lay.blinker()), bus: false });
     }
 }
 
@@ -492,7 +492,7 @@ pub(super) fn paths(a: &Approach) -> Vec<PathRec> {
     // (along `pieces`, from the road's end in: their heights on the road's line, `h` over it)
     let mut push = |segs: Vec<(Seg, f64, f64)>, h: f64, kind: i32, width: f64, incoming: Option<bool>, blinker: i32| {
         let from = (kind == 0 && incoming == Some(true)).then_some(a.arm);
-        let mut recs: Vec<PathRec> = segs.into_iter().map(|(seg, s0, s1)| PathRec { seg, z0: a.line_z(s0) + h, z1: a.line_z(s1) + h, kind, width, direction: if incoming.is_none() { 2 } else { 0 }, blinker, light: None, from }).collect();
+        let mut recs: Vec<PathRec> = segs.into_iter().map(|(seg, s0, s1)| PathRec { seg, z0: a.line_z(s0) + h, z1: a.line_z(s1) + h, kind, width, direction: if incoming.is_none() { 2 } else { 0 }, blinker, light: None, from, bus: false }).collect();
         if incoming == Some(false) {
             // (the lanes going out run from the mouth to the road)
             recs = recs.into_iter().rev().map(|r| PathRec { seg: roads::reverse(&r.seg), z0: r.z1, z1: r.z0, ..r }).collect();
