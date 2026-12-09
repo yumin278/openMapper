@@ -21,6 +21,8 @@ pub struct EditorUi<'a> {
 /// it (and not over a window on top of it).
 pub fn editor(root: &mut egui::Ui, st: &mut UiState, u: EditorUi, actions: &mut Vec<Action>) -> (egui::Rect, bool) {
     let EditorUi { ed, lib, thumbs, wanted, swatches, wanted_swatches, can_undo, can_redo, game_found, texture_files, prefs, status } = u;
+    // (the road catalogue belongs to Select and Roads; any other tool taken closes it)
+    super::sync_road_catalogue(st, ed);
     menu_bar(root, st, ed, can_undo, can_redo, game_found, prefs, actions);
     toolbar(root, st, ed, can_undo, can_redo, game_found, actions);
     // (the panels below fill in the help; the status bar shows last frame's)
@@ -383,7 +385,14 @@ pub(super) fn menu_bar(root: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, c
                 menu_caption(ui, tr("Tools (the left bar)", "Инструменты (левая панель)"));
                 for t in Tool::ALL {
                     if ui.add(egui::Button::new(icons::labelled(t.icon(), t.label())).shortcut_text(crate::controls::key_text(tool_cmd(t))).selected(ed.tool == t)).clicked() {
-                        if t == Tool::Roads { super::show_road_catalogue(st, ed); } else { ed.set_tool(t); }
+                        if t == Tool::Roads {
+                            super::show_road_catalogue(st, ed);
+                        } else {
+                            ed.set_tool(t);
+                            if t == Tool::Select {
+                                super::close_road_catalogue(st, ed);
+                            }
+                        }
                     }
                 }
                 // (the ruler and the knife work beside any tool: they left the status bar for here
