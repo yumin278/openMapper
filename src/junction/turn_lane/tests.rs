@@ -133,7 +133,9 @@ fn a_turning_lane_widens_its_arm_and_comes_in_as_a_lane_of_its_own() {
     let from_turning: Vec<_> = lanes.iter().filter(|p| near(p.start, turning)).collect();
     assert!(!from_turning.is_empty() && from_turning.iter().all(|p| p.blinker == 2), "{from_turning:?}");
     let from_through: Vec<_> = lanes.iter().filter(|p| near(p.start, DVec2::new(-2.0, 10.0))).collect();
-    assert!(from_through.len() >= 2 && from_through.iter().all(|p| p.blinker != 2), "{from_through:?}");
+    // The through and right-turn movements now share a single approach tangent.
+    assert_eq!(from_through.len(), 1, "{from_through:?}");
+    assert!(from_through.iter().all(|p| p.blinker != 2), "{from_through:?}");
     // the plate's lanes meet the roads' lanes on the map, the north road's where it now ends
     let file = doc.tiles[&(0, 0)].tile.objects.iter().find(|o| o.id == id).unwrap().file.clone();
     assets.object_wait(&file, 5000).expect("the object reads back");

@@ -59,8 +59,9 @@ fn leads(a: &LaneEnd, b: &LaneEnd, blinker: i32, lanes: &[LaneEnd], corners: &[C
         let c = corners.iter().find(|c| if blinker == 3 { c.from == a.arm && c.to == b.arm } else { c.from == b.arm && c.to == a.arm });
         if let Some(c) = c {
             let (first,last) = if blinker == 3 { (c.kerb.first(),c.kerb.last()) } else { (c.kerb.last(),c.kerb.first()) };
-            if outer(a) { if let Some(s) = first.filter(|s| s.radius == 0.0) { entry = entry.max(s.length); } }
-            if outer(b) { if let Some(s) = last.filter(|s| s.radius == 0.0) { exit = exit.max(s.length); } }
+            let tangent = |s: &Seg, flow: f64| s.radius == 0.0 && signed_turn(s.heading + if blinker == 2 { 180.0 } else { 0.0 }, flow).abs() < 0.01;
+            if outer(a) { if let Some(s) = first.filter(|s| tangent(s, a.flow)) { entry = entry.max(s.length); } }
+            if outer(b) { if let Some(s) = last.filter(|s| tangent(s, b.flow)) { exit = exit.max(s.length); } }
         }
     }
     (entry,exit)
@@ -70,12 +71,21 @@ fn leads(a: &LaneEnd, b: &LaneEnd, blinker: i32, lanes: &[LaneEnd], corners: &[C
 struct Stem<'a> {
     lane: &'a LaneEnd,
     light: Option<usize>,
+    multiple_lights: bool,
     bus: bool,
     length: f64,
 }
 
-fn stem_index(stems: &mut Vec<Stem<'_>>, lane: &LaneEnd, light: Option<usize>, bus: bool) -> Option<usize> {
-    stems.iter().position(|s| std::ptr::eq(s.lane,lane) && s.light == light && s.bus == bus)
+fn register<'a>(stems: &mut Vec<Stem<'a>>, lane: &'a LaneEnd, light: Option<usize>, bus: bool, length: f64) -> usize {
+    if let Some(n) = stems.iter().position(|s| std::ptr::eq(s.lane,lane) && s.bus == bus) {
+        let s = &mut stems[n];
+        s.length = s.length.max(length);
+        s.multiple_lights |= s.light != light;
+        n
+    } else {
+        stems.push(Stem { lane,light,multiple_lights:false,bus,length });
+        stems.len()-1
+    }
 }
 
 fn segment(lane: &LaneEnd, centre: DVec3, length: f64) -> Seg {
@@ -87,8 +97,9 @@ fn middle(pa: DVec2, ha: f64, pb: DVec2, hb: f64, is_turn: bool) -> Option<Vec<S
     roads::biarc(pa,ha,pb,hb).or_else(|| if is_turn { None } else { roads::straight(pa,pb).map(|s| vec![s]) })
 }
 
-/// Each incoming lane shares one straight stem per signal group and lane class; each
-/// outgoing lane shares its departure stem. Protected turns keep their own light.
+/// Each lane shares one straight stem per lane class. If its movements have different
+/// lights, bind them on the movement-specific segments after the shared stem. This avoids
+/// joining coincident stems with different lights into the wrong signal group.
 /// A failed turn retains its tangents rather than creating a chord across the corner.
 pub(super) fn paths(centre: DVec3, ways: Vec<Way<'_>>, lanes: &[LaneEnd], corners: &[Corner], left_hand: bool, light_of: impl Fn(usize,usize)->Option<usize>) -> Vec<PathRec> {
     let mut stems = Vec::new();
@@ -97,29 +108,20 @@ pub(super) fn paths(centre: DVec3, ways: Vec<Way<'_>>, lanes: &[LaneEnd], corner
         let light = light_of(i,b.arm);
         let bus = a.bus && b.bus;
         let (la,lb) = leads(a,b,blinker,lanes,corners,left_hand);
-        let mut register = |lane, light, length: f64| {
-            if let Some(n) = stem_index(&mut stems,lane,light,bus) {
-                stems[n].length = stems[n].length.max(length);
-                n
-            } else {
-                stems.push(Stem { lane,light,bus,length });
-                stems.len()-1
-            }
-        };
-        let from = register(a,light,la);
-        let to = register(b,None,lb);
-        routes.push((a,b,blinker,i,bus,from,to));
+        let from = register(&mut stems,a,light,bus,la);
+        let to = register(&mut stems,b,None,bus,lb);
+        routes.push((a,b,blinker,i,bus,from,to,light));
     }
     let mut out = Vec::new();
     for s in &stems {
         if s.length <= 0.0 { continue; }
         let z = s.lane.pos.z - centre.z;
-        out.push(PathRec { seg: segment(s.lane,centre,s.length), z0:z,z1:z,kind:0,width:s.lane.width.max(2.5),direction:0,blinker:0,light:s.light,from:s.lane.incoming.then_some(s.lane.arm),bus:s.bus });
+        out.push(PathRec { seg: segment(s.lane,centre,s.length), z0:z,z1:z,kind:0,width:s.lane.width.max(2.5),direction:0,blinker:if s.lane.incoming { s.lane.turn.unwrap_or(0) } else { 0 },light:if s.multiple_lights { None } else { s.light },from:s.lane.incoming.then_some(s.lane.arm),bus:s.bus });
     }
-    for (a,b,blinker,i,bus,from,to) in routes {
+    for (a,b,blinker,i,bus,from,to,light) in routes {
         let entry = &stems[from];
         let exit = &stems[to];
-        let pa = segment(a,centre,entry.length).end();
+        let pa = a.pos.truncate() - centre.truncate() + roads::dir(a.flow)*entry.length;
         let pb = segment(b,centre,exit.length).start;
         let is_turn = turning(a,b,blinker);
         let Some(segs) = middle(pa,a.flow,pb,b.flow,is_turn) else {
@@ -132,7 +134,7 @@ pub(super) fn paths(centre: DVec3, ways: Vec<Way<'_>>, lanes: &[LaneEnd], corner
             let z = |s:f64| a.pos.z+(b.pos.z-a.pos.z)*s/total-centre.z;
             let z0 = z(acc);
             acc += seg.length;
-            out.push(PathRec { seg,z0,z1:z(acc),kind:0,width:a.width.max(2.5),direction:0,blinker,light:if n==0 && entry.length<=0.0 { entry.light } else { None },from:Some(i),bus });
+            out.push(PathRec { seg,z0,z1:z(acc),kind:0,width:a.width.max(2.5),direction:0,blinker,light:if n==0 && (entry.length<=0.0 || entry.multiple_lights) { light } else { None },from:Some(i),bus });
         }
     }
     out

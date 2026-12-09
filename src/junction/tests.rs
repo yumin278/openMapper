@@ -1081,3 +1081,47 @@ fn pedestrian_signal_positions_are_point_six_metres_outside_vehicle_positions() 
         let _ = std::fs::remove_dir_all(content);
     }
 }
+
+#[test]
+fn generated_junction_bus_rules_come_from_road_blocks_not_map_rules() {
+    use crate::road_maker::{RoadSpec, Strip, Direction};
+    let (mut doc,mut assets,content,arms) = signal_positions_fixture("junction-road-blocks-only");
+    doc.content_root = Some(content.clone());
+    let lane = |dir,bus_only| Strip::Lane { dir,width:3.5,bus_only,path_offset:0.0 };
+    let spec = RoadSpec { name:"road".into(),advanced:true,left_hand:Some(false),strips:vec![
+        lane(Direction::Back,true),lane(Direction::Back,false),lane(Direction::Fwd,false),lane(Direction::Fwd,true),
+    ],..Default::default() }.normalised(false);
+    let sli = spec.sli(false);
+    assert!(!sli.is_empty());
+    let spline = omsi_scenery::Spline::parse(&omsi_cfg::CfgFile::from_str("road.sli",&sli));
+    assert_eq!(spline.paths.len(),4);
+    let dir = content.join("Splines");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("road.sli"), &sli).unwrap();
+    assets.splines.insert("splines\\road.sli".into(),crate::assets::Slot::Ready(std::sync::Arc::new(SplineModel { def:spline,materials:Vec::new(),half_width:7.0 })));
+    for s in &mut doc.tiles.get_mut(&(0,0)).unwrap().tile.splines {
+        s.rules = crate::crossing_config::bus_template_rules(&[1]).iter().map(|r|r.to_map_rule()).collect();
+    }
+    let opts = Options::default();
+    let (_,ordinary) = arm_ends(&doc,&mut assets,&arms).unwrap();
+    println!("before metadata, SLI:\n{sli}\nmap rules={:?}\nlanes={ordinary:?}",doc.tiles[&(0,0)].tile.splines.iter().map(|s|&s.rules).collect::<Vec<_>>());
+    assert!(ordinary.iter().all(|l|!l.bus));
+    let (id,before,n) = signal_positions_make(&mut doc,&mut assets,&content,&arms,&opts);
+    let object = doc.object((0,0),id).unwrap();
+    assert!(!object.rules.iter().any(|r|r.kind=="bus"||r.kind=="no_cars"));
+    println!("before metadata, SCO:\n{}\nrules={:?}",omsi_cfg::decode_text(&std::fs::read(&before).unwrap()),object.rules);
+    assert!(crate::crossing_config::CrossingConfig::load(&before,n).unwrap_or_default().rules.is_empty());
+    std::fs::write(dir.join("road.road.json"),serde_json::to_vec_pretty(&spec).unwrap()).unwrap();
+    let (_,classified) = arm_ends(&doc,&mut assets,&arms).unwrap();
+    println!("metadata: {:?}\nclassified={classified:?}",spec.bus_paths);
+    assert_eq!(classified.iter().filter(|l|l.bus).count(),8);
+    let (id,after,n) = signal_positions_make(&mut doc,&mut assets,&content,&arms,&opts);
+    let object = doc.object((0,0),id).unwrap();
+    let cfg = crate::crossing_config::CrossingConfig::load(&after,n).unwrap();
+    println!("after metadata, SCO:\n{}\nrules={:?}\ntemplate={:?}",omsi_cfg::decode_text(&std::fs::read(&after).unwrap()),object.rules,cfg.rules);
+    assert_ne!(before,after);
+    assert!(!cfg.rules.is_empty());
+    for r in &cfg.rules { assert!(object.rules.contains(&r.to_map_rule())); assert!((r.path_index as usize)<n); }
+    assert_eq!(cfg.rules.iter().filter(|r|r.kind=="bus").count(),cfg.rules.iter().filter(|r|r.kind=="no_cars").count());
+    let _ = std::fs::remove_dir_all(content);
+}

@@ -65,3 +65,27 @@ fn turns_keep_fixed_straights_and_shared_signal_stem() {
         assert!(failed.iter().all(|p|p.seg.radius==0.0&&p.seg.length==1.5));
     }
 }
+
+#[test]
+fn longer_kerb_tangents_and_separate_movement_signals() {
+    let a = lane(0,DVec2::new(0.0,-25.0),0.0,0.0,true,false);
+    let b = lane(1,DVec2::new(25.0,0.0),90.0,0.0,false,false);
+    let c = lane(2,DVec2::new(0.0,25.0),0.0,0.0,false,false);
+    let corner = Corner { from:0,to:1,kerb:vec![
+        Seg { start:a.pos.truncate(),heading:0.0,length:3.0,radius:0.0 },
+        Seg { start:DVec2::new(21.0,0.0),heading:90.0,length:4.0,radius:0.0 },
+    ] };
+    let lanes = [a,b,c];
+    let lengths = leads(&lanes[0],&lanes[1],3,&lanes,&[corner],false);
+    println!("fixed minimum={TURN_LEAD}; kerb leads={lengths:?}");
+    assert_eq!(lengths,(3.0,4.0));
+    let recs = paths(DVec3::ZERO,vec![(&a,&b,3,0),(&a,&c,0,0)],&[],&[],false,|_,j|Some(j));
+    for p in &recs { println!("mixed light path {:?}: light={:?}, blinker={}",p.seg,p.light,p.blinker); }
+    let first:Vec<_> = recs.iter().filter(|p|(p.seg.start-a.pos.truncate()).length()<1e-6).collect();
+    assert_eq!(first.len(),1);
+    assert_eq!(first[0].light,None);
+    let fork = first[0].seg.end();
+    for (k,light) in [(3,1),(0,2)] {
+        assert!(recs.iter().any(|p|(p.seg.start-fork).length()<1e-6 && p.blinker==k && p.light==Some(light)));
+    }
+}
