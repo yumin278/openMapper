@@ -879,6 +879,7 @@ fn both_footways_follow_the_kerbs_around_a_two_arm_bend() {
     }
     let plate = layout_plate(&mut assets, &arms, None, None).unwrap();
     let _ = std::fs::remove_dir_all(&roots.content);
+    println!("Generated two-arm bend paths:\n{}", plate.paths);
     let walks: Vec<_> = plate.lanes.iter().filter(|(_, kind, _)| *kind == 1).collect();
     let foot_end = |i: usize, side: f64| {
         let arm = &arms[i];
@@ -899,6 +900,7 @@ fn both_footways_follow_the_kerbs_around_a_two_arm_bend() {
             (0..=steps).map(move |k| s.point(s.length * k as f64 / steps as f64))
         }).collect();
         let mut now = from;
+        let mut heading = roads::norm_deg(arms[i].out + 180.0);
         let mut count = 0;
         let mut curved = false;
         while !near(now, to) {
@@ -906,6 +908,9 @@ fn both_footways_follow_the_kerbs_around_a_two_arm_bend() {
                 !used[*k] && (near(seg.start, now) || near(seg.end(), now))
             }).unwrap_or_else(|| panic!("corner {i} to {j} has no footway from {now:?} to {to:?}"));
             used[n] = true;
+            let directed = if near(seg.start, now) { *seg } else { roads::reverse(seg) };
+            assert!(roads::signed_deg(directed.heading - heading).abs() < 1e-4, "corner {i} to {j}: heading {heading} -> {directed:?}");
+            heading = directed.end_heading();
             count += 1;
             assert_eq!(*direction, 2);
             curved |= seg.radius != 0.0;
@@ -919,6 +924,7 @@ fn both_footways_follow_the_kerbs_around_a_two_arm_bend() {
             }
             now = if near(seg.start, now) { seg.end() } else { seg.start };
         }
+        assert!(roads::signed_deg(heading - arms[j].out).abs() < 1e-4, "corner {i} to {j}: end heading {heading}");
         assert!(count <= 4, "corner {i} to {j} used {count} paths");
         assert!(curved, "corner {i} to {j} has no arc");
     }
@@ -934,6 +940,7 @@ fn all_four_footways_follow_the_kerbs_at_a_crossroads() {
 
     let centre = DVec2::splat(50.0);
     let quadrant = |p: DVec2| ((p.x > centre.x), (p.y > centre.y));
+    println!("Generated four-arm junction paths:\n{}", plate.paths);
     let walks: Vec<_> = plate.lanes.iter().filter(|(_, kind, _)| *kind == 1).map(|(seg, _, _)| seg).collect();
     assert_eq!(plate.mesh.corners.len(), 4);
     let mut checked = 0;
@@ -944,6 +951,17 @@ fn all_four_footways_follow_the_kerbs_at_a_crossroads() {
         let paths: Vec<_> = walks.iter().filter(|s| quadrant(s.point(s.length * 0.5)) == side).collect();
         assert!((1..=4).contains(&paths.len()), "corner {side:?} has {} footway paths", paths.len());
         checked += paths.len();
+        let from = first.start + roads::right(first.heading) * (f64::from(7.806_f32) - 5.5);
+        let to = last.end() + roads::right(last.end_heading()) * (f64::from(7.806_f32) - 5.5);
+        let mut now = from;
+        let mut heading = first.heading;
+        for _ in 0..paths.len() {
+            let seg = paths.iter().find(|s| s.start.distance(now) < 1e-6).expect("footway must start at spline path");
+            assert!(roads::signed_deg(seg.heading - heading).abs() < 1e-4, "unexpected lateral link: {seg:?}");
+            now = seg.end();
+            heading = seg.end_heading();
+        }
+        assert!(now.distance(to) < 1e-6 && roads::signed_deg(heading - last.end_heading()).abs() < 1e-4);
 
         let kerb_samples: Vec<_> = corner.kerb.iter().flat_map(|s| {
             let steps = (s.length / 0.02).ceil() as usize;
