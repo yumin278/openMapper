@@ -21,6 +21,9 @@ sources ──► Evidence ──► interpret ──► Plan ──► preview 
 | `roads.rs` | OSM ways → `street_model::Network` with the smart readings below, then each street's cross-section (lanes, widths, median, sidewalks) and its spline type |
 | `buildings.rs` | footprints → `BuildingPlan` (height, roof, use, catalogue model or a made one) |
 | `green.rs` | woods, parks, scrub, grass, rows, single trees and LiDAR canopy → `TreePlan`s |
+| `junctions.rs` | where zebra crossings go |
+| `furniture.rs` | street lamps along the streets, trees along residential streets, benches / bins / hydrants / bollards / post boxes / bicycle stands from OSM points |
+| `ground.rs` | land use → the ground painted (grass, forest floor, fields, sand, gravel) |
 | `catalogue.rs` | what the installation offers, read once from the `Library`: road types with their widths and lanes, buildings with their sizes, trees with their heights |
 | `ui_mapgen.rs` (in `src/`) | the window: sources, what to make, preview, Generate |
 
@@ -54,6 +57,36 @@ small; otherwise a model is **made**: the footprint extruded to its height with 
 (flat for blocks and industry, gabled / hipped for houses), walls textured by use and storey height.
 Made models are kept in the content folder and shared by identical footprints.
 
+## Junctions: crossings
+
+The generator puts no traffic lights: a junction's lights are set up by hand.
+
+Crossings (`highway=crossing` nodes that are not `unmarked`/`no`, and footways crossing a road)
+within 32 m of a junction give a zebra on the arm they lie across.
+
+## Street furniture and street trees
+
+* **Street lamps** along every street of class 0 and 1 on the sidewalk 0.6 m behind the kerb,
+  every 32–36 m; both sides of a divided or wide (≥ 12 m) street, out of step, else on the right.
+  None within a junction's corner; a street that has OSM's own `highway=street_lamp` nodes gets
+  those instead. The installation's lamp model (by its name and size), else openMapper's own
+  lamp (`crate::signal_maker::street_lamp`: it glows and lights the ground at night).
+* **Trees along residential streets**, every 13 m in the verge 1.5 m behind the sidewalk, where
+  there are 3 m to the nearest building and no other road.
+* **Benches, bins, hydrants, bollards, post boxes, bicycle stands** where OSM has them, each turned
+  to the street it stands by, with a model of the installation of that kind.
+* **Fences and walls** where OSM draws them (`barrier=fence|railing|wall|retaining_wall`), with the
+  installation's fence and wall decoration splines, straight from corner to corner, cut where they
+  would cross a roadway and at the map's edge.
+
+## The ground
+
+Land use paints the ground: grass (parks, lawns, meadows, cemeteries, pitches), forest floor
+(woods, scrub), fields (farmland, allotments), sand (beaches) and gravel (railway land, industrial
+yards, quarries). Each kind uses a ground texture of the installation whose name says what it is
+(`gras`, `wiese`, `waldboden`, `acker`, `sand`, `schotter`…) on a layer of its own; the map's own
+layer of that kind is used when it has one.
+
 ## Vegetation
 
 Woods, parks, scrub, orchards, grass, hedges and tree rows from OSM; single trees from `natural=tree`.
@@ -62,10 +95,18 @@ gives the trees themselves: local maxima of the canopy height are trees, their h
 model and its scale. Without LiDAR, woods are sown by density (forest 1 per 25 m², park 1 per 120 m²)
 with leaf type from `leaf_type`. Nothing is put on roads, rails, buildings or water.
 
+## Building parts
+
+`building:part` areas (a church's tower, a dome, a lower wing) are made each with its own height,
+`min_height` and roof, as blosm makes them; a building whose outline is at least half covered by
+parts is made of its parts alone. A part with no roof shape of its own is flat; a part takes its
+building's kind and colours where it has none.
+
 ## Laying
 
 Order: terrain (LiDAR ground or terrain tiles) → water → roads and junctions (the ground follows the
-roads) → buildings → vegetation → stops. Tiles missing under the plan are added. One undo step;
+roads; lit junctions and crossings made with them) → buildings → vegetation → street lamps and
+furniture → the ground painted by land use → stops. Tiles missing under the plan are added. One undo step;
 the map check runs after and its findings are listed in the report.
 
 ## Speed and correctness

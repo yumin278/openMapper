@@ -172,6 +172,7 @@ pub enum Do {
     TilePick(TileKey),
     TileExport(TileKey),
     TileRemove(TileKey),
+    TileRevert(TileKey),
 }
 
 impl Do {
@@ -233,6 +234,7 @@ impl Do {
             Do::DrawPolygon => Icon::Polygon,
             Do::AddTile => Icon::Add,
             Do::TilePick(_) => Icon::Tiles,
+            Do::TileRevert(_) => Icon::History,
         }
     }
 
@@ -310,8 +312,9 @@ impl Do {
             Do::DrawPolygon => tr("Draw a polygon", "Нарисовать многоугольник").into(),
             Do::AddTile => tr("Add a tile here", "Добавить тайл здесь").into(),
             Do::TilePick(_) => tr("Tile properties", "Свойства тайла").into(),
-            Do::TileExport(_) => tr("Export as OBJ…", "Экспорт в OBJ…").into(),
+            Do::TileExport(_) => tr("Export as OBJ or .x…", "Экспорт в OBJ или .x…").into(),
             Do::TileRemove(_) => tr("Remove the tile", "Удалить тайл").into(),
+            Do::TileRevert(_) => tr("Back as last saved", "Вернуть как было сохранено").into(),
         }
     }
 
@@ -416,8 +419,9 @@ impl Do {
             Do::DrawPolygon => tr("Click the corners of a flat polygon object on the map", "Кликайте углы плоского многоугольника на карте"),
             Do::AddTile => tr("An empty tile where the click was, next to the map", "Пустой тайл там, где был клик, рядом с картой"),
             Do::TilePick(_) => tr("The Tiles tool with this tile picked: its water, lamps and imagery on the right", "Инструмент «Тайлы» с этим тайлом: его вода, фонари и снимки справа"),
-            Do::TileExport(_) => tr("The tile's ground, roads and objects written as an OBJ model", "Земля, дороги и объекты тайла записываются как модель OBJ"),
+            Do::TileExport(_) => tr("The tile's ground, roads and objects written as an OBJ or DirectX .x model", "Земля, дороги и объекты тайла записываются как модель OBJ или DirectX .x"),
             Do::TileRemove(_) => tr("The tile and everything on it taken off the map (Undo brings it back)", "Тайл и всё на нём убирается с карты (отмена вернёт)"),
+            Do::TileRevert(_) => tr("This tile alone read again from the saved map: its changes since go, the other tiles keep theirs (Undo brings them back)", "Только этот тайл читается заново из сохранённой карты: его изменения с тех пор пропадают, другие тайлы свои сохраняют (отмена вернёт)"),
         }
     }
 }
@@ -486,6 +490,8 @@ pub struct Facts {
     pub tile_here: Result<TileKey, &'static str>,
     /// The bay tool and junction making need the models (no 3D view in the tests).
     pub assets: bool,
+    /// The tile clicked has changes and a saved file to go back to.
+    pub tile_changed: bool,
 }
 
 impl Facts {
@@ -519,6 +525,7 @@ impl Facts {
             rows: false,
             road_here: false,
             recent: Vec::new(),
+            tile_changed: false,
         };
         // (what the catalogue has chosen goes first, then the last used, each once)
         for r in ed.object_type.iter().chain(recent.iter()) {
@@ -531,6 +538,9 @@ impl Facts {
             f.tile_here = ed.tile_addable(g.truncate());
         }
         let Some(doc) = ed.doc.as_ref() else { return f };
+        if let Target::Ground(_, k) = t {
+            f.tile_changed = crate::tile_revert::can_revert(doc, k);
+        }
         match t {
             Target::Object(Sel::Object(k, id)) => {
                 if let Some(o) = crate::selection::any_object(doc, k, id) {
@@ -691,7 +701,12 @@ pub fn items(t: &Target, f: &Facts) -> Vec<Item> {
                 tr("Tile", "Тайл"),
                 Icon::Tiles,
                 tr("The tile the click was on", "Тайл, на котором был клик"),
-                vec![ok(Do::TilePick(k)), ok(Do::TileExport(k)), on(Do::TileRemove(k), unless(f.tiles > 1, tr("A map needs at least one tile", "На карте должен остаться хотя бы один тайл")))],
+                vec![
+                    ok(Do::TilePick(k)),
+                    ok(Do::TileExport(k)),
+                    on(Do::TileRevert(k), unless(f.tile_changed, tr("No changes since it was saved", "Нет изменений с момента сохранения"))),
+                    on(Do::TileRemove(k), unless(f.tiles > 1, tr("A map needs at least one tile", "На карте должен остаться хотя бы один тайл"))),
+                ],
             ));
             marks_block(&mut v, f);
             v.push(Item::Sep);

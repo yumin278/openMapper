@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	itt nincs openMapper által építe
 The arm under the cursor:	A kurzor alatti ág:
 automatic, from the main road	automatikus, a főút szerint
 Point at a junction's arm: the tile of what it has now gets a tick	Mutasson egy kereszteződés ágára: annak a csempéje, ami most rajta van, pipát kap
+Reload automatically	Automatikus újratöltés
+Keys of other programs	Más programok billentyűi
+On the map	A térképen
+Or choose what to do next:	Vagy válaszd ki, mi következzen:
+Draw roads, tracks and paths	Utak, sínek és ösvények rajzolása
+Place buildings, trees, signs and other objects	Épületek, fák, táblák és más objektumok elhelyezése
+Bus stops, start points, car parks and AI paths	Megállók, kezdőpontok, parkolók és MI-útvonalak
+Right of way, speed limits and other rules of the roads	Elsőbbség, sebességkorlátok és az utak más szabályai
+Raise, lower and smooth the ground	A talaj emelése, süllyesztése és simítása
+Paint the ground with textures	A talaj festése textúrákkal
+Grow the map; water and imagery of a tile	A térkép bővítése; egy csempe vize és képei
+Automation	Automatizálás
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	Amit az openMapper magától elvégez, amíg építesz. Csak az ezután épülőkre; a meglévők nem változnak
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	Automatizálás: amit az openMapper magától elvégez, amíg építesz (csomópontok, átmenetek, váltók, a talaj követése, objektumok igazítása)
+A global.cfg from anywhere on the disk	Egy global.cfg bárhonnan a lemezről
+First steps	Első lépések
+Make a new map or open one	Hozz létre új térképet, vagy nyiss meg egyet
+Draw the streets with Roads	Rajzold meg az utcákat az Utak eszközzel
+Place buildings and trees with Objects	Helyezz el épületeket és fákat az Objektumok eszközzel
+Add a start point and bus stops with Game logic	Adj hozzá kezdőpontot és megállókat a Játéklogika eszközzel
+Drive it in openOMSI with Test drive	Vezess rajta az openOMSI-ban: Tesztvezetés
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Amit építesz, követi a talajt: az utak, ösvények és sínek átveszik a magasságát (ki: a kezdőponttól vízszintesen futnak)

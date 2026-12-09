@@ -5,7 +5,10 @@
 
 pub mod buildings;
 pub mod catalogue;
+pub mod furniture;
 pub mod green;
+pub mod ground;
+pub mod junctions;
 pub mod osm;
 pub mod roads;
 
@@ -40,11 +43,42 @@ pub struct Options {
     pub forest_density: f64,
     /// The randomness of the choices (models, turns), so a run can be made again exactly.
     pub seed: u64,
+    /// Zebra crossings at junctions where OSM has a crossing.
+    pub crossings: bool,
+    /// Street lamps along the streets (and OSM's own).
+    pub lamps: bool,
+    /// Trees along residential streets, behind the sidewalk.
+    pub street_trees: bool,
+    /// Benches, bins, hydrants, bollards, post boxes and bicycle stands OSM has.
+    pub furniture: bool,
+    /// OSM's fences and walls, with the installation's fence and wall splines.
+    pub barriers: bool,
+    /// The ground painted by what is there: grass in parks, forest floor in woods, fields.
+    pub ground: bool,
 }
 
 impl Default for Options {
     fn default() -> Options {
-        Options { roads: true, paths: true, buildings: true, vegetation: true, water: true, stops: true, terrain: true, left_hand: false, model_fit: 0.0, make_buildings: true, forest_density: 400.0, seed: 1 }
+        Options {
+            roads: true,
+            paths: true,
+            buildings: true,
+            vegetation: true,
+            water: true,
+            stops: true,
+            terrain: true,
+            left_hand: false,
+            model_fit: 0.0,
+            make_buildings: true,
+            forest_density: 400.0,
+            seed: 1,
+            crossings: true,
+            lamps: true,
+            street_trees: true,
+            furniture: true,
+            barriers: true,
+            ground: true,
+        }
     }
 }
 
@@ -111,6 +145,14 @@ pub struct Plan {
     pub trees: Vec<green::TreePlan>,
     pub water: Vec<WaterPlan>,
     pub stops: Vec<StopPlan>,
+    /// Junctions with traffic lights, and crossings.
+    pub junctions: junctions::JunctionPlan,
+    /// Street lamps and furniture.
+    pub props: Vec<furniture::PropPlan>,
+    /// Fences and walls.
+    pub barriers: Vec<furniture::BarrierPlan>,
+    /// The ground painted by land use.
+    pub ground: Vec<ground::GroundPlan>,
     /// What was read and how (said in the window before anything is laid).
     pub notes: Vec<String>,
 }
@@ -121,7 +163,7 @@ impl Plan {
         use crate::i18n::tr;
         let (streets, divided) = self.roads.as_ref().map(|r| (r.net.streets.len(), r.net.streets.iter().filter(|s| s.median > 0.0).count())).unwrap_or((0, 0));
         let made = self.buildings.iter().filter(|b| b.model.is_none()).count();
-        format!(
+        let mut s = format!(
             "{streets} {} ({divided} {}), {} {} ({made} {}), {} {}, {} {}, {} {}",
             tr("roads", "дорог"),
             tr("divided", "с разделителем"),
@@ -134,7 +176,23 @@ impl Plan {
             tr("water areas", "водоёмов"),
             self.stops.len(),
             tr("stops", "остановок"),
-        )
+        );
+        if !self.junctions.crossings.is_empty() {
+            s += &format!(", {} {}", self.junctions.crossings.len(), tr("crossings", "переходов"));
+        }
+        for k in furniture::Prop::ALL {
+            let n = self.props.iter().filter(|p| p.kind == k).count();
+            if n > 0 {
+                s += &format!(", {n} {}", k.label());
+            }
+        }
+        if !self.barriers.is_empty() {
+            s += &format!(", {} {}", self.barriers.len(), tr("fences and walls", "заборов и стен"));
+        }
+        if !self.ground.is_empty() {
+            s += &format!(", {} {}", self.ground.len(), tr("ground areas painted", "участков земли окрашено"));
+        }
+        s
     }
 }
 
@@ -163,11 +221,34 @@ pub fn interpret(ev: &Evidence, opt: &Options, cat: &catalogue::Catalogue, progr
         progress.set(550, crate::i18n::tr("Water", "Вода"));
         plan.water = water(ev);
     }
+    let footprints: Vec<Vec<DVec2>> = plan.buildings.iter().map(|b| b.outline.clone()).collect();
+    let water: Vec<Vec<DVec2>> = plan.water.iter().map(|w| w.outer.clone()).collect();
+    let keep = green::Keep { corridors: &corridors, buildings: &footprints, water: &water };
     if opt.vegetation {
         progress.set(650, crate::i18n::tr("Vegetation", "Растительность"));
-        let footprints: Vec<Vec<DVec2>> = plan.buildings.iter().map(|b| b.outline.clone()).collect();
-        let water: Vec<Vec<DVec2>> = plan.water.iter().map(|w| w.outer.clone()).collect();
-        plan.trees = green::plan(ev, opt, cat, &green::Keep { corridors: &corridors, buildings: &footprints, water: &water });
+        plan.trees = green::plan(ev, opt, cat, &keep);
+    }
+    if progress.cancelled() {
+        return plan;
+    }
+    if let Some(r) = plan.roads.as_ref().filter(|_| opt.crossings) {
+        progress.set(780, crate::i18n::tr("Crossings", "Переходы"));
+        plan.junctions = junctions::plan(ev, opt, r);
+    }
+    if opt.lamps || opt.furniture || opt.street_trees {
+        progress.set(830, crate::i18n::tr("Street lamps, furniture and street trees", "Фонари, уличная мебель и деревья вдоль улиц"));
+        let (props, mut avenue) = furniture::plan(ev, opt, cat, plan.roads.as_ref(), &keep);
+        plan.props = props;
+        // (a street tree where a tree of the woods or OSM's own stands already is left out)
+        avenue.retain(|t| !plan.trees.iter().any(|o| (o.at - t.at).length() < 4.0));
+        plan.trees.extend(avenue);
+    }
+    if opt.barriers {
+        plan.barriers = furniture::barriers(ev, plan.roads.as_ref());
+    }
+    if opt.ground {
+        progress.set(900, crate::i18n::tr("Ground", "Земля"));
+        plan.ground = ground::plan(ev);
     }
     if opt.stops {
         plan.stops = stops(ev);
@@ -226,8 +307,34 @@ pub struct Report {
     pub stops: usize,
     /// Rails and tram tracks laid (pieces).
     pub tracks: usize,
+    /// Street lamps and furniture put.
+    pub props: usize,
+    /// Fences and walls laid (pieces).
+    pub barriers: usize,
+    /// Ground texels painted.
+    pub painted: usize,
     pub tiles_added: usize,
     pub problems: Vec<String>,
+}
+
+impl Report {
+    /// One line of what was laid (the toast after Generate).
+    pub fn text(&self) -> String {
+        use crate::i18n::tr;
+        let mut t = format!("{} {} · {} {} · {} {} · {} {} · {} {}", tr("Roads:", "Дорог:"), self.roads, tr("junctions:", "перекрёстков:"), self.junctions, tr("buildings:", "зданий:"), self.buildings, tr("trees:", "деревьев:"), self.trees, tr("stops:", "остановок:"), self.stops);
+        for (n, label) in [(self.props, tr("lamps and furniture:", "фонарей и мебели:")), (self.barriers, tr("fences and walls:", "заборов и стен:")), (self.tracks, tr("tracks:", "путей:")), (self.made_models, tr("buildings made:", "зданий сгенерировано:"))] {
+            if n > 0 {
+                t += &format!(" · {label} {n}");
+            }
+        }
+        if self.painted > 0 {
+            t += &format!(" · {}", tr("ground painted by land use", "земля окрашена по землепользованию"));
+        }
+        if let Some(p) = self.problems.first() {
+            t += &format!(" · {p}");
+        }
+        t
+    }
 }
 
 pub use lay::lay;

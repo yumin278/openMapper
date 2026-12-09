@@ -257,6 +257,8 @@ pub struct CrossingPaths {
     sec_fit: bool,
     /// Crossing objects of the map, to pick from when nothing is selected.
     candidates: Vec<((i32, i32), i64, String)>,
+    /// The light program being played.
+    play: playback::Playback,
     /// The room the drawing side was given, so a test can say it is not squeezed out.
     #[cfg(test)]
     last_canvas: Vec2,
@@ -347,6 +349,7 @@ impl Default for CrossingPaths {
             sec_px: 14.0,
             sec_fit: true,
             candidates: Vec::new(),
+            play: Default::default(),
             #[cfg(test)]
             last_canvas: Vec2::ZERO,
             #[cfg(test)]
@@ -366,6 +369,7 @@ impl Default for CrossingPaths {
 mod laying;
 mod lights_panel;
 mod paths_panel;
+mod playback;
 mod saving;
 mod window;
 use laying::*;

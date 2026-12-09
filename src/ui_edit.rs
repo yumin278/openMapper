@@ -184,28 +184,51 @@ pub fn paint_cut(ctx: &egui::Context, ed: &Editor, cam: &crate::camera::Camera, 
     painter.galley(r.min + Vec2::new(5.0, 2.0), galley, Color32::WHITE);
 }
 
-/// How many of the status bar's snapping units there are (see `snap_unit`).
-const SNAP_UNITS: usize = 11;
+/// The ruler's help: its button's and its key's.
+pub fn ruler_help() -> &'static str {
+    tr("Click two points to measure the distance and gradient between them (U) · Shift + clicks: the corners of an area (its size and perimeter) · right-click: off", "Клик по двум точкам: расстояние и уклон между ними (U) · Shift + клики: углы площади (её размер и периметр) · правый клик: выключить")
+}
 
-/// The width a snapping unit takes in the status bar (its toggles are as wide as their text).
+/// How many of the status bar's snapping units there are (see `snap_unit`).
+const SNAP_UNITS: usize = 5;
+
+/// The size of the status bar's switches' text.
+const CHIP_TEXT: f32 = 11.5;
+
+/// The width of a switch of the status bar (`chip`); `menu`: it opens a menu.
+fn chip_width(ui: &egui::Ui, text: &str, menu: bool) -> f32 {
+    let galley = ui.painter().layout_no_wrap(text.to_string(), egui::FontId::proportional(CHIP_TEXT), Color32::WHITE);
+    26.0 + galley.size().x + if menu { 18.0 } else { 9.0 }
+}
+
+/// A switch of the status bar: its icon and its name on a pill, lit while on (a row of
+/// check boxes read as one grey line, on or off alike). `menu`: an arrow says it opens one.
+fn chip(ui: &mut egui::Ui, on: bool, icon: Icon, text: &str, menu: bool) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(chip_width(ui, text, menu), 18.0), egui::Sense::click());
+    let p = pal();
+    let fill = if on { p.accent.gamma_multiply(0.2) } else if resp.hovered() { p.hover } else { Color32::TRANSPARENT };
+    let edge = if on { p.accent.gamma_multiply(0.6) } else if resp.hovered() { p.widget_stroke_hover } else { p.separator };
+    let painter = ui.painter();
+    painter.rect(rect, CornerRadius::same(9), fill, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+    icons::paint(painter, icon, egui::pos2(rect.left() + 15.0, rect.center().y), 14.0, if on { p.accent } else { p.text_dim });
+    let galley = painter.layout_no_wrap(text.to_string(), egui::FontId::proportional(CHIP_TEXT), Color32::PLACEHOLDER);
+    let text_color = if on || resp.hovered() { p.text_strong } else { p.text_dim };
+    painter.galley(egui::pos2(rect.left() + 26.0, rect.center().y - galley.size().y * 0.5), galley, text_color);
+    if menu {
+        icons::paint(painter, Icon::ExpandMore, egui::pos2(rect.right() - 11.0, rect.center().y), 14.0, p.text_dim);
+    }
+    resp
+}
+
+/// The width a snapping unit takes in the status bar.
 fn snap_unit_width(ui: &egui::Ui, i: usize) -> f32 {
     let gap = ui.spacing().item_spacing.x;
-    let toggle = |t: &str| {
-        let galley = egui::WidgetText::from(RichText::new(t).small()).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Button);
-        18.0 + 6.0 + galley.size().x + gap
-    };
     match i {
-        0 => ANGLE_W + gap + toggle(tr("Angle", "Угол")),
-        1 => GRID_W + gap + toggle(tr("Grid", "Сетка")),
-        2 => toggle(tr("Knife", "Нож")),
-        3 => toggle(tr("Ruler", "Линейка")),
-        4 => toggle(tr("Auto-Terrain", "Авто-рельеф")),
-        5 => toggle(tr("Auto-Switch", "Авто-стрелки")),
-        6 => toggle(tr("Auto-Junction", "Авто-перекрёсток")),
-        7 => GRID_W + gap + toggle(tr("Min. radius", "Мин. радиус")),
-        8 => toggle(tr("Auto-Adapt", "Авто-переход")),
-        9 => toggle(tr("Surface", "Поверхность")),
-        _ => REACH_W + gap + toggle(tr("Auto-Align", "Авто-выравнивание")),
+        0 => ANGLE_W + gap + chip_width(ui, tr("Angle", "Угол"), false) + gap,
+        1 => GRID_W + gap + chip_width(ui, tr("Grid", "Сетка"), false) + gap,
+        2 => GRID_W + gap + radius_label_width(ui) + gap,
+        3 => chip_width(ui, tr("Surface", "Поверхность"), false) + gap,
+        _ => chip_width(ui, &auto_label(5), true) + gap,
     }
 }
 
@@ -213,6 +236,12 @@ fn snap_unit_width(ui: &egui::Ui, i: usize) -> f32 {
 const ANGLE_W: f32 = 52.0;
 const GRID_W: f32 = 62.0;
 const REACH_W: f32 = 56.0;
+
+/// The width of the minimum radius step's name in the status bar (a name, not a switch: the
+/// step is always in force).
+fn radius_label_width(ui: &egui::Ui) -> f32 {
+    ui.painter().layout_no_wrap(tr("Min. radius", "Мин. радиус").to_string(), egui::FontId::proportional(CHIP_TEXT), Color32::WHITE).size().x + 4.0
+}
 
 /// A number as short as it goes (to the thousandth): 15, 22.5, 0.25.
 fn short(v: f64) -> String {
@@ -246,57 +275,76 @@ fn step_combo(ui: &mut egui::Ui, id: &str, value: &mut f64, presets: &[f64], uni
         .on_hover_text(hover);
 }
 
-/// One snapping unit: a toggle, or a step and its toggle.
-fn snap_unit(ui: &mut egui::Ui, ed: &mut Editor, i: usize) {
+/// The Automation button's name: how many of its five switches are on.
+fn auto_label(on: usize) -> String {
+    format!("{} {on}/5", tr("Auto", "Авто"))
+}
+
+/// The Auto-... switches, what openMapper does by itself while you build, each with what it
+/// does under it (they were a row of check boxes in the status bar, known by their tooltips).
+fn auto_switches(ui: &mut egui::Ui, ed: &mut Editor) {
+    ui.set_width(330.0);
+    // (left-aligned: in a menu's justified layout the wrapped lines were spread word from word)
+    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+        ui.label(RichText::new(tr("Automation", "Автоматика")).strong().color(pal().text_strong));
+        ui.label(RichText::new(tr("What openMapper does by itself as you build. Only what is built from now on; nothing already there changes", "Что openMapper делает сам, пока вы строите. Только для нового; уже построенное не меняется")).small().color(pal().text_dim));
+        ui.add_space(4.0);
+        let row = |ui: &mut egui::Ui, on: &mut bool, name: &str, what: &str| {
+            check(ui, on, name);
+            ui.indent(name, |ui| ui.label(RichText::new(what).small().color(pal().text_dim)));
+            ui.add_space(2.0);
+        };
+        row(ui, &mut ed.auto_junctions, tr("Auto-Junction", "Авто-перекрёсток"), tr("Make junctions where roads meet", "Делать перекрёстки, где дороги встречаются"));
+        row(ui, &mut ed.auto_adapt, tr("Auto-Adapt", "Авто-переход"), tr("Where roads of different width meet, a plate tapers one into the other", "Где встречаются дороги разной ширины, между ними плавный переход"));
+        row(ui, &mut ed.auto_switches, tr("Auto-Switch", "Авто-стрелки"), tr("Branching a track off another makes a switch there", "Ответвление пути от другого создаёт стрелку"));
+        row(ui, &mut ed.auto_terrain, tr("Auto-Terrain", "Авто-рельеф"), tr("What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)", "Новое подстраивается под рельеф: дороги, пути и рельсы берут его высоту (выкл.: идут ровно от точки начала)"));
+        ui.horizontal(|ui| {
+            check(ui, &mut ed.align_to_road, tr("Auto-Align", "Авто-выравнивание"));
+            step_combo(ui, "align reach", &mut ed.align_reach, &[5.0, 10.0, 25.0, 50.0, 100.0], " m", REACH_W, 1.0..=500.0, tr("How far from a road an object is still pulled to it by Auto-Align (past its own depth; stops, car parks and junction pieces within half of it)", "На каком расстоянии от дороги Авто-выравнивание ещё притягивает к ней объект (сверх его собственной глубины; остановки, парковки и куски перекрёстков — в пределах половины)"));
+        });
+        ui.indent("align", |ui| ui.label(RichText::new(tr("Line objects up with the nearest road (Shift: put it freely)", "Выравнивать объекты по ближайшей дороге (Shift: ставить свободно)")).small().color(pal().text_dim)));
+    });
+}
+
+/// One snapping unit: a switch, or a step and its switch; the last, the Automation button
+/// (in the "more" menu, `in_menu`, its switches themselves).
+fn snap_unit(ui: &mut egui::Ui, ed: &mut Editor, i: usize, in_menu: bool) {
     match i {
         0 => {
-            // (laid out right to left: the toggle, then the step)
-            check(ui, &mut ed.snap_angle, RichText::new(tr("Angle", "Угол")).small()).on_hover_text(tr("Snap headings to the angle step", "Привязка направления к шагу угла"));
+            // (laid out right to left: the step, then its switch)
             step_combo(ui, "angle step", &mut ed.angle_step, &[1.0, 5.0, 10.0, 15.0, 22.5, 30.0, 45.0, 90.0], "°", ANGLE_W, 0.01..=180.0, tr("The angle step: what snapping comes to and what R turns by (pick one, or type your own under them)", "Шаг угла: к чему привязывается направление и на сколько поворачивает R (выберите или впишите свой внизу списка)"));
+            if chip(ui, ed.snap_angle, Icon::Rotate, tr("Angle", "Угол"), false).on_hover_text(tr("Snap headings to the angle step", "Привязка направления к шагу угла")).clicked() {
+                ed.snap_angle = !ed.snap_angle;
+            }
         }
         1 => {
-            check(ui, &mut ed.snap_grid, RichText::new(tr("Grid", "Сетка")).small()).on_hover_text(tr("Snap positions to the grid", "Привязка положения к сетке"));
             step_combo(ui, "grid step", &mut ed.grid_step, &[0.5, 1.0, 2.0, 5.0, 10.0], " m", GRID_W, 0.01..=1000.0, tr("The grid's step: how far apart the places objects and points snap to are (pick one, or type your own under them)", "Шаг сетки: на каком расстоянии друг от друга места, к которым привязываются объекты и точки (выберите или впишите свой внизу списка)"));
+            if chip(ui, ed.snap_grid, Icon::Grid, tr("Grid", "Сетка"), false).on_hover_text(tr("Snap positions to the grid", "Привязка положения к сетке")).clicked() {
+                ed.snap_grid = !ed.snap_grid;
+            }
         }
         2 => {
-            let mut knife = ed.cutting;
-            if check(ui, &mut knife, RichText::new(tr("Knife", "Нож")).small()).on_hover_text(knife_help()).changed() {
-                ed.toggle_cutting();
-            }
-        }
-        3 => {
-            let mut on = ed.ruler.is_some();
-            if check(ui, &mut on, RichText::new(tr("Ruler", "Линейка")).small()).on_hover_text(tr("Click two points to measure the distance and gradient between them (U) · Shift + clicks: the corners of an area (its size and perimeter) · right-click: off", "Клик по двум точкам: расстояние и уклон между ними (U) · Shift + клики: углы площади (её размер и периметр) · правый клик: выключить")).changed() {
-                ed.toggle_ruler();
-            }
-        }
-        4 => {
-            check(ui, &mut ed.auto_terrain, RichText::new(tr("Auto-Terrain", "Авто-рельеф")).small()).on_hover_text(tr("What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start). Only what is built from now on; nothing already there changes", "Новое подстраивается под рельеф: дороги, пути и рельсы берут его высоту (выкл.: идут ровно от точки начала). Только то, что строится дальше; уже построенное не меняется"));
-        }
-        5 => {
-            check(ui, &mut ed.auto_switches, RichText::new(tr("Auto-Switch", "Авто-стрелки")).small()).on_hover_text(tr("Branching a track off another makes a switch there", "Ответвление пути от другого создаёт стрелку"));
-        }
-        6 => {
-            check(ui, &mut ed.auto_junctions, RichText::new(tr("Auto-Junction", "Авто-перекрёсток")).small()).on_hover_text(tr("Make junctions where roads meet", "Делать перекрёстки, где дороги встречаются"));
-        }
-        7 => {
-            ui.label(RichText::new(tr("Min. radius", "Мин. радиус")).small());
+            // (laid out right to left: the step, then its name)
+            let tip = tr("Minimum radius for automatically drawn curves", "Минимальный радиус автоматически рисуемых кривых");
             let before = ed.min_road_radius;
-            step_combo(ui, "minimum road radius", &mut ed.min_road_radius, &[0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 10.0, 15.0, 25.0], " m", GRID_W, 0.5..=1000.0, tr("Minimum radius for automatically drawn curves", "Минимальный радиус автоматически рисуемых кривых"));
+            step_combo(ui, "minimum road radius", &mut ed.min_road_radius, &[0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 10.0, 15.0, 25.0], " m", GRID_W, 0.5..=1000.0, tip);
             if before != ed.min_road_radius {
                 ed.replan = true;
             }
+            ui.label(RichText::new(tr("Min. radius", "Мин. радиус")).size(CHIP_TEXT).color(pal().text_dim)).on_hover_text(tip);
         }
-        8 => {
-            check(ui, &mut ed.auto_adapt, RichText::new(tr("Auto-Adapt", "Авто-переход")).small()).on_hover_text(tr("Where roads of different width meet, a plate tapers one into the other", "Где встречаются дороги разной ширины, между ними плавный переход"));
+        3 => {
+            let tip = tr("A road drawn or a spline's end dragged onto a road lands on its edge (the ground just beside it counts, so an edge is easy to hold) and at the road's own height; over an object it lands on the object's own face (a kerb, a pavement, a bridge's deck, a platform - a ring marks the place).", "Дорога или конец сплайна, наведённые на дорогу, ложатся на её край (земля рядом тоже считается, чтобы за край было легко взяться) и на её высоту; над объектом - на его грань (бордюр, тротуар, настил моста, платформа; место отмечено кольцом).");
+            if chip(ui, ed.snap_surface, Icon::Layers, tr("Surface", "Поверхность"), false).on_hover_text(tip).clicked() {
+                ed.snap_surface = !ed.snap_surface;
+            }
         }
-        9 => {
-            check(ui, &mut ed.snap_surface, RichText::new(tr("Surface", "Поверхность")).small())
-                .on_hover_text(tr("A road drawn or a spline's end dragged onto a road lands on its edge (the ground just beside it counts, so an edge is easy to hold) and at the road's own height; over an object it lands on the object's own face (a kerb, a pavement, a bridge's deck, a platform - a ring marks the place).", "Дорога или конец сплайна, наведённые на дорогу, ложатся на её край (земля рядом тоже считается, чтобы за край было легко взяться) и на её высоту; над объектом - на его грань (бордюр, тротуар, настил моста, платформа; место отмечено кольцом)."));
-        }
+        _ if in_menu => auto_switches(ui, ed),
         _ => {
-            check(ui, &mut ed.align_to_road, RichText::new(tr("Auto-Align", "Авто-выравнивание")).small()).on_hover_text(tr("Line objects up with the nearest road (Shift: put it freely)", "Выравнивать объекты по ближайшей дороге (Shift: ставить свободно)"));
-            step_combo(ui, "align reach", &mut ed.align_reach, &[5.0, 10.0, 25.0, 50.0, 100.0], " m", REACH_W, 1.0..=500.0, tr("How far from a road an object is still pulled to it by Auto-Align (past its own depth; stops, car parks and junction pieces within half of it)", "На каком расстоянии от дороги Авто-выравнивание ещё притягивает к ней объект (сверх его собственной глубины; остановки, парковки и куски перекрёстков — в пределах половины)"));
+            let on = [ed.auto_junctions, ed.auto_adapt, ed.auto_switches, ed.auto_terrain, ed.align_to_road].iter().filter(|b| **b).count();
+            let r = chip(ui, on > 0, Icon::AutoFix, &auto_label(on), true);
+            let r = r.on_hover_text(tr("Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)", "Автоматика: что openMapper делает сам, пока вы строите (перекрёстки, переходы, стрелки, рельеф, выравнивание объектов)"));
+            egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| auto_switches(ui, ed));
         }
     }
 }
@@ -306,11 +354,11 @@ pub fn snap_controls_width(ui: &egui::Ui) -> f32 {
     (0..SNAP_UNITS).map(|i| snap_unit_width(ui, i)).sum::<f32>() + ui.spacing().item_spacing.x * 2.0
 }
 
-/// Grid and angle snapping and the Auto-... switches, in the status bar. When `room` is not
-/// enough for all of them the last ones go into a menu behind a "..." button instead of
-/// dropping out of the bar one after another as the window narrows.
+/// Grid and angle snapping, the minimum road radius, landing on surfaces and the Automation button, in the status
+/// bar. When `room` is not enough for all of them the last ones go into a menu behind a
+/// "..." button instead of dropping out of the bar one after another as the window narrows.
 pub fn snap_controls(ui: &mut egui::Ui, ed: &mut Editor, room: f32) {
-    ui.spacing_mut().interact_size.y = 16.0;
+    ui.spacing_mut().interact_size.y = 18.0;
     let more_w = 28.0 + ui.spacing().item_spacing.x;
     let full = snap_controls_width(ui);
     // (how many units fit; when not all, the "more" button takes some room too)
@@ -327,38 +375,51 @@ pub fn snap_controls(ui: &mut egui::Ui, ed: &mut Editor, room: f32) {
             shown += 1;
         }
     }
-    // (laid out right to left: the first units stay on the right)
-    for i in 0..2.min(shown) {
-        snap_unit(ui, ed, i);
+    // (laid out right to left: the first units stay on the right, Automation apart after them)
+    for i in 0..shown.min(SNAP_UNITS - 1) {
+        snap_unit(ui, ed, i, false);
     }
-    if shown > 2 {
+    if shown == SNAP_UNITS {
         ui.separator();
-        // the ruler's measurement, when there is room for it
-        if shown == SNAP_UNITS {
-            if let Some((a, b)) = ed.ruler_line() {
-                let d = b - a;
-                let flat = d.truncate().length();
-                let grade = if flat > 0.01 { format!("{:+.1} %", d.z / flat * 100.0) } else { "-".into() };
-                ui.label(RichText::new(format!("{:.2} m · Δh {:+.2} m · {grade}", flat, d.z)).small().monospace().color(theme::readable(Color32::from_rgb(255, 216, 51))));
-            }
-            if let Some((a, p)) = ed.ruler_measure() {
-                ui.label(RichText::new(format!("{} · {} {p:.1} m", crate::ruler_area::area_text(a), tr("perimeter", "периметр"))).small().monospace().color(Color32::from_rgb(255, 216, 51)));
-            }
-        }
-        for i in 2..shown {
-            snap_unit(ui, ed, i);
-        }
+        snap_unit(ui, ed, SNAP_UNITS - 1, false);
     }
     if shown < SNAP_UNITS {
         let r = ui.add(egui::Button::new(RichText::new("···").strong()).min_size(Vec2::new(28.0, 16.0)));
         let r = r.on_hover_text(tr("More switches: the window is too narrow for all of them", "Ещё переключатели: окно слишком узкое для всех"));
         egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-            ui.set_min_width(170.0);
-            // (a menu lays out top down: the units in the order of the bar)
-            for i in shown..SNAP_UNITS {
-                snap_unit(ui, ed, i);
-            }
+            // (a menu lays out top down: the switches in the order of the bar, then Automation's)
+            ui.horizontal(|ui| {
+                for i in (shown..SNAP_UNITS - 1).rev() {
+                    snap_unit(ui, ed, i, true);
+                }
+            });
+            ui.separator();
+            snap_unit(ui, ed, SNAP_UNITS - 1, true);
         });
+    }
+    // (the knife and the ruler are switched on from the toolbar, the Tools menu or their keys;
+    // while one is on, a click does something else than usual, so it says so here and a click
+    // switches it off)
+    if ed.cutting || ed.ruler.is_some() {
+        ui.separator();
+    }
+    if ed.cutting && chip(ui, true, Icon::Cut, tr("Knife", "Нож"), false).on_hover_text(knife_help()).clicked() {
+        ed.toggle_cutting();
+    }
+    if ed.ruler.is_some() && chip(ui, true, Icon::Straighten, tr("Ruler", "Линейка"), false).on_hover_text(ruler_help()).clicked() {
+        ed.toggle_ruler();
+    }
+    // the ruler's measurement, when there is room for it
+    if shown == SNAP_UNITS {
+        if let Some((a, b)) = ed.ruler_line() {
+            let d = b - a;
+            let flat = d.truncate().length();
+            let grade = if flat > 0.01 { format!("{:+.1} %", d.z / flat * 100.0) } else { "-".into() };
+            ui.label(RichText::new(format!("{:.2} m · Δh {:+.2} m · {grade}", flat, d.z)).small().monospace().color(theme::readable(Color32::from_rgb(255, 216, 51))));
+        }
+        if let Some((a, p)) = ed.ruler_measure() {
+            ui.label(RichText::new(format!("{} · {} {p:.1} m", crate::ruler_area::area_text(a), tr("perimeter", "периметр"))).small().monospace().color(Color32::from_rgb(255, 216, 51)));
+        }
     }
 }
 
@@ -924,7 +985,7 @@ fn parallel_inner(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library, k: TileKey,
     let key = egui::Id::new("parallel distance");
     let width = ed.doc.as_ref().and_then(|d| d.spline(k, id)).and_then(|s| lib.find(&s.file)).map(|a| (a.half_width as f64 * 2.0 * 2.0).round() / 2.0).unwrap_or(4.0).max(3.0);
     let mut dist: f64 = ui.data_mut(|d| *d.get_temp_mut_or_insert_with(key, || width));
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.add(egui::DragValue::new(&mut dist).speed(0.05).range(0.5..=200.0).max_decimals(2).suffix(" m"));
         if ui.button(icons::labelled(Icon::Left, tr("To the left", "Слева"))).clicked() {
             ed.parallel_copy(-dist);

@@ -129,28 +129,75 @@ impl MapgenUi {
                 });
             } else {
                 let c = &self.reader.cat;
-                ui.weak(format!("{} {} · {} {} · {}", c.buildings.len(), tr("building models", "моделей зданий"), c.trees.len(), tr("tree models", "моделей деревьев"), if c.asphalt.is_some() { tr("asphalt found", "асфальт найден") } else { tr("no asphalt texture", "нет текстуры асфальта") }));
+                let lamp = c.props.iter().any(|(k, _)| *k == mapgen::furniture::Prop::Lamp);
+                ui.weak(format!(
+                    "{} {} · {} {} · {} {} · {} {} · {}",
+                    c.buildings.len(),
+                    tr("building models", "моделей зданий"),
+                    c.trees.len(),
+                    tr("tree models", "моделей деревьев"),
+                    c.props.len(),
+                    tr("street furniture models", "моделей уличной мебели"),
+                    c.grounds.len(),
+                    tr("ground textures", "текстур земли"),
+                    if c.asphalt.is_some() { tr("asphalt found", "асфальт найден") } else { tr("no asphalt texture", "нет текстуры асфальта") }
+                ))
+                .on_hover_text(if lamp { tr("A street lamp model was found", "Найдена модель фонаря") } else { tr("No street lamp model: openMapper's own lamp is made", "Модели фонаря нет: будет сделан свой фонарь openMapper") });
             }
             ui.separator();
-            // 2. what to make
+            // 2. what to make, grouped by what a mapper thinks of
             ui.strong(tr("What to make", "Что строить"));
+            let has_lidar = lidar.exists();
             let o = &mut self.opt;
             let before = format!("{o:?}");
-            ui.horizontal_wrapped(|ui| {
-                ui.checkbox(&mut o.roads, tr("Roads and junctions", "Дороги и перекрёстки"));
-                ui.checkbox(&mut o.paths, tr("Footpaths", "Тротуары/дорожки"));
-                ui.checkbox(&mut o.buildings, tr("Buildings", "Здания"));
-                ui.checkbox(&mut o.vegetation, tr("Trees and woods", "Деревья и леса"));
-                ui.checkbox(&mut o.water, tr("Water", "Вода"));
-                ui.checkbox(&mut o.stops, tr("Stops", "Остановки"));
-                ui.add_enabled(lidar.exists(), egui::Checkbox::new(&mut o.terrain, tr("Ground from LiDAR", "Рельеф по LiDAR")));
+            egui::Grid::new("mapgen what").num_columns(2).spacing([18.0, 6.0]).striped(false).show(ui, |ui| {
+                // roads
+                ui.label(egui::RichText::new(tr("Roads", "Дороги")).strong());
+                ui.vertical(|ui| {
+                    ui.checkbox(&mut o.roads, tr("Roads and junctions", "Дороги и перекрёстки"));
+                    ui.add_enabled_ui(o.roads, |ui| {
+                        ui.checkbox(&mut o.paths, tr("Footpaths and cycleways", "Пешеходные и велодорожки"));
+                        ui.checkbox(&mut o.crossings, tr("Zebra crossings at junctions", "Пешеходные переходы на перекрёстках"));
+                    });
+                });
+                ui.end_row();
+                // the street
+                ui.label(egui::RichText::new(tr("Street", "Улица")).strong());
+                ui.vertical(|ui| {
+                    ui.checkbox(&mut o.lamps, tr("Street lamps", "Фонари")).on_hover_text(tr("Along every street at its kerb, both sides of wide and divided ones; OSM's own lamps where a street has them. Without a lamp model in the installation, openMapper's own lamp that lights up at night", "Вдоль каждой улицы у бордюра, на широких и разделённых — с обеих сторон; где в OSM есть свои фонари — по ним. Если в установке нет модели фонаря, ставится свой фонарь openMapper, который светит ночью"));
+                    ui.checkbox(&mut o.furniture, tr("Benches, bins, hydrants, bollards, post boxes", "Скамейки, урны, гидранты, столбики, почтовые ящики")).on_hover_text(tr("Where OSM has them, turned to the street; each with a fitting model of the installation", "Там, где они есть в OSM, повёрнутые к улице; для каждого — подходящая модель установки"));
+                    ui.checkbox(&mut o.barriers, tr("Fences and walls", "Заборы и стены")).on_hover_text(tr("Where OSM draws them, with the installation's fence and wall splines; cut where they would cross a road", "Там, где они нарисованы в OSM, сплайнами заборов и стен из установки; обрезаются там, где пересекли бы дорогу"));
+                    ui.checkbox(&mut o.stops, tr("Bus and tram stops", "Автобусные и трамвайные остановки"));
+                });
+                ui.end_row();
+                // buildings
+                ui.label(egui::RichText::new(tr("Buildings", "Здания")).strong());
+                ui.vertical(|ui| {
+                    ui.checkbox(&mut o.buildings, tr("Buildings from OSM footprints (with their parts)", "Здания по контурам OSM (с частями)"));
+                    ui.add_enabled_ui(o.buildings, |ui| {
+                        ui.checkbox(&mut o.make_buildings, tr("Make 3D buildings (heights, roof shapes)", "Строить 3D-здания (высоты, формы крыш)"));
+                        ui.add(egui::Slider::new(&mut o.model_fit, 0.0..=1.0).text(tr("library models where they fit", "модели библиотеки, где подходят"))).on_hover_text(tr("0: every building made from its footprint. Higher: a model of the installation is put where its size fits the footprint this well", "0 — все здания строятся по контурам. Больше — где модель установки подходит по размеру настолько, ставится она"));
+                    });
+                });
+                ui.end_row();
+                // nature
+                ui.label(egui::RichText::new(tr("Nature", "Природа")).strong());
+                ui.vertical(|ui| {
+                    ui.checkbox(&mut o.vegetation, tr("Woods, parks, tree rows, hedges", "Леса, парки, ряды деревьев, живые изгороди"));
+                    ui.add_enabled(o.vegetation, egui::Slider::new(&mut o.forest_density, 50.0..=1200.0).text(tr("trees a hectare in woods", "деревьев на гектар в лесу"))).on_hover_text(tr("Where LiDAR does not show the crowns themselves", "Там, где LiDAR не показывает сами кроны"));
+                    ui.checkbox(&mut o.street_trees, tr("Trees along residential streets", "Деревья вдоль жилых улиц")).on_hover_text(tr("In the verge behind the sidewalk, where there is room before the houses", "На газоне за тротуаром, где до домов есть место"));
+                    ui.checkbox(&mut o.ground, tr("Paint the ground by land use", "Красить землю по землепользованию")).on_hover_text(tr("Grass in parks and lawns, forest floor in woods, fields, sand, gravel by railways: with the installation's ground textures, each on its own layer", "Трава в парках и на газонах, лесная подстилка в лесах, поля, песок, щебень у путей — текстурами земли из установки, каждая на своём слое"));
+                    ui.checkbox(&mut o.water, tr("Water", "Вода"));
+                });
+                ui.end_row();
+                // the ground
+                ui.label(egui::RichText::new(tr("Terrain", "Рельеф")).strong());
+                ui.add_enabled(has_lidar, egui::Checkbox::new(&mut o.terrain, tr("Ground from LiDAR", "Рельеф по LiDAR"))).on_disabled_hover_text(tr("The map has no LiDAR surface (Map → LiDAR…)", "У карты нет поверхности LiDAR (Карта → LiDAR…)"));
+                ui.end_row();
             });
             ui.collapsing(tr("More", "Ещё"), |ui| {
                 ui.checkbox(&mut o.left_hand, tr("Left-hand traffic", "Левостороннее движение"));
-                ui.add(egui::Slider::new(&mut o.model_fit, 0.0..=1.0).text(tr("Use library models where they fit (0 = off, only made buildings)", "Брать модели из библиотеки, где подходят (0 = нет, только сгенерированные)")));
-                ui.checkbox(&mut o.make_buildings, tr("Make 3D buildings from OSM (untextured, for your own texturing)", "Генерировать 3D-здания по OSM (без текстур, под свои текстуры)"));
-                ui.add(egui::Slider::new(&mut o.forest_density, 50.0..=1200.0).text(tr("Trees a hectare in woods (without LiDAR)", "Деревьев на гектар в лесу (без LiDAR)")));
-                ui.add(egui::DragValue::new(&mut o.seed).prefix(tr("Variation ", "Вариант ")));
+                ui.add(egui::DragValue::new(&mut o.seed).prefix(tr("Variation ", "Вариант "))).on_hover_text(tr("The same variation gives the same map every time; another one picks other models and turns", "Один и тот же вариант даёт одну и ту же карту; другой — другие модели и повороты"));
             });
             if format!("{:?}", self.opt) != before {
                 // (what is shown is made with what is ticked)
@@ -175,7 +222,7 @@ impl MapgenUi {
                 }
             }
             if let Some(r) = &self.ready {
-                ui.label(r.plan.summary());
+                plan_table(ui, &r.plan);
                 if !r.plan.notes.is_empty() {
                     egui::CollapsingHeader::new(format!("{} ({})", tr("How it was read", "Как это прочитано"), r.plan.notes.len())).show(ui, |ui| {
                         egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
@@ -270,4 +317,38 @@ impl MapgenUi {
         self.ready = None;
         self.status = None;
     }
+}
+
+/// The plan, a row for each kind of thing in it.
+fn plan_table(ui: &mut egui::Ui, plan: &Plan) {
+    let (streets, divided) = plan.roads.as_ref().map(|r| (r.net.streets.len(), r.net.streets.iter().filter(|s| s.median > 0.0).count())).unwrap_or((0, 0));
+    let made = plan.buildings.iter().filter(|b| b.model.is_none()).count();
+    let mut rows: Vec<(&str, String)> = vec![
+        (tr("Roads", "Дороги"), format!("{streets} ({divided} {})", tr("divided", "с разделителем"))),
+        (tr("Crossings", "Переходы"), plan.junctions.crossings.len().to_string()),
+        (tr("Buildings", "Здания"), format!("{} ({made} {})", plan.buildings.len(), tr("made", "строится"))),
+        (tr("Trees", "Деревья"), plan.trees.len().to_string()),
+    ];
+    for k in mapgen::furniture::Prop::ALL {
+        let n = plan.props.iter().filter(|p| p.kind == k).count();
+        if n > 0 {
+            rows.push((k.label(), n.to_string()));
+        }
+    }
+    if !plan.ground.is_empty() {
+        let kinds: Vec<&str> = mapgen::ground::Ground::ALL.iter().filter(|g| plan.ground.iter().any(|a| a.kind == **g)).map(|g| g.label()).collect();
+        rows.push((tr("Ground", "Земля"), format!("{} ({})", plan.ground.len(), kinds.join(", "))));
+    }
+    if !plan.barriers.is_empty() {
+        rows.push((tr("Fences and walls", "Заборы и стены"), plan.barriers.len().to_string()));
+    }
+    rows.push((tr("Water", "Вода"), plan.water.len().to_string()));
+    rows.push((tr("Stops", "Остановки"), plan.stops.len().to_string()));
+    egui::Grid::new("mapgen plan").num_columns(2).spacing([18.0, 2.0]).striped(true).show(ui, |ui| {
+        for (k, v) in rows {
+            ui.label(egui::RichText::new(k).color(crate::theme::pal().text_dim));
+            ui.label(v);
+            ui.end_row();
+        }
+    });
 }

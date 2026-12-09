@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	walang braso ng junction na gawa ng
 The arm under the cursor:	Ang braso sa ilalim ng cursor:
 automatic, from the main road	awtomatiko, ayon sa pangunahing kalsada
 Point at a junction's arm: the tile of what it has now gets a tick	Ituro ang braso ng isang junction: matsetsekan ang tile ng nasa kanya ngayon
+Reload automatically	Awtomatikong i-reload
+Keys of other programs	Mga key ng ibang programa
+On the map	Nasa mapa
+Or choose what to do next:	O piliin ang susunod na gagawin:
+Draw roads, tracks and paths	Gumuhit ng kalsada, riles at daanan
+Place buildings, trees, signs and other objects	Maglagay ng gusali, puno, karatula at iba pang object
+Bus stops, start points, car parks and AI paths	Mga hintuan, simulang punto, paradahan at AI path
+Right of way, speed limits and other rules of the roads	Karapatan sa daan, limitasyon ng bilis at iba pang tuntunin sa kalsada
+Raise, lower and smooth the ground	Itaas, ibaba at pakinisin ang lupa
+Paint the ground with textures	Pintahan ang lupa ng mga texture
+Grow the map; water and imagery of a tile	Palakihin ang mapa; tubig at imahe ng isang tile
+Automation	Awtomasyon
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	Ang ginagawa ng openMapper nang kusa habang nagtatayo ka. Para lang sa itatayo mula ngayon; walang magbabago sa nariyan na
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	Awtomasyon: ang ginagawa ng openMapper nang kusa habang nagtatayo ka (mga junction, transisyon, switch, pagsunod sa lupa, pag-aayos ng mga object)
+A global.cfg from anywhere on the disk	Isang global.cfg mula saanman sa disk
+First steps	Mga unang hakbang
+Make a new map or open one	Gumawa ng bagong mapa o magbukas ng isa
+Draw the streets with Roads	Iguhit ang mga kalye gamit ang Mga kalsada
+Place buildings and trees with Objects	Maglagay ng gusali at puno gamit ang Mga object
+Add a start point and bus stops with Game logic	Magdagdag ng simulang punto at mga hintuan gamit ang Game logic
+Drive it in openOMSI with Test drive	Imaneho ito sa openOMSI gamit ang Test drive
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Sumusunod sa lupa ang itinatayo mo: kinukuha ng mga kalsada, path at track ang taas nito (naka-off: patag mula sa simula)

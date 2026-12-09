@@ -238,11 +238,36 @@ fn best_model<'a>(cat: &'a Catalogue, w: f64, d: f64, h: f64, known: bool, pick:
 /// The buildings of the plan.
 pub fn plan(ev: &Evidence, opt: &Options, cat: &Catalogue, corridors: &[(Vec<DVec2>, f64)]) -> Vec<BuildingPlan> {
     let mut out = Vec::new();
-    for a in ev.osm.areas.iter().filter(|a| !a.tag("building").is_empty() && a.tag("building") != "no") {
+    let is_part = |a: &super::osm::Area| !a.tag("building:part").is_empty() && a.tag("building:part") != "no";
+    // the parts of buildings (`building:part`: a tower, a dome, a lower wing, each of its own
+    // height and roof), as blosm builds them: a building its parts cover is made of its parts
+    // alone, its own outline left out
+    let parts: Vec<(Vec<DVec2>, DVec2, f64)> = ev
+        .osm
+        .areas
+        .iter()
+        .filter(|a| is_part(a))
+        .flat_map(|a| a.outer.iter().map(|r| r.iter().map(|p| ev.world(*p)).collect::<Vec<DVec2>>()))
+        .filter(|r| r.len() >= 3)
+        .map(|r| {
+            let c = r.iter().copied().sum::<DVec2>() / r.len() as f64;
+            let ar = area(&r).abs();
+            (r, c, ar)
+        })
+        .collect();
+    let covered = |poly: &[DVec2]| {
+        let total = area(poly).abs();
+        let by_parts: f64 = parts.iter().filter(|(_, c, _)| inside(poly, *c)).map(|p| p.2).sum();
+        total > 0.0 && by_parts >= total * 0.5
+    };
+    // (a part takes its building's kind and colours where it has none of its own)
+    let parent_of = |c: DVec2| ev.osm.areas.iter().find(|b| !b.tag("building").is_empty() && b.tag("building") != "no" && b.outer.iter().any(|r| inside(&r.iter().map(|p| ev.world(*p)).collect::<Vec<_>>(), c)));
+    for a in ev.osm.areas.iter().filter(|a| (!a.tag("building").is_empty() && a.tag("building") != "no") || is_part(a)) {
         // (parts underground or a roof over a petrol station's pumps stand on nothing here)
         if matches!(a.tag("location"), "underground") || num(a.tag("layer")).is_some_and(|l| l < 0.0) {
             continue;
         }
+        let part = is_part(a) && (a.tag("building").is_empty() || a.tag("building") == "no");
         let holes: Vec<Vec<DVec2>> = a.inner.iter().map(|r| r.iter().map(|p| ev.world(*p)).collect()).collect();
         for ring in &a.outer {
             let mut poly: Vec<DVec2> = ring.iter().map(|p| ev.world(*p)).collect();
@@ -260,11 +285,20 @@ pub fn plan(ev: &Evidence, opt: &Options, cat: &Catalogue, corridors: &[(Vec<DVe
             if !ev.inside(c) {
                 continue;
             }
+            if !part && !parts.is_empty() && covered(&poly) {
+                continue;
+            }
+            let parent = if part { parent_of(c) } else { None };
+            let tag = |k: &str| -> String {
+                let own = a.tag(k);
+                if !own.is_empty() || !part { own.to_string() } else { parent.map(|b| b.tag(k).to_string()).unwrap_or_default() }
+            };
+            let kind = if part && matches!(a.tag("building:part"), "yes" | "") { tag("building") } else if part { a.tag("building:part").to_string() } else { a.tag("building").to_string() };
             // (one standing in a road's way is a mapping error or a bridge's roof)
             if corridors.iter().any(|(ax, half)| ax.windows(2).any(|w| roads::dist_to_segment(c, w[0], w[1]) < half * 0.8)) {
                 continue;
             }
-            let usage = usage_of(a.tag("building"), a.tag("amenity"), a.tag("shop"));
+            let usage = usage_of(&kind, &tag("amenity"), &tag("shop"));
             let (uh, ul) = usual_height(usage, ar);
             let levels_tag = num(a.tag("building:levels")).map(|l| l.round() as u32);
             let roof_levels = num(a.tag("roof:levels")).unwrap_or(0.0);
@@ -279,6 +313,8 @@ pub fn plan(ev: &Evidence, opt: &Options, cat: &Catalogue, corridors: &[(Vec<DVe
             };
             let roof = match Roof::from_osm(roof_tag) {
                 Some(r) => r,
+                // (a part says its roof where it has one: else it is flat, as blosm makes it)
+                _ if part => Roof::Flat,
                 // (a ridge a LiDAR scan saw, else the kind's usual roof)
                 _ if roof_h > 1.5 => Roof::Gabled,
                 _ => match usage {
@@ -298,7 +334,7 @@ pub fn plan(ev: &Evidence, opt: &Options, cat: &Catalogue, corridors: &[(Vec<DVe
             let (fc, w, d) = crate::osm_buildings::footprint(&poly, heading);
             // a catalogue model where one fits well (and the footprint is a plain block: an L or a
             // courtyard is made, a box would stick out of it)
-            let blocky = ar / (w * d).max(1.0) > 0.8 && holes.is_empty();
+            let blocky = ar / (w * d).max(1.0) > 0.8 && holes.is_empty() && !part;
             let pick = chance(a.id, opt.seed, 1);
             let model = if blocky && opt.model_fit > 0.0 {
                 best_model(cat, w, d, total, from != HeightFrom::Usual, pick).filter(|(_, e)| *e <= opt.model_fit).map(|(m, _)| Placed { rel: m.rel.clone(), at: fc - roads::right(heading) * m.centre.x - roads::dir(heading) * m.centre.y, heading })
@@ -320,12 +356,12 @@ pub fn plan(ev: &Evidence, opt: &Options, cat: &Catalogue, corridors: &[(Vec<DVe
                 roof,
                 heading,
                 model,
-                wall_colour: colour(a.tag("building:colour")),
-                roof_colour: colour(a.tag("roof:colour")),
+                wall_colour: colour(&tag("building:colour")),
+                roof_colour: colour(&tag("roof:colour")),
                 min_height: num(a.tag("min_height")).or_else(|| num(a.tag("building:min_level")).map(|l| l * 3.0)).unwrap_or(0.0).min(height - 0.5).max(0.0),
                 roof_direction: direction(a.tag("roof:direction")),
                 roof_across: a.tag("roof:orientation") == "across",
-                roof_material: a.tag("roof:material").to_string(),
+                roof_material: tag("roof:material"),
             });
         }
     }

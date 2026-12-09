@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	ที่นี่ไม่มี�
 The arm under the cursor:	ขาทางแยกใต้เคอร์เซอร์:
 automatic, from the main road	อัตโนมัติ ตามถนนสายหลัก
 Point at a junction's arm: the tile of what it has now gets a tick	ชี้ไปที่ขาทางแยก: ช่องของสิ่งที่มันมีอยู่ตอนนี้จะได้เครื่องหมายถูก
+Reload automatically	โหลดใหม่อัตโนมัติ
+Keys of other programs	ปุ่มลัดของโปรแกรมอื่น
+On the map	บนแผนที่
+Or choose what to do next:	หรือเลือกสิ่งที่จะทำต่อไป:
+Draw roads, tracks and paths	วาดถนน ราง และทางเดิน
+Place buildings, trees, signs and other objects	วางอาคาร ต้นไม้ ป้าย และวัตถุอื่น
+Bus stops, start points, car parks and AI paths	ป้ายรถเมล์ จุดเริ่มต้น ที่จอดรถ และเส้นทาง AI
+Right of way, speed limits and other rules of the roads	สิทธิ์ทาง จำกัดความเร็ว และกฎอื่นของถนน
+Raise, lower and smooth the ground	ยก ลด และปรับพื้นให้เรียบ
+Paint the ground with textures	ระบายพื้นด้วยเท็กซ์เจอร์
+Grow the map; water and imagery of a tile	ขยายแผนที่ น้ำและภาพถ่ายของไทล์
+Automation	ระบบอัตโนมัติ
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	สิ่งที่ openMapper ทำเองขณะคุณสร้าง ใช้กับสิ่งที่สร้างต่อจากนี้เท่านั้น สิ่งที่มีอยู่แล้วไม่เปลี่ยน
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	ระบบอัตโนมัติ: สิ่งที่ openMapper ทำเองขณะคุณสร้าง (ทางแยก ช่วงเปลี่ยนความกว้าง ประแจราง การตามพื้น การจัดแนววัตถุ)
+A global.cfg from anywhere on the disk	global.cfg จากที่ใดก็ได้บนดิสก์
+First steps	ขั้นตอนแรก
+Make a new map or open one	สร้างแผนที่ใหม่หรือเปิดแผนที่
+Draw the streets with Roads	วาดถนนด้วยเครื่องมือ ถนน
+Place buildings and trees with Objects	วางอาคารและต้นไม้ด้วยเครื่องมือ วัตถุ
+Add a start point and bus stops with Game logic	เพิ่มจุดเริ่มต้นและป้ายรถเมล์ด้วย ตรรกะเกม
+Drive it in openOMSI with Test drive	ขับในแผนที่ใน openOMSI ด้วย ทดลองขับ
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	สิ่งที่สร้างตามพื้นดิน: ถนน ทางเดิน และรางใช้ความสูงของพื้น (ปิด: วิ่งระดับเดียวจากจุดเริ่ม)

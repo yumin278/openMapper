@@ -564,12 +564,14 @@ impl Renderer {
         for h in &self.signal_heads {
             // (a head Omsi.exe cannot link to a crossing - no `[varparent]`, one that leads
             // nowhere, a light with no phases - shows phase 0: red, as the game leaves it)
-            let state = match &h.program {
-                Some(p) => match p.lights.get(h.light) {
+            let played = extras.signal_preview.as_ref().filter(|(id, _)| h.parent == Some(*id)).and_then(|(_, s)| s.get(h.light).copied());
+            let state = match (played, &h.program) {
+                (Some(s), _) => s,
+                (None, Some(p)) => match p.lights.get(h.light) {
                     Some(light) if !light.phases.is_empty() => traffic_lights::state_at(&light.phases, p.cycle, self.time),
                     _ => traffic_lights::UNLINKED_STATE,
                 },
-                None => traffic_lights::UNLINKED_STATE,
+                (None, None) => traffic_lights::UNLINKED_STATE,
             };
             let lit = traffic_lights::Lit::of_state(state);
             if lit.is_dark() {

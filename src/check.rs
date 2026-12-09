@@ -133,6 +133,10 @@ pub enum Kind {
     ParkingSpace,
     ParkingList,
     SignalConflict,
+    RailEnd,
+    SwitchBranch,
+    SwitchData,
+    BranchNoSwitch,
 }
 
 impl Kind {
@@ -171,6 +175,7 @@ impl Kind {
             Kind::ParkingSpace => crate::parking_check::space_label(),
             Kind::ParkingList => crate::parking_check::list_label(),
             Kind::SignalConflict => tr("Traffic light conflicts", "Конфликты светофоров"),
+            Kind::RailEnd | Kind::SwitchBranch | Kind::SwitchData | Kind::BranchNoSwitch => crate::rail_check::label(self),
         }
     }
 
@@ -207,6 +212,7 @@ impl Kind {
             Kind::LanesNowhere => tr("The lanes through one of openMapper's junctions are chosen by hand, and a lane coming in leads on to no lane going out: the traffic on it stops dead at the junction. Select the junction and join the lane to a lane going out under \"Lanes through the junction\", or reset them to automatic.", "Полосы через перекрёсток openMapper выбраны вручную, и полоса въезда не ведёт ни к одной полосе выезда: движение по ней встаёт на перекрёстке. Выделите перекрёсток и соедините полосу с полосой выезда в разделе «Полосы через перекрёсток» или сбросьте их на автоматически."),
             Kind::ParkingSpace => crate::parking_check::space_help(),
             Kind::ParkingList => crate::parking_check::list_help(),
+            Kind::RailEnd | Kind::SwitchBranch | Kind::SwitchData | Kind::BranchNoSwitch => crate::rail_check::help(self),
             Kind::SignalConflict => tr("A crossing's light program lets streams that cross go at the same time, leaves too little time between one stream's green and a crossing one's, or never lets a stream go. Select the junction and look at its signal plan, or open the crossing in the crossing editor: its timeline marks where.", "Программа светофора перекрёстка пускает пересекающиеся потоки одновременно, оставляет слишком мало времени между зелёным одного потока и пересекающего его или никогда не пускает поток. Выделите перекрёсток и посмотрите его план регулирования или откройте его в редакторе перекрёстков: временная диаграмма покажет где."),
             Kind::TrolleyWire => tr("openOMSI makes a switch only where exactly three spans of the overhead wire meet, and a switch set where none meet any more is left out; a span in a section the network lacks has no substation. Open Map > Trolleybus wire to put it right.", "openOMSI делает стрелку только там, где сходятся ровно три пролёта контактной сети, а стрелку там, где они больше не сходятся, пропускает; пролёт в секции, которой нет в сети, остаётся без подстанции. Откройте Карта > Контактная сеть троллейбуса, чтобы исправить."),
             Kind::SignalRouteBroken => tr("A signal route names a signal or track pieces no longer on the map: the signal may never clear. Open Map > Signal routes and take the track again, or delete the route.", "Маршрут сигнала указывает сигнал или участки пути, которых больше нет на карте: сигнал может так и не открыться. Откройте Карта > Маршруты сигналов и возьмите пути заново или удалите маршрут."),
@@ -237,8 +243,10 @@ struct Snapshot {
     var_links: Vec<(TileKey, i64, DVec2, i64)>,
     /// Every object's IDCode, the chrono scenarios' too.
     object_ids: HashSet<i64>,
-    /// The map for the timetable's checks (routes are found on it).
+    /// The map for the timetable's and the rails' checks (routes are found on it).
     tt_doc: Option<Document>,
+    /// The map has tracks (their ends and switches are checked).
+    rail: bool,
     /// The bus stops, with the tile each is on.
     stops: Vec<(TileKey, crate::stops::Found)>,
     /// Rows the game does not draw (their first object before their own spline): tile,
@@ -334,6 +342,7 @@ fn snapshot(doc: &Document, lib: &Library) -> Snapshot {
         }
     }
     let present: HashSet<TileKey> = doc.tiles.keys().copied().collect();
+    let rail = doc.tiles.values().any(|t| t.tile.splines.iter().any(|s| !s.deleted && lib.find(&s.file).map(|a| a.lanes.2 > 0).unwrap_or(false)));
     let listed_missing = doc.global.tiles.iter().filter(|t| !present.contains(&(t.x, t.y))).map(|t| (t.x, t.y, t.file.clone())).collect();
     let src = doc.source.clone().unwrap_or_else(|| doc.dir.clone());
     let no_terrain = doc.tiles.keys().copied().filter(|k| !src.join(format!("tile_{}_{}.map.terrain", k.0, k.1)).is_file() && !doc.tiles[k].dirty).collect();
@@ -377,12 +386,13 @@ fn snapshot(doc: &Document, lib: &Library) -> Snapshot {
             })
             .collect(),
         parking: crate::parking_check::input(doc, lib),
-        tt_doc: (!doc.timetable.lines.is_empty() || !doc.timetable.trips.is_empty() || !doc.traffic.veh_groups.is_empty()).then(|| doc.for_reading()),
+        tt_doc: (rail || !doc.timetable.lines.is_empty() || !doc.timetable.trips.is_empty() || !doc.traffic.veh_groups.is_empty()).then(|| doc.for_reading()),
+        rail,
     }
 }
 
 /// A content file (relative to the roots) that is there.
-fn find_file(rel: &str, roots: &[PathBuf]) -> Option<PathBuf> {
+pub(crate) fn find_file(rel: &str, roots: &[PathBuf]) -> Option<PathBuf> {
     if rel.trim().is_empty() {
         return None;
     }
@@ -492,7 +502,7 @@ impl Grid {
 }
 
 /// How many issues of one kind are listed (the rest are counted).
-const LIST: usize = 300;
+pub(crate) const LIST: usize = 300;
 
 fn run(s: Snapshot, roots: Vec<PathBuf>) -> Vec<Issue> {
     let mut out: Vec<Issue> = Vec::new();
@@ -740,6 +750,9 @@ fn run(s: Snapshot, roots: Vec<PathBuf>) -> Vec<Issue> {
 
     if let Some(d) = &s.tt_doc {
         timetable_issues(d, &roots, &mut out);
+        if s.rail {
+            crate::rail_check::issues(d, &roots, &mut out);
+        }
     }
     crate::parking_check::issues(&s.parking, &roots, &mut out);
 
@@ -1499,7 +1512,7 @@ mod tests {
     fn snap(splines: Vec<SplineRec>) -> Snapshot {
         let mut kinds = HashMap::new();
         kinds.insert("splines\\road.sli".to_string(), KindRec { cat: Category::Roads, half_width: 4.0, bus_stop: false, lanes: true, abs_height: false, lamp: false, light_head: false });
-        Snapshot { objects: Vec::new(), splines, chrono_lanes: Vec::new(), kinds, entries: Vec::new(), next_id: 100, listed_missing: Vec::new(), no_terrain: Vec::new(), unlit: HashSet::new(), ground: Vec::new(), map_dir: PathBuf::new(), tiles: HashSet::new(), parents: HashSet::new(), var_links: Vec::new(), object_ids: HashSet::new(), tt_doc: None, stops: Vec::new(), refused_rows: Vec::new(), parking: Default::default() }
+        Snapshot { objects: Vec::new(), splines, chrono_lanes: Vec::new(), kinds, entries: Vec::new(), next_id: 100, listed_missing: Vec::new(), no_terrain: Vec::new(), unlit: HashSet::new(), ground: Vec::new(), map_dir: PathBuf::new(), tiles: HashSet::new(), parents: HashSet::new(), var_links: Vec::new(), object_ids: HashSet::new(), tt_doc: None, rail: false, stops: Vec::new(), refused_rows: Vec::new(), parking: Default::default() }
     }
 
     #[test]

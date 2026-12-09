@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	ここには openMapper が作っ�
 The arm under the cursor:	カーソル下の流入路：
 automatic, from the main road	自動（主道路から）
 Point at a junction's arm: the tile of what it has now gets a tick	交差点の流入路を指すと、今の設定のタイルにチェックが付きます
+Reload automatically	自動再読み込み
+Keys of other programs	他のプログラムのキー
+On the map	マップ上
+Or choose what to do next:	または次にすることを選びます:
+Draw roads, tracks and paths	道路・線路・小道を描く
+Place buildings, trees, signs and other objects	建物・木・標識などのオブジェクトを置く
+Bus stops, start points, car parks and AI paths	バス停・開始地点・駐車場・AI経路
+Right of way, speed limits and other rules of the roads	優先・制限速度など道路の規則
+Raise, lower and smooth the ground	地面を上げる・下げる・ならす
+Paint the ground with textures	地面をテクスチャで塗る
+Grow the map; water and imagery of a tile	マップを広げる・タイルの水と航空写真
+Automation	自動化
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	作るときに openMapper が自動で行うこと。これから作るものだけに働き、既にあるものは変わりません
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	自動化: 作るときに openMapper が自動で行うこと（交差点、幅の移行、分岐器、地形に沿わせる、オブジェクトの整列）
+A global.cfg from anywhere on the disk	ディスク上の任意の場所の global.cfg
+First steps	はじめの一歩
+Make a new map or open one	新しいマップを作るか、開きます
+Draw the streets with Roads	「道路」で通りを描きます
+Place buildings and trees with Objects	「オブジェクト」で建物や木を置きます
+Add a start point and bus stops with Game logic	「ゲームロジック」で開始地点とバス停を加えます
+Drive it in openOMSI with Test drive	「テスト走行」で openOMSI で走らせます
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	作成するものが地面に追従します：道路、経路、線路が地面の高さを取ります（オフ：始点から水平）

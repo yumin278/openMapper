@@ -2253,6 +2253,18 @@ impl Editor {
         t.touch_content();
     }
 
+    /// Where along its texture a spline starts (m): its pictures slid along it.
+    pub fn set_spline_tex_offset(&mut self, k: TileKey, id: i64, offset: f64) {
+        self.begin_panel_step(tr("Edit road", "Изменение дороги"));
+        let Some(doc) = self.doc.as_mut() else { return };
+        selection::touch_spline(&mut self.history, doc, k, id);
+        let Some(t) = doc.tiles.get_mut(&k) else { return };
+        if let Some(s) = t.tile.splines.iter_mut().find(|s| s.id == id && !s.deleted) {
+            s.tex_offset = offset;
+        }
+        t.touch_content();
+    }
+
     /// Turn one end of a road so it runs at `heading` (degrees, clockwise from north). The end
     /// stays where it is and the road bends to it. The pieces linked on after that end turn
     /// with it and keep their own length and radius. Each move of the number is fitted from

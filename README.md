@@ -38,9 +38,9 @@ page, built by GitHub Actions for each system and processor:
 
 | Platform | Intel / AMD (x64) | ARM64 |
 | --- | --- | --- |
-| Windows 10 / 11 | `openMapper-0.3.9-windows-x64-setup.exe` or `-windows-x64.zip` | `openMapper-0.3.9-windows-arm64-setup.exe` or `-windows-arm64.zip` |
-| macOS 11 or newer | `openMapper-0.3.9-macos-x64.dmg` or `-macos-x64.zip` | `openMapper-0.3.9-macos-arm64.dmg` or `-macos-arm64.zip` (Apple silicon) |
-| Linux | `openMapper-0.3.9-linux-x64.tar.gz` | `openMapper-0.3.9-linux-arm64.tar.gz` |
+| Windows 10 / 11 | `openMapper-0.3.11-windows-x64-setup.exe` or `-windows-x64.zip` | `openMapper-0.3.11-windows-arm64-setup.exe` or `-windows-arm64.zip` |
+| macOS 11 or newer | `openMapper-0.3.11-macos-x64.dmg` or `-macos-x64.zip` | `openMapper-0.3.11-macos-arm64.dmg` or `-macos-arm64.zip` (Apple silicon) |
+| Linux | `openMapper-0.3.11-linux-x64.tar.gz` | `openMapper-0.3.11-linux-arm64.tar.gz` |
 
 * **Windows:** run the `-setup.exe`: it installs for you alone (no administrator rights), adds
   a Start menu entry and a desktop shortcut, and `Settings > Apps` removes it again. Or unpack the zip
@@ -80,8 +80,9 @@ Rust, written from scratch for openOMSI:
   properties on the right), status bar with help and cursor coordinates;
 * icons are Google's [Material Symbols](https://fonts.google.com/icons) (Apache 2.0), stored in
   the repository: the full font is in `assets/fonts`, and the binary embeds a ~10 KB subset of
-  the icons it uses (`tools/subset-icons.py`, add a name there to get a new icon). Nothing is
-  downloaded at run time;
+  the icons it uses (`tools/subset-icons.py`, add a name there to get a new icon). The interface
+  text is set in [Inter](https://rsms.me/inter/), a subset of the variable font in `assets/fonts`
+  at its text size (`tools/subset-inter.py`). Nothing is downloaded at run time;
 * reading and building content uses openOMSI's own crates: `omsi-map` (global.cfg, tiles,
   terrain), `omsi-scenery` (.sco/.sli), `omsi-model`, `omsi-o3d`, `omsi-geometry` (spline
   meshes exactly as in the game), `omsi-texture` (DDS/BMP/TGA, PBR), `omsi-cfg` (paths, VFS).
@@ -123,6 +124,6 @@ questions go to [Issues](https://github.com/turbo-devv/openMapper/issues).
 [GNU AGPL v3 only](LICENSE) (`AGPL-3.0-only`), matching openOMSI.
 Copyright (c) 2026 openOMSI contributors. Files carrying their own license notices retain those licenses.
 
-The logo is set in [Inter](https://rsms.me/inter/) (SIL Open Font License, in
+The logo and the interface are set in [Inter](https://rsms.me/inter/) (SIL Open Font License, in
 `assets/fonts`); the icons are Google's [Material Symbols](https://fonts.google.com/icons)
 (Apache 2.0).

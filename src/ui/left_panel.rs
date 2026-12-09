@@ -118,10 +118,6 @@ fn tool_body(
         Tool::Roads => catalogue(ui, st, ed, lib, thumbs, wanted, Kind::Spline, actions),
         Tool::Objects => {
             above_list(ui, "objects above list", |ui| {
-                if ed.selection().iter().any(|s| matches!(s, Sel::Object(..))) {
-                    snap_buttons_for(ui, ed);
-                    ui.add_space(4.0);
-                }
                 // (custom shapes in sight, not folded away with the primitives)
                 crate::ui_shape::makers(ui, actions);
                 ui.add_space(4.0);
@@ -178,7 +174,7 @@ fn tool_body(
                 ed.toast(format!("{} {added}", tr("Tiles added:", "Тайлов добавлено:")));
             }
             let marked = ed.tile_marks.len();
-            if ui.button(icons::labelled(Icon::UploadFile, tr("Export objects and splines as OBJ…", "Экспорт объектов и сплайнов в OBJ…"))).on_hover_text(tr("Click a tile, Shift+click to add more. Writes every object, road and row of objects on those tiles into one OBJ for Blender.", "Клик по тайлу, Shift+клик добавляет ещё. Все объекты, дороги и ряды объектов этих тайлов пишутся в один OBJ для Blender.")).clicked() {
+            if ui.button(icons::labelled(Icon::UploadFile, tr("Export tiles as OBJ or DirectX .x…", "Экспорт тайлов в OBJ или DirectX .x…"))).on_hover_text(tr("Click a tile, Shift+click to add more. Writes the ground and every object, road and row of objects on those tiles into one OBJ for Blender, or one DirectX .x (choose the type in the file dialog).", "Клик по тайлу, Shift+клик добавляет ещё. Земля и все объекты, дороги и ряды объектов этих тайлов пишутся в один OBJ для Blender или один DirectX .x (тип выбирается в окне сохранения).")).clicked() {
                 actions.push(Action::ExportTiles);
             }
             if marked > 0 {
@@ -188,13 +184,15 @@ fn tool_body(
             crate::ui_geo::tiles_panel(ui, &mut st.geo);
         }),
         Tool::Select => {
-            // Tools, map objects, and the road catalogue without arming drawing.
+            // (tabs: the tools, everything on the map by folder - named apart from the Objects
+            // tool, which places new ones - and the road catalogue, which picks a road type
+            // without arming drawing)
             ui.horizontal(|ui| {
                 if ui.add(egui::Button::new(icons::labelled(Icon::Select, tr("Tools", "Инструменты"))).selected(!st.outliner.open && !st.road_catalogue).min_size(Vec2::new(0.0, 26.0))).clicked() {
                     st.outliner.open = false;
                     st.road_catalogue = false;
                 }
-                if ui.add(egui::Button::new(icons::labelled(Icon::Layers, tr("Objects", "Объекты"))).selected(st.outliner.open).min_size(Vec2::new(0.0, 26.0))).on_hover_text(tr("Everything on the map, grouped by the folders its files lie in", "Всё, что есть на карте, по папкам файлов")).clicked() {
+                if ui.add(egui::Button::new(icons::labelled(Icon::Layers, tr("On the map", "На карте"))).selected(st.outliner.open).min_size(Vec2::new(0.0, 26.0))).on_hover_text(tr("Everything on the map, grouped by the folders its files lie in", "Всё, что есть на карте, по папкам файлов")).clicked() {
                     st.outliner.open = true;
                     st.road_catalogue = false;
                 }
@@ -213,13 +211,12 @@ fn tool_body(
             }
             scrolled(ui, "select scroll", |ui| {
                 ui.label(RichText::new(tr("Click an object or a road in the view to see and change it on the right.", "Кликните объект или дорогу в окне вида: свойства появятся справа.")).color(pal().text_dim));
-                ui.add_space(8.0);
-                if ed.selection().iter().any(|s| matches!(s, Sel::Object(..))) {
-                    snap_buttons_for(ui, ed);
-                    ui.add_space(8.0);
-                }
+                ui.add_space(10.0);
+                ui.label(RichText::new(tr("Or choose what to do next:", "Или выберите, что делать дальше:")).small().color(pal().text_dim));
+                ui.add_space(2.0);
                 for t in Tool::ALL.iter().skip(1) {
-                    if ui.add(egui::Button::new(icons::labelled(t.icon(), t.label())).shortcut_text(crate::controls::key_text(tool_cmd(*t))).min_size(Vec2::new(ui.available_width(), 24.0))).clicked() {
+                    if tool_row(ui, *t).clicked() {
+                        // (Roads opens the road catalogue: a type is picked before drawing)
                         if *t == Tool::Roads { show_road_catalogue(st, ed); } else { ed.set_tool(*t); }
                     }
                 }
@@ -234,6 +231,46 @@ pub(crate) fn show_road_catalogue(st: &mut UiState, ed: &mut Editor) {
     st.road_catalogue = true;
     st.outliner.open = false;
     ed.road_pick_active = true;
+}
+
+/// What a tool is for, in a few words (the Select panel's list; its hint says how to use it).
+fn tool_about(t: Tool) -> &'static str {
+    match t {
+        Tool::Select => "",
+        Tool::Roads => tr("Draw roads, tracks and paths", "Рисовать дороги, рельсы и тропы"),
+        Tool::Objects => tr("Place buildings, trees, signs and other objects", "Ставить здания, деревья, знаки и другие объекты"),
+        Tool::Logic => tr("Bus stops, start points, car parks and AI paths", "Остановки, точки старта, парковки и пути ИИ"),
+        Tool::Traffic => tr("Right of way, speed limits and other rules of the roads", "Приоритет, ограничения скорости и другие правила дорог"),
+        Tool::Terrain => tr("Raise, lower and smooth the ground", "Поднимать, опускать и сглаживать землю"),
+        Tool::Paint => tr("Paint the ground with textures", "Красить землю текстурами"),
+        Tool::Tiles => tr("Grow the map; water and imagery of a tile", "Расширять карту; вода и снимки тайла"),
+    }
+}
+
+/// A tool in the Select panel's list: its icon, its name and what it is for, its key on the
+/// right as a key cap (a bare digit there read as a count of something), its hint on hover.
+fn tool_row(ui: &mut egui::Ui, t: Tool) -> egui::Response {
+    let w = ui.available_width();
+    let key = crate::controls::key_text(tool_cmd(t));
+    let cap_w = if key.is_empty() { 0.0 } else { key_cap_width(ui, &key) + 8.0 };
+    let name = ui.painter().layout_no_wrap(t.label().to_string(), egui::FontId::proportional(13.0), Color32::PLACEHOLDER);
+    let about = ui.painter().layout(tool_about(t).to_string(), egui::FontId::proportional(11.0), Color32::PLACEHOLDER, (w - 38.0 - cap_w).max(60.0));
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 7.0 + name.size().y + 1.0 + about.size().y + 7.0), Sense::click());
+    let p = pal();
+    let painter = ui.painter();
+    if resp.hovered() {
+        painter.rect_filled(rect, CornerRadius::same(4), p.hover);
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    let top = rect.top() + 7.0;
+    icons::paint(painter, t.icon(), egui::pos2(rect.left() + 17.0, top + name.size().y * 0.5), 20.0, if resp.hovered() { p.accent } else { p.text });
+    let name_h = name.size().y;
+    painter.galley(egui::pos2(rect.left() + 36.0, top), name, p.text_strong);
+    painter.galley(egui::pos2(rect.left() + 36.0, top + name_h + 1.0), about, p.text_dim);
+    if !key.is_empty() {
+        key_cap(painter, egui::pos2(rect.right() - 6.0, top + name_h * 0.5), &key);
+    }
+    resp.on_hover_text(t.hint())
 }
 
 pub(super) fn catalogue(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, lib: &Library, thumbs: &HashMap<String, Option<Thumb>>, wanted: &mut Vec<(String, bool)>, kind: Kind, actions: &mut Vec<Action>) {
@@ -655,26 +692,29 @@ pub(super) fn brush_grid(ui: &mut egui::Ui, ed: &mut Editor) {
 }
 
 pub(super) fn terrain_panel(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, actions: &mut Vec<Action>) {
+    // what each mode does: under the mouse in the status bar, and the chosen one's under the list
+    let mode_help = |m: TerrainMode| match m {
+        TerrainMode::Flatten => tr("Levels the ground to the height where you start dragging", "Выравнивает землю до высоты точки начала"),
+        TerrainMode::Smooth => tr("Softens bumps and edges", "Смягчает неровности и края"),
+        TerrainMode::Raise => tr("Raises the ground under the brush", "Поднимает землю под кистью"),
+        TerrainMode::Lower => tr("Lowers the ground under the brush", "Опускает землю под кистью"),
+        TerrainMode::Roughen => tr("Gives flat ground the rolls and dips of a natural field; hold longer for more", "Придаёт ровной земле бугры и впадины, как в поле; держите дольше: сильнее"),
+        TerrainMode::Water => tr("Paint a lake or a river: the ground is dug to a bed under the water's level (where you start the stroke, or the tile's water) and the tile gets water at that level. Water in OMSI is one level for a whole tile: another low place on the same tile shows it too", "Рисуйте озеро или реку: земля копается до дна под уровнем воды (там, где начали мазок, или водой тайла), и тайл получает воду на этом уровне. Вода в OMSI одного уровня на весь тайл: другое низкое место на том же тайле тоже её покажет"),
+        TerrainMode::Ramp => tr("Click where it starts, then where it ends: the ground between becomes one even slope as wide as the brush (an embankment, a ramp, a level bed)", "Клик в начале, затем в конце: земля между ними станет ровным склоном шириной с кисть (насыпь, пандус, ровное полотно)"),
+        TerrainMode::AlongSpline => tr("Click a spline: the ground under it, as wide as the brush either side, is brought to the spline's height, and the pieces joined to it come with it", "Клик по сплайну: земля под ним, шириной с кисть в обе стороны, приводится к его высоте, и соединённые с ним куски тоже"),
+        TerrainMode::SlopeLimit | TerrainMode::Stamp | TerrainMode::FromObjects => super::terrain_more::mode_help(m).unwrap_or_default(),
+        TerrainMode::ToSurface => tr("Drag the brush: where an object or a spline covers the ground, it is brought to just under the lowest of them. Ground that was higher is lowered, so it never stands above them. A place with neither, and everything outside the brush, stays as it is.", "Проведите кисть: где объект или сплайн закрывает землю, она становится чуть ниже самого низкого из них. Более высокая земля опускается и не выступает над ними. Где их нет, и за пределами кисти, земля не меняется."),
+    };
     ui.label(RichText::new(tr("Mode", "Режим")).strong());
     for m in TerrainMode::ALL {
         let r = ui.add(egui::Button::new(icons::labelled(m.icon(), m.label())).selected(ed.terrain_mode == m).min_size(Vec2::new(ui.available_width(), 24.0)));
         if r.clicked() {
             ed.terrain_mode = m;
         }
-        let h = match m {
-            TerrainMode::Flatten => tr("Levels the ground to the height where you start dragging", "Выравнивает землю до высоты точки начала"),
-            TerrainMode::Smooth => tr("Softens bumps and edges", "Смягчает неровности и края"),
-            TerrainMode::Raise => tr("Raises the ground under the brush", "Поднимает землю под кистью"),
-            TerrainMode::Lower => tr("Lowers the ground under the brush", "Опускает землю под кистью"),
-            TerrainMode::Roughen => tr("Gives flat ground the rolls and dips of a natural field; hold longer for more", "Придаёт ровной земле бугры и впадины, как в поле; держите дольше: сильнее"),
-            TerrainMode::Water => tr("Paint a lake or a river: the ground is dug to a bed under the water's level (where you start the stroke, or the tile's water) and the tile gets water at that level. Water in OMSI is one level for a whole tile: another low place on the same tile shows it too", "Рисуйте озеро или реку: земля копается до дна под уровнем воды (там, где начали мазок, или водой тайла), и тайл получает воду на этом уровне. Вода в OMSI одного уровня на весь тайл: другое низкое место на том же тайле тоже её покажет"),
-            TerrainMode::Ramp => tr("Click where it starts, then where it ends: the ground between becomes one even slope as wide as the brush (an embankment, a ramp, a level bed)", "Клик в начале, затем в конце: земля между ними станет ровным склоном шириной с кисть (насыпь, пандус, ровное полотно)"),
-            TerrainMode::AlongSpline => tr("Click a spline: the ground under it, as wide as the brush either side, is brought to the spline's height, and the pieces joined to it come with it", "Клик по сплайну: земля под ним, шириной с кисть в обе стороны, приводится к его высоте, и соединённые с ним куски тоже"),
-            TerrainMode::SlopeLimit | TerrainMode::Stamp | TerrainMode::FromObjects => super::terrain_more::mode_help(m).unwrap_or_default(),
-            TerrainMode::ToSurface => tr("Drag the brush: where an object or a spline covers the ground, it is brought to just under the lowest of them. Ground that was higher is lowered, so it never stands above them. A place with neither, and everything outside the brush, stays as it is.", "Проведите кисть: где объект или сплайн закрывает землю, она становится чуть ниже самого низкого из них. Более высокая земля опускается и не выступает над ними. Где их нет, и за пределами кисти, земля не меняется."),
-        };
-        help(st, &r, h);
+        help(st, &r, mode_help(m));
     }
+    ui.add(egui::Label::new(RichText::new(mode_help(ed.terrain_mode)).small().color(pal().text_dim)).wrap());
+    ui.add_space(4.0);
     if ed.terrain_mode == TerrainMode::AlongSpline {
         ui.label(RichText::new(tr("The brush size is how far either side of the spline the ground is brought to its height.", "Размер кисти: как далеко в обе стороны от сплайна земля приводится к его высоте.")).small().color(pal().text_dim));
         if ui.button(icons::labelled(Icon::Road, tr("Align the selected splines", "Земля по выбранным сплайнам"))).clicked() {
@@ -928,40 +968,6 @@ pub(super) fn paint_panel(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, 
         ed.paint_layer = ed.paint_layer.min(doc.global.ground_textures.len().saturating_sub(1));
     }
 }
-
-/// The two snapping buttons of a selected object; which of them was clicked.
-pub(super) fn snap_buttons(ui: &mut egui::Ui, vertex_on: bool, edge_on: bool) -> (bool, bool) {
-    ui.horizontal_wrapped(|ui| {
-        let v = ui.add(egui::Button::new(icons::labelled(Icon::Snap, &format!("{}{}", tr("Snap vertex", "Привязать вершину"), crate::controls::key_hint(crate::controls::Cmd::SnapVertex)))).selected(vertex_on))
-            .on_hover_text(tr("Snap a vertex of this object to another vertex", "Привязать вершину объекта к другой вершине"))
-            .clicked();
-        let e = ui.add(egui::Button::new(icons::labelled(Icon::Line, &format!("{}{}", tr("Snap edge", "Привязать ребро"), crate::controls::key_hint(crate::controls::Cmd::SnapEdge)))).selected(edge_on))
-            .on_hover_text(tr("Snap an edge of this object to another edge or road", "Привязать ребро объекта к другому ребру или дороге"))
-            .clicked();
-        (v, e)
-    })
-    .inner
-}
-
-/// The snapping buttons, started or stopped on the editor at once.
-fn snap_buttons_for(ui: &mut egui::Ui, ed: &mut Editor) {
-    let (v, e) = snap_buttons(ui, ed.vertex_snap.is_some(), ed.edge_snap.is_some());
-    if v {
-        if ed.vertex_snap.is_some() {
-            ed.cancel_vertex_snap();
-        } else {
-            ed.start_vertex_snap();
-        }
-    }
-    if e {
-        if ed.edge_snap.is_some() {
-            ed.cancel_edge_snap();
-        } else {
-            ed.start_edge_snap();
-        }
-    }
-}
-
 
 #[cfg(test)]
 mod road_folder_tests {

@@ -5645,3 +5645,25 @@ no arm of a junction made by openMapper here	pas d'entrée d'un carrefour fait p
 The arm under the cursor:	L'entrée sous le curseur :
 automatic, from the main road	automatique, d'après la route principale
 Point at a junction's arm: the tile of what it has now gets a tick	Pointez l'entrée d'un carrefour : la vignette de ce qu'elle a maintenant reçoit une coche
+Reload automatically	Rechargement automatique
+Keys of other programs	Touches d'autres programmes
+On the map	Sur la carte
+Or choose what to do next:	Ou choisissez la suite :
+Draw roads, tracks and paths	Tracer routes, voies ferrées et chemins
+Place buildings, trees, signs and other objects	Placer bâtiments, arbres, panneaux et autres objets
+Bus stops, start points, car parks and AI paths	Arrêts, points de départ, parkings et chemins de l'IA
+Right of way, speed limits and other rules of the roads	Priorités, limitations de vitesse et autres règles des routes
+Raise, lower and smooth the ground	Élever, abaisser et lisser le terrain
+Paint the ground with textures	Peindre le terrain avec des textures
+Grow the map; water and imagery of a tile	Agrandir la carte ; eau et imagerie d'une tuile
+Automation	Automatisation
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	Ce qu'openMapper fait de lui-même pendant que vous construisez. Seulement pour ce qui est construit désormais ; l'existant ne change pas
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	Automatisation : ce qu'openMapper fait de lui-même pendant que vous construisez (carrefours, transitions, aiguillages, suivi du terrain, alignement des objets)
+A global.cfg from anywhere on the disk	Un global.cfg depuis n'importe où sur le disque
+First steps	Premiers pas
+Make a new map or open one	Créez une nouvelle carte ou ouvrez-en une
+Draw the streets with Roads	Tracez les rues avec Routes
+Place buildings and trees with Objects	Placez bâtiments et arbres avec Objets
+Add a start point and bus stops with Game logic	Ajoutez un point de départ et des arrêts avec Logique de jeu
+Drive it in openOMSI with Test drive	Parcourez-la dans openOMSI avec Essai de conduite
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Ce que vous construisez suit le sol : routes, chemins et voies prennent sa hauteur (désactivé : ils restent de niveau depuis le départ)

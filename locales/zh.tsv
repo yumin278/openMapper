@@ -5683,3 +5683,25 @@ Place a new object or start drawing the chosen road	放置新物体或开始绘�
 Drawing options	绘制选项
 Show all	全部显示
 Hide all	全部隐藏
+Reload automatically	自动重新加载
+Keys of other programs	其他程序的按键
+On the map	地图上
+Or choose what to do next:	或选择接下来要做的事：
+Draw roads, tracks and paths	绘制道路、轨道和小路
+Place buildings, trees, signs and other objects	放置建筑、树木、标志等物体
+Bus stops, start points, car parks and AI paths	公交站、起点、停车场和 AI 路径
+Right of way, speed limits and other rules of the roads	路权、限速等道路规则
+Raise, lower and smooth the ground	抬高、降低和平滑地面
+Paint the ground with textures	用纹理绘制地面
+Grow the map; water and imagery of a tile	扩大地图；图块的水和影像
+Automation	自动化
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	建造时 openMapper 自动做的事。只作用于今后建造的内容；已有的不会改变
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	自动化：建造时 openMapper 自动做的事（路口、宽度过渡、道岔、贴合地面、对齐物体）
+A global.cfg from anywhere on the disk	磁盘上任意位置的 global.cfg
+First steps	入门步骤
+Make a new map or open one	新建地图或打开一张
+Draw the streets with Roads	用“道路”画出街道
+Place buildings and trees with Objects	用“物体”放置建筑和树木
+Add a start point and bus stops with Game logic	用“游戏逻辑”添加起点和公交站
+Drive it in openOMSI with Test drive	用“试驾”在 openOMSI 中驾驶
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	新建内容贴合地面：道路、路径和轨道采用地面高度（关闭：从起点起保持水平）

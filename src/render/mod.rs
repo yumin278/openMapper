@@ -216,6 +216,9 @@ pub struct FrameExtras {
     /// Contour lines over the terrain: spacing (0: none), colour band on, lowest and highest
     /// height (`contours::Contours::uniform`).
     pub contours: [f32; 4],
+    /// A crossing's light program being played in its window: the crossing object's IDCode
+    /// and what each of its lights shows at the play cursor. The heads linked to it show that.
+    pub signal_preview: Option<(i64, Vec<i32>)>,
 }
 
 struct GpuMesh {
@@ -330,6 +333,8 @@ struct Head {
     /// The light of the program it shows: its first label (`[stringvarnamelist]`), which
     /// openMapper writes as the light's place; none names the first.
     light: usize,
+    /// The crossing object it is linked to (`[varparent]`).
+    parent: Option<i64>,
     /// Where it stands, relative to the render anchor.
     mat: Mat4,
     radius: f32,

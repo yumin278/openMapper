@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	यहाँ openMapper से ब�
 The arm under the cursor:	कर्सर के नीचे की भुजा:
 automatic, from the main road	स्वचालित, मुख्य सड़क के अनुसार
 Point at a junction's arm: the tile of what it has now gets a tick	किसी चौराहे की भुजा पर ले जाएँ: उस पर अभी जो है उसकी टाइल पर सही का निशान लगेगा
+Reload automatically	अपने-आप फिर से लोड करें
+Keys of other programs	अन्य प्रोग्रामों की कुंजियाँ
+On the map	मानचित्र पर
+Or choose what to do next:	या चुनें कि आगे क्या करना है:
+Draw roads, tracks and paths	सड़कें, पटरियाँ और रास्ते बनाएँ
+Place buildings, trees, signs and other objects	इमारतें, पेड़, संकेत और अन्य ऑब्जेक्ट रखें
+Bus stops, start points, car parks and AI paths	बस स्टॉप, शुरुआती बिंदु, पार्किंग और AI पथ
+Right of way, speed limits and other rules of the roads	प्राथमिकता, गति सीमा और सड़कों के अन्य नियम
+Raise, lower and smooth the ground	ज़मीन ऊँची, नीची और समतल करें
+Paint the ground with textures	ज़मीन को टेक्सचर से रंगें
+Grow the map; water and imagery of a tile	मानचित्र बढ़ाएँ; टाइल का पानी और चित्र
+Automation	स्वचालन
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	आप बनाते समय openMapper अपने-आप क्या करता है। केवल अब से बनने वाली चीज़ों पर; जो पहले से है वह नहीं बदलता
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	स्वचालन: आप बनाते समय openMapper अपने-आप क्या करता है (जंक्शन, संक्रमण, स्विच, ज़मीन का अनुसरण, ऑब्जेक्ट सीध में करना)
+A global.cfg from anywhere on the disk	डिस्क पर कहीं से भी global.cfg
+First steps	पहले कदम
+Make a new map or open one	नया मानचित्र बनाएँ या कोई खोलें
+Draw the streets with Roads	सड़कें टूल से गलियाँ बनाएँ
+Place buildings and trees with Objects	ऑब्जेक्ट टूल से इमारतें और पेड़ रखें
+Add a start point and bus stops with Game logic	गेम लॉजिक से शुरुआती बिंदु और बस स्टॉप जोड़ें
+Drive it in openOMSI with Test drive	टेस्ट ड्राइव से इसे openOMSI में चलाएँ
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	जो आप बनाते हैं वह ज़मीन के साथ चलता है: सड़कें, पाथ और ट्रैक उसकी ऊँचाई लेते हैं (बंद: वे शुरुआत से समतल चलते हैं)

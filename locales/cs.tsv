@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	tady není vjezd křižovatky posta
 The arm under the cursor:	Vjezd pod kurzorem:
 automatic, from the main road	automaticky, podle hlavní silnice
 Point at a junction's arm: the tile of what it has now gets a tick	Najeďte na vjezd křižovatky: dlaždice toho, co na něm teď je, dostane zaškrtnutí
+Reload automatically	Automatické načítání
+Keys of other programs	Klávesy jiných programů
+On the map	Na mapě
+Or choose what to do next:	Nebo zvolte, co dělat dál:
+Draw roads, tracks and paths	Kreslit silnice, koleje a cesty
+Place buildings, trees, signs and other objects	Umisťovat budovy, stromy, značky a další objekty
+Bus stops, start points, car parks and AI paths	Zastávky, startovní body, parkoviště a cesty AI
+Right of way, speed limits and other rules of the roads	Přednost, rychlostní limity a další pravidla silnic
+Raise, lower and smooth the ground	Zvedat, snižovat a vyhlazovat terén
+Paint the ground with textures	Malovat terén texturami
+Grow the map; water and imagery of a tile	Zvětšovat mapu; voda a snímky dlaždice
+Automation	Automatika
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	Co openMapper dělá sám, zatímco stavíte. Jen pro to, co postavíte odteď; co už existuje, se nemění
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	Automatika: co openMapper dělá sám, zatímco stavíte (křižovatky, přechody, výhybky, sledování terénu, zarovnání objektů)
+A global.cfg from anywhere on the disk	global.cfg odkudkoli na disku
+First steps	První kroky
+Make a new map or open one	Vytvořte novou mapu nebo nějakou otevřete
+Draw the streets with Roads	Nakreslete ulice nástrojem Silnice
+Place buildings and trees with Objects	Umístěte budovy a stromy nástrojem Objekty
+Add a start point and bus stops with Game logic	Přidejte startovní bod a zastávky nástrojem Logika hry
+Drive it in openOMSI with Test drive	Projeďte ji v openOMSI: Zkušební jízda
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	To, co stavíte, sleduje zem: silnice, cesty a koleje přebírají její výšku (vypnuto: vedou rovně od počátku)

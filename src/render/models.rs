@@ -336,6 +336,6 @@ impl Renderer {
         let program = o.var_parent.and_then(|p| crate::selection::file_by_id(doc, p)).and_then(|f| assets.object(&f));
         let light = o.extra.first().and_then(|l| l.trim().parse().ok()).unwrap_or(0);
         let radius = (model.centre().length() + model.radius()) * scale;
-        Some(Head { key, model, program, light, mat, radius, sel: Sel::Object(k, o.id) })
+        Some(Head { key, model, program, light, parent: o.var_parent, mat, radius, sel: Sel::Object(k, o.id) })
     }
 }

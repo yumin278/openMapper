@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	qui non c'è un ingresso di un incr
 The arm under the cursor:	L'ingresso sotto il cursore:
 automatic, from the main road	automatico, dalla strada principale
 Point at a junction's arm: the tile of what it has now gets a tick	Punta un ingresso di un incrocio: la casella di ciò che ha ora riceve una spunta
+Reload automatically	Ricarica automatica
+Keys of other programs	Tasti di altri programmi
+On the map	Sulla mappa
+Or choose what to do next:	Oppure scegli cosa fare ora:
+Draw roads, tracks and paths	Disegnare strade, binari e sentieri
+Place buildings, trees, signs and other objects	Posizionare edifici, alberi, cartelli e altri oggetti
+Bus stops, start points, car parks and AI paths	Fermate, punti di partenza, parcheggi e percorsi IA
+Right of way, speed limits and other rules of the roads	Precedenze, limiti di velocità e altre regole delle strade
+Raise, lower and smooth the ground	Alzare, abbassare e levigare il terreno
+Paint the ground with textures	Dipingere il terreno con texture
+Grow the map; water and imagery of a tile	Ampliare la mappa; acqua e immagini di un tile
+Automation	Automazione
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	Ciò che openMapper fa da solo mentre costruisci. Solo per ciò che costruisci da ora in poi; ciò che c'è già non cambia
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	Automazione: ciò che openMapper fa da solo mentre costruisci (incroci, raccordi, scambi, seguire il terreno, allineare oggetti)
+A global.cfg from anywhere on the disk	Un global.cfg da qualsiasi punto del disco
+First steps	Primi passi
+Make a new map or open one	Crea una nuova mappa o aprine una
+Draw the streets with Roads	Disegna le vie con Strade
+Place buildings and trees with Objects	Posiziona edifici e alberi con Oggetti
+Add a start point and bus stops with Game logic	Aggiungi un punto di partenza e le fermate con Logica di gioco
+Drive it in openOMSI with Test drive	Guidala in openOMSI con Prova di guida
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Ciò che costruisci segue il terreno: strade, percorsi e binari ne prendono l'altezza (disattivato: vanno in piano dal punto di inizio)

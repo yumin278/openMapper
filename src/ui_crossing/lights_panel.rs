@@ -202,6 +202,8 @@ impl CrossingPaths {
             if ui.small_button(icons::labelled(Icon::Fit, tr("Fit", "Вписать"))).on_hover_text(tr("The whole cycle across the width (as the traffic light window has it)", "Весь цикл по ширине (как в окне светофора)")).clicked() {
                 self.sec_fit = true;
             }
+            ui.separator();
+            self.play_controls(ui);
         });
         // (a second per pixel width the whole cycle fits in, until the zoom is used: the
         // window shows the program end to end, as OMSI's own does)
@@ -279,6 +281,9 @@ impl CrossingPaths {
             // (where the program lets conflicting streams go: see the list under it)
             crate::ui_signal_wizard::timeline_marks(ui, &p, &sheet.crossing, &x, top, ROW_H);
             p.rect_stroke(rect, egui::CornerRadius::ZERO, Stroke::new(1.0, Color32::from_white_alpha(30)), egui::StrokeKind::Inside);
+            if let Some(t) = self.play.t {
+                super::playback::cursor(&p, x(t), rect);
+            }
 
             // ---- the mouse
             let time_at = |pos: Pos2| ((pos.x - rect.left() - GUTTER) / self.sec_px).clamp(0.0, cycle);
@@ -302,6 +307,11 @@ impl CrossingPaths {
                 // (where the press went down: by the time a drag starts the pointer has moved)
                 let origin = ui.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos());
                 if let Some(pos) = origin {
+                    // (the seconds along the top: the play cursor is dragged there)
+                    if pos.y < top && pos.x >= rect.left() + GUTTER {
+                        self.play.scrub = true;
+                        self.play.t = Some(time_at(pos));
+                    }
                     if let Some(i) = row_at(pos) {
                         if pos.x < rect.left() + GUTTER {
                             self.light = Some(i);
@@ -319,15 +329,22 @@ impl CrossingPaths {
                 }
             }
             if resp.dragged_by(egui::PointerButton::Primary) {
+                if let (true, Some(pos)) = (self.play.scrub, resp.interact_pointer_pos()) {
+                    self.play.t = Some(time_at(pos));
+                }
                 if let (Some((l, ph)), Some(pos)) = (self.edge, resp.interact_pointer_pos()) {
                     sheet.crossing.resize_phase(l, ph, time_at(pos));
                 }
             }
             if resp.drag_stopped_by(egui::PointerButton::Primary) {
                 self.edge = None;
+                self.play.scrub = false;
             }
             if resp.clicked() {
                 if let Some(pos) = resp.interact_pointer_pos() {
+                    if pos.y < top && pos.x >= rect.left() + GUTTER {
+                        self.play.t = Some(time_at(pos));
+                    }
                     if let Some(i) = row_at(pos) {
                         self.light = Some(i);
                         if pos.x < rect.left() + GUTTER {

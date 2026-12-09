@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	burada openMapper'ın yaptığı bi
 The arm under the cursor:	İmlecin altındaki kol:
 automatic, from the main road	otomatik, ana yola göre
 Point at a junction's arm: the tile of what it has now gets a tick	Bir kavşak koluna gelin: şu an üzerinde olanın kutusu işaretlenir
+Reload automatically	Otomatik yeniden yükle
+Keys of other programs	Diğer programların tuşları
+On the map	Haritada
+Or choose what to do next:	Ya da sırada ne yapılacağını seçin:
+Draw roads, tracks and paths	Yol, ray ve patika çizin
+Place buildings, trees, signs and other objects	Bina, ağaç, tabela ve diğer nesneleri yerleştirin
+Bus stops, start points, car parks and AI paths	Duraklar, başlangıç noktaları, otoparklar ve YZ yolları
+Right of way, speed limits and other rules of the roads	Geçiş hakkı, hız sınırları ve yolların diğer kuralları
+Raise, lower and smooth the ground	Zemini yükseltin, alçaltın ve düzeltin
+Paint the ground with textures	Zemini dokularla boyayın
+Grow the map; water and imagery of a tile	Haritayı büyütün; bir karonun suyu ve görüntüleri
+Automation	Otomasyon
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	Siz inşa ederken openMapper'ın kendiliğinden yaptıkları. Yalnızca bundan sonra yapılanlar için; var olanlar değişmez
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	Otomasyon: siz inşa ederken openMapper'ın kendiliğinden yaptıkları (kavşaklar, geçişler, makaslar, zemini izleme, nesneleri hizalama)
+A global.cfg from anywhere on the disk	Diskin herhangi bir yerinden bir global.cfg
+First steps	İlk adımlar
+Make a new map or open one	Yeni bir harita yapın ya da birini açın
+Draw the streets with Roads	Sokakları Yollar aracıyla çizin
+Place buildings and trees with Objects	Bina ve ağaçları Nesneler aracıyla yerleştirin
+Add a start point and bus stops with Game logic	Oyun mantığı ile bir başlangıç noktası ve duraklar ekleyin
+Drive it in openOMSI with Test drive	Test sürüşü ile openOMSI'de sürün
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Yaptığınız şey zemini izler: yollar, patikalar ve raylar onun yüksekliğini alır (kapalı: başladıkları yerden düz giderler)

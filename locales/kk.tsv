@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	мұнда openMapper салған 
 The arm under the cursor:	Курсор астындағы кіреберіс:
 automatic, from the main road	автоматты түрде, басты жол бойынша
 Point at a junction's arm: the tile of what it has now gets a tick	Қиылыс кіреберісіне апарыңыз: ондағы қазіргі белгінің тақтасы белгіленеді
+Reload automatically	Автоқайта жүктеу
+Keys of other programs	Басқа бағдарламалардың пернелері
+On the map	Картада
+Or choose what to do next:	Немесе әрі қарай не істейтініңізді таңдаңыз:
+Draw roads, tracks and paths	Жолдар, рельстер мен соқпақтар салу
+Place buildings, trees, signs and other objects	Ғимараттар, ағаштар, белгілер мен басқа нысандарды қою
+Bus stops, start points, car parks and AI paths	Аялдамалар, бастау нүктелері, тұрақтар және ЖИ жолдары
+Right of way, speed limits and other rules of the roads	Басымдық, жылдамдық шектеулері және жолдардың басқа ережелері
+Raise, lower and smooth the ground	Жерді көтеру, түсіру және тегістеу
+Paint the ground with textures	Жерді текстуралармен бояу
+Grow the map; water and imagery of a tile	Картаны кеңейту; тайлдың суы мен суреттері
+Automation	Автоматика
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	Сіз салған кезде openMapper өзі не істейді. Тек осыдан бастап салынатынға; бұрыннан барлары өзгермейді
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	Автоматика: сіз салған кезде openMapper өзі не істейді (қиылыстар, өтпелер, бағыттамалар, жер бедеріне ілесу, нысандарды түзеу)
+A global.cfg from anywhere on the disk	Дискінің кез келген жерінен global.cfg
+First steps	Алғашқы қадамдар
+Make a new map or open one	Жаңа карта жасаңыз немесе дайынын ашыңыз
+Draw the streets with Roads	«Жолдар» құралымен көшелерді салыңыз
+Place buildings and trees with Objects	«Нысандар» құралымен үйлер мен ағаштарды қойыңыз
+Add a start point and bus stops with Game logic	«Ойын логикасы» арқылы бастау нүктесі мен аялдамаларды қосыңыз
+Drive it in openOMSI with Test drive	«Сынақ жүру» арқылы оны openOMSI-де жүріп өтіңіз
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Салынатын нәрсе жерді ереді: жолдар, жолақтар мен рельстер оның биіктігін алады (өшірулі: басталған жерден тегіс жүреді)

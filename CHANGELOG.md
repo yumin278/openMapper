@@ -4,7 +4,32 @@ Releases are tagged `v<version>`; the downloads are on the
 [Releases](https://github.com/turbo-devv/openMapper/releases) page, each with the notes of its
 version from this file.
 
-## Unreleased
+## 0.3.11 - 2026-12-08
+
+This release includes the changes listed under [0.3.9 and 0.3.10](https://github.com/turbo-devv/openMapper/blob/v0.3.11/CHANGELOG.md#0310---2026-12-08), which had no published downloads.
+
+### Fixed
+- **Hong Kong Chinese**: use local terms for width and bus stops in the help text.
+- **Dependencies**: update `serde_json` to 1.0.157 to address RUSTSEC-2026-0649, RUSTSEC-2026-0650, and RUSTSEC-2026-0659.
+
+## 0.3.10 - 2026-12-08
+
+### Added
+- **Map generator: zebra crossings at junctions** from OSM's `highway=crossing` nodes and the footways that cross a road there.
+- **Map generator: street lamps and street furniture.** Lamps along every street on the sidewalk by the kerb (both sides of wide and divided streets, out of step), OSM's own lamps where a street has them; trees along residential streets in the verge behind the sidewalk where there is room; benches, bins, hydrants, bollards, post boxes and bicycle stands where OSM has them, each turned to its street. The installation's models of each kind are found by name and size; without a lamp model, openMapper's own lamp (it lights up at night) is used.
+- **Map generator: the ground painted by land use**: grass in parks and lawns, forest floor in woods, fields, sand, gravel by railways and on industrial yards, with the installation's ground textures, each kind on a layer of its own.
+- **Map generator: building parts** (`building:part`): towers, domes and wings made each with its own height, `min_height` and roof, as blosm makes them; a building its parts cover is made of its parts.
+- The generator window is grouped by what a mapper thinks of (Roads, Street, Buildings, Nature, Terrain), each option with a short explanation, and the plan is shown as a table. The MCP `generate` tool takes the new switches.
+- **Rail lines in the map check**: tracks that end in the open (not at the map's edge or a buffer stop), switch branches that lead nowhere, switches with broken switch data in their `.sco`, and tracks that part with no switch. Each finding flies there with a click.
+- **Precise placement on the Earth** (Satellite and terrain): pin a point of the map to a pasted "lat, lon", move the placement by metres north and east, set its scale, or fit its turn and scale to two points. Imagery and OpenStreetMap follow; tiles whose picture no longer fits are made again with one button.
+- **Clean heights on terrain import**: single-pixel spikes and pits removed (on by default), and OpenStreetMap's water laid flat at the level of its banks (an option).
+- **Back as last saved for one tile** (the tile panel, or right-click the ground > Tile): one tile restored from the saved map as one undo step.
+- **Playing a light program** in the crossing editor: Play, Pause and a cursor dragged along the timeline; the drawing's paths and the linked signal heads on the map show each second.
+- **Texture offset** of a road or spline in its properties, with undo.
+- **Terrain tiles exported as DirectX `.x`** as well as OBJ.
+
+### Fixed
+- **Releases**: both macOS packages are built on one runner, and a release is published with the packages that were made even when one platform's runner never comes (0.3.9 was held back by an Apple silicon runner that was never assigned).
 
 ## 0.3.9 - 2026-12-08
 

@@ -619,7 +619,7 @@ impl App {
             anyhow::bail!("{}", tr("Click a tile first (Shift+click adds more)", "Сначала кликните тайл (Shift+клик добавляет ещё)"));
         }
         let stem = if keys.len() == 1 { format!("tile_{}_{}", keys[0].0, keys[0].1) } else { "tiles".into() };
-        let Some(path) = rfd::FileDialog::new().set_title(tr("Export tiles as OBJ", "Экспорт тайлов в OBJ")).set_file_name(format!("{stem}.obj")).add_filter("OBJ", &["obj"]).save_file() else { return Ok(()) };
+        let Some(path) = rfd::FileDialog::new().set_title(tr("Export tiles", "Экспорт тайлов")).set_file_name(format!("{stem}.obj")).add_filter("OBJ", &["obj"]).add_filter("DirectX (.x)", &["x"]).save_file() else { return Ok(()) };
         let path = if path.extension().is_none() {
             let mut p = path;
             p.set_extension("obj");
@@ -627,6 +627,9 @@ impl App {
         } else {
             path
         };
+        // (DirectX as OMSI's own models are written: the ground and all on it for a model tool
+        // that reads .x)
+        let format = if path.extension().map(|e| e.eq_ignore_ascii_case("x")).unwrap_or(false) { Format::X } else { Format::Obj };
         let (Some(doc), Some(assets)) = (self.ed.doc.as_ref(), self.assets.as_mut()) else { return Ok(()) };
         let mut centre = DVec2::ZERO;
         for k in &keys {
@@ -639,9 +642,12 @@ impl App {
         let mut waiting = 0;
         let rows = crate::place::row_index(doc);
         let stem_of = |file: &str, end: &str| file.rsplit(['\\', '/']).next().unwrap_or("object").trim_end_matches(end).to_string();
+        let ground = scene.materials.len() as u32;
+        scene.materials.push(Material { name: "ground".into(), color: [0.42, 0.47, 0.33, 1.0], ..Default::default() });
         for k in &keys {
             let Some(tile) = doc.tiles.get(k) else { continue };
             let org = tile_origin(*k);
+            scene.objects.push(ExportObject { name: format!("ground_{}_{}", k.0, k.1), mesh: ground_mesh(&tile.terrain, org - origin.truncate(), origin.z, ground), transform: glam::Mat4::IDENTITY });
             for o in &tile.tile.objects {
                 let Some(model) = assets.object(&o.file) else {
                     waiting += 1;
@@ -702,7 +708,7 @@ impl App {
                 }
             }
         }
-        self.write_scene(scene, textures, waiting, Format::Obj, path)
+        self.write_scene(scene, textures, waiting, format, path)
     }
 
     /// Write a gathered scene. Pictures that are not PNG or JPEG become PNG when the format needs it.
@@ -1200,6 +1206,33 @@ pub fn save_picture(img: &image::RgbaImage, path: &Path) -> anyhow::Result<()> {
 
 /// A drawn mesh (of an object's part or a road) as a mesh to write, its materials added to
 /// `materials` (textures by file name, their files kept in `textures`).
+/// A tile's ground as a grid of its terrain samples, two triangles a cell, its south-west
+/// corner at `corner` and its heights less `base` (the export's origin); UV 0..1 over the tile.
+pub(crate) fn ground_mesh(t: &omsi_map::Terrain, corner: DVec2, base: f64, material: u32) -> Mesh {
+    let s = t.samples();
+    let cell = crate::doc::tile_size() / (s - 1).max(1) as f64;
+    let mut mesh = Mesh::default();
+    for j in 0..s {
+        for i in 0..s {
+            let h = t.heights.get(j * s + i).copied().unwrap_or(0.0) as f64;
+            mesh.positions.push(Vec3::new((corner.x + i as f64 * cell) as f32, (corner.y + j as f64 * cell) as f32, (h - base) as f32));
+        }
+    }
+    let uv = |i: usize, j: usize| Vec2::new(i as f32 / (s - 1).max(1) as f32, j as f32 / (s - 1).max(1) as f32);
+    for j in 0..s.saturating_sub(1) {
+        for i in 0..s - 1 {
+            let at = |i: usize, j: usize| (j * s + i) as u32;
+            // (counter-clockwise seen from above: the ground faces up)
+            for tri in [[(i, j), (i + 1, j), (i + 1, j + 1)], [(i, j), (i + 1, j + 1), (i, j + 1)]] {
+                let mut f = openmapper_mesh::Face::new(tri.iter().map(|&(x, y)| at(x, y)).collect(), tri.iter().map(|&(x, y)| uv(x, y)).collect(), material);
+                f.smooth = true;
+                mesh.faces.push(f);
+            }
+        }
+    }
+    mesh
+}
+
 pub(crate) fn mesh_of(md: &omsi_geometry::MeshData, mats: &[crate::assets::Material], materials: &mut Vec<Material>, textures: &mut std::collections::HashMap<String, PathBuf>) -> Mesh {
     let mut slot_mat = Vec::with_capacity(mats.len());
     for m in mats {
@@ -1244,4 +1277,24 @@ pub(crate) fn mesh_of(md: &omsi_geometry::MeshData, mats: &[crate::assets::Mater
     }
     mesh.weld(1e-5);
     mesh
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tile_s_ground_is_a_grid_facing_up() {
+        let mut t = omsi_map::Terrain::flat();
+        let s = t.samples();
+        t.heights[s + 1] = 7.0;
+        let m = ground_mesh(&t, DVec2::new(-150.0, -150.0), 2.0, 0);
+        assert_eq!((m.positions.len(), m.faces.len()), (s * s, (s - 1) * (s - 1) * 2));
+        let cell = (crate::doc::tile_size() / (s - 1) as f64) as f32;
+        assert_eq!(m.positions[s + 1], Vec3::new(-150.0 + cell, -150.0 + cell, 5.0));
+        for f in &m.faces {
+            let p: Vec<Vec3> = f.verts.iter().map(|&v| m.positions[v as usize]).collect();
+            assert!((p[1] - p[0]).cross(p[2] - p[0]).z > 0.0, "faces up");
+        }
+    }
 }

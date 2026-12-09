@@ -486,16 +486,7 @@ impl App {
             let map = self.ed.doc.as_ref().and_then(|d| d.dir.file_name()).map(|f| f.to_string_lossy().to_string()).unwrap_or_else(|| "Shared".into());
             let made = if r.opt.make_buildings { crate::building_gen::Made::for_plan(roots, &map, &r.plan.buildings, r.opt.seed) } else { Default::default() };
             let rep = crate::mapgen::lay(&mut self.ed, assets, roots, &self.lib, &r.plan, &r.opt, &cat, r.lidar.as_deref(), &mut |b| made.get(b));
-            let mut text = format!("{} {} · {} {} · {} {} · {} {} · {} {}", tr("Roads:", "Дорог:"), rep.roads, tr("junctions:", "перекрёстков:"), rep.junctions, tr("buildings:", "зданий:"), rep.buildings, tr("trees:", "деревьев:"), rep.trees, tr("stops:", "остановок:"), rep.stops);
-            if rep.tracks > 0 {
-                text += &format!(" · {} {}", tr("tracks:", "путей:"), rep.tracks);
-            }
-            if rep.made_models > 0 {
-                text += &format!(" · {} {}", tr("buildings made:", "зданий сгенерировано:"), rep.made_models);
-            }
-            if let Some(p) = rep.problems.first() {
-                text += &format!(" · {p}");
-            }
+            let text = rep.text();
             log::info!("map generator: {text} {:?}", rep.problems);
             self.ed.toast(text);
         }
@@ -593,6 +584,7 @@ impl App {
                 let mut extras = self.ed.extras(&self.cam, assets);
                 self.tt.overlay(&self.ed, &self.cam, &mut extras);
                 self.cj.overlay(&self.cam, &mut extras);
+                extras.signal_preview = self.crossing.preview();
                 g.renderer.profile.add("extras", crate::render::profile::ms(t_x));
                 let t_geo = Instant::now();
                 self.geo.feed(&mut g.renderer.imagery, &g.gpu, &self.ed, super::camera_on_map(&self.cam));

@@ -14,8 +14,10 @@ impl CrossingPaths {
                 ed.crossing_selected.clear();
             }
             ed.crossing_sink.clear();
+            self.play = Default::default();
             return;
         }
+        self.play_tick(ctx);
         // (a change to the crossing is a step of its own undo: taken here, before the window
         // draws, so what a drag turned into is one record)
         self.checkpoint(ctx.input(|i| i.time));
