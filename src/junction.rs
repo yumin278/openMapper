@@ -23,6 +23,7 @@ pub(crate) const BUS_BAY_SUFFIX: &str = "_busbay";
 /// (fork) The straight lead a turn keeps from a road's end before it bends (m).
 pub(crate) const TURN_LEAD: f64 = 1.5;
 
+mod footways;
 mod lanes_conn;
 mod routing;
 mod signals;
@@ -340,76 +341,7 @@ fn paths_of(centre: DVec3, light_of: &[Option<usize>], ways: Vec<(&LaneEnd, &Lan
     routing::paths(centre, ways, &[], &[], false, |i, _| light_of.get(i).copied().flatten())
 }
 
-/// Footways swept along the same kerbs as the mesh, one path per straight or arc,
-/// with short links where the spline lanes end away from the offset curve.
-fn corner_footways(mesh: &Mesh, arms: &[ArmGeo], lanes: &[LaneEnd], centre: DVec3) -> Vec<PathRec> {
-    let mut out = Vec::new();
-    let c2 = centre.truncate();
-    let footway = |i: usize, side: f64, kerb: DVec2| {
-        let arm = &arms[i];
-        let right = roads::right(arm.out);
-        let mid = arm.end.truncate() + right * ((arm.right_w - arm.left_w) * 0.5);
-        let lane = lanes.iter()
-            .filter(|l| l.arm == i && l.kind == 1 && (l.pos.truncate() - mid).dot(right) * side > 0.0)
-            .min_by(|a, b| a.pos.truncate().distance_squared(kerb).total_cmp(&b.pos.truncate().distance_squared(kerb)))?;
-        // The spline path's width can differ from the paving it sits on. Use
-        // the paved profile at its centre, falling back to the path's width.
-        let (profiles, edge) = if side < 0.0 { (&arm.left, arm.left_w) } else { (&arm.right, arm.right_w) };
-        let setback = (lane.pos.truncate() - arm.end.truncate()).dot(right) * side - edge;
-        let width = profiles.iter().flat_map(|p| p.points.windows(2)).filter_map(|w| {
-            let (a, b) = (w[0], w[1]);
-            let span = b.0 - a.0;
-            if span.abs() < 1e-6 {
-                return None;
-            }
-            let t = (setback - a.0) / span;
-            (0.0..=1.0).contains(&t).then(|| ((arm.end.z + a.1 + (b.1 - a.1) * t - lane.pos.z).abs(), span.abs()))
-        }).min_by(|a, b| a.0.total_cmp(&b.0)).map_or(lane.width, |(_, width)| width);
-        Some((lane, width))
-    };
-    // roads::straight omits links of 0.5 m and under, but the path ends must meet.
-    let link = |segs: &mut Vec<Seg>, from: DVec2, to: DVec2| {
-        let delta = to - from;
-        let length = delta.length();
-        if length > 1e-4 {
-            segs.push(roads::straight(from, to).unwrap_or_else(|| Seg {
-                start: from, heading: roads::heading_of(delta), length, radius: 0.0,
-            }));
-        }
-    };
-    for corner in &mesh.corners {
-        let (Some(first), Some(last)) = (corner.kerb.first(), corner.kerb.last()) else { continue };
-        let (Some((a, width_a)), Some((b, width_b))) = (footway(corner.from, -1.0, first.start), footway(corner.to, 1.0, last.end())) else { continue };
-        // The paving is to the right of the kerb. On a tight right turn use a
-        // smaller offset to keep the inner arc from collapsing onto its centre.
-        let offset = corner.kerb.iter().filter(|s| s.radius > 0.0)
-            .fold(width_a.min(width_b).max(0.0) * 0.5, |d, s| d.min(s.radius * 0.5));
-        let mut segs = Vec::new();
-        let mut end = a.pos.truncate();
-        for s in &corner.kerb {
-            let mut seg = Seg { start: s.start + roads::right(s.heading) * offset, ..*s };
-            if seg.radius != 0.0 {
-                seg.radius -= offset;
-                seg.length *= seg.radius / s.radius;
-            }
-            link(&mut segs, end, seg.start);
-            end = seg.end();
-            segs.push(seg);
-        }
-        link(&mut segs, end, b.pos.truncate());
-
-        let total: f64 = segs.iter().map(|s| s.length).sum();
-        let z = |at: f64| a.pos.z + (b.pos.z - a.pos.z) * (at / total) - centre.z;
-        let mut run = 0.0;
-        for mut seg in segs {
-            let z0 = z(run);
-            run += seg.length;
-            seg.start -= c2;
-            out.push(PathRec { seg, z0, z1: z(run), kind: 1, width: a.width.max(1.5), direction: 2, blinker: 0, light: None, from: None, bus: false });
-        }
-    }
-    out
-}
+use footways::corner_footways;
 
 /// The heading arm `i` runs out of the junction, read from its roadway lanes.
 fn arm_out(lanes: &[LaneEnd], i: usize) -> Option<f64> {

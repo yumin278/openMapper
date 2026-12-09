@@ -7,6 +7,7 @@ on:
       - feature/merge-upstream-0.3.8
       - feature/road-drawing-workflow
       - feature/junction-path-and-signal-fixes
+      - feature/footway-path-alignment
   workflow_dispatch:
 
 permissions:
@@ -40,6 +41,10 @@ jobs:
       - name: Test road drawing and catalogue
         if: github.ref_name == 'feature/road-drawing-workflow' || github.ref_name == 'merge/upstream-0.3.8'
         run: cargo test --release --locked
+
+      - name: Footway alignment regression tests
+        if: github.ref_name == 'feature/footway-path-alignment'
+        run: cargo test --release --locked footway -- --nocapture
 
       - name: Build portable Windows x64 ZIP
         shell: pwsh
