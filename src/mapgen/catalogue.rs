@@ -42,6 +42,13 @@ pub struct Catalogue {
     /// Roadway and paving textures the road maker makes the streets' types with.
     pub asphalt: Option<PathBuf>,
     pub paving: Option<PathBuf>,
+    /// Street furniture: the models of each kind (sorted; the first is the usual one).
+    pub props: Vec<(super::furniture::Prop, String)>,
+    /// Ground textures by kind (as the map names them: `Texture\...`).
+    pub grounds: Vec<(super::ground::Ground, String)>,
+    /// Fence and wall splines (decoration).
+    pub fence: Option<String>,
+    pub wall: Option<String>,
 }
 
 /// Words in a folder or file name that make an object a building.
@@ -78,6 +85,7 @@ pub fn candidates(lib: &Library) -> (Vec<String>, Vec<String>) {
 pub struct Reader {
     buildings: Vec<String>,
     trees: Vec<String>,
+    props: Vec<(super::furniture::Prop, String)>,
     pub cat: Catalogue,
     pub total: usize,
     started: bool,
@@ -86,7 +94,8 @@ pub struct Reader {
 impl Reader {
     pub fn start(&mut self, lib: &Library, omsi: &std::path::Path) {
         let (b, t) = candidates(lib);
-        self.total = b.len() + t.len();
+        self.props = prop_candidates(lib);
+        self.total = b.len() + t.len() + self.props.len();
         self.buildings = b;
         self.trees = t;
         self.cat = Catalogue::default();
@@ -97,6 +106,14 @@ impl Reader {
         self.cat.rail_track = rail;
         self.cat.asphalt = crate::junction::asphalt_texture(omsi);
         self.cat.paving = find_texture(omsi, &["gehweg", "pavement", "sidewalk", "pflaster", "footpath", "bstein", "trottoir"]);
+        let deco = |words: &[&str]| -> Option<String> {
+            let mut v: Vec<&str> = lib.assets.iter().filter(|a| a.kind == Kind::Spline && a.category == Category::Decoration && has(&format!("{} {}", a.dir, a.name), words)).map(|a| a.rel.as_str()).collect();
+            v.sort_unstable();
+            v.first().map(|r| r.to_string())
+        };
+        self.cat.fence = deco(super::furniture::Barrier::Fence.words());
+        self.cat.wall = deco(super::furniture::Barrier::Wall.words());
+        self.cat.grounds = super::ground::Ground::ALL.iter().filter_map(|g| ground_texture(omsi, g.words()).map(|t| (*g, t))).collect();
         self.started = true;
     }
 
@@ -106,7 +123,7 @@ impl Reader {
 
     /// How many are left to read.
     pub fn left(&self) -> usize {
-        self.buildings.len() + self.trees.len()
+        self.buildings.len() + self.trees.len() + self.props.len()
     }
 
     /// Read what has loaded; true when everything is read.
@@ -133,14 +150,64 @@ impl Reader {
             }
             None => !assets.object_failed(rel),
         });
-        if self.buildings.is_empty() && self.trees.is_empty() {
+        self.props.retain(|(kind, rel)| match assets.object(rel) {
+            Some(m) => {
+                let size = ((m.hi.x - m.lo.x) as f64, (m.hi.y - m.lo.y) as f64, (m.hi.z - m.lo.z) as f64);
+                if !m.technical && kind.fits(size) {
+                    cat.props.push((*kind, rel.clone()));
+                }
+                false
+            }
+            None => !assets.object_failed(rel),
+        });
+        if self.buildings.is_empty() && self.trees.is_empty() && self.props.is_empty() {
             // (the same order every time, whatever order they loaded in: the same plan)
             cat.buildings.sort_by(|a, b| a.rel.cmp(&b.rel));
             cat.trees.sort_by(|a, b| a.rel.cmp(&b.rel));
+            cat.props.sort();
             return true;
         }
         false
     }
+}
+
+/// The objects of the library that may be street furniture, by their names (their sizes are
+/// checked once they are read).
+pub fn prop_candidates(lib: &Library) -> Vec<(super::furniture::Prop, String)> {
+    let mut v = Vec::new();
+    for a in lib.assets.iter().filter(|a| a.kind == Kind::Object && a.category == Category::Objects && !a.rel.to_ascii_lowercase().starts_with("sceneryobjects\\openmapper\\")) {
+        let name = format!("{} {}", a.dir, a.name);
+        if let Some(k) = super::furniture::Prop::ALL.iter().find(|k| has(&name, k.words())) {
+            v.push((*k, a.rel.clone()));
+        }
+    }
+    v.sort();
+    // (a few of each kind are enough)
+    let mut count: std::collections::HashMap<super::furniture::Prop, usize> = Default::default();
+    v.retain(|(k, _)| {
+        let c = count.entry(*k).or_default();
+        *c += 1;
+        *c <= 6
+    });
+    v
+}
+
+/// A ground texture of the installation's `Texture` folder whose name has one of the words,
+/// as a map names it (`Texture\...`).
+fn ground_texture(omsi: &std::path::Path, words: &[&str]) -> Option<String> {
+    let dir = std::fs::read_dir(omsi).ok()?.flatten().map(|e| e.path()).find(|p| p.file_name().map(|f| f.to_string_lossy().eq_ignore_ascii_case("texture")).unwrap_or(false))?;
+    let mut v: Vec<String> = std::fs::read_dir(&dir)
+        .ok()?
+        .flatten()
+        .filter(|e| e.path().is_file())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|f| {
+            let l = f.to_lowercase();
+            [".bmp", ".dds", ".jpg", ".png", ".tga"].iter().any(|x| l.ends_with(x)) && has(f, words) && !["night", "_nm", "normal", "spec", "mask", "alpha"].iter().any(|w| l.contains(w))
+        })
+        .collect();
+    v.sort();
+    v.into_iter().next().map(|f| format!("Texture\\{f}"))
 }
 
 const TRAM: &[&str] = &["tram", "strab", "strassenbahn", "straßenbahn", "трам"];

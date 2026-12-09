@@ -17,7 +17,7 @@ fn the_default_bar_is_made_of_commands() {
             seen.push(id);
         }
     }
-    assert_eq!(seen.len(), 4 + 2 + 12 + 3 + 1);
+    assert_eq!(seen.len(), 4 + 2 + 8 + 7 + 3 + 1);
     assert_eq!(default_items().iter().filter(|i| **i == Item::Spacer).count(), 1);
 }
 

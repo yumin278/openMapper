@@ -16,7 +16,7 @@ impl Server {
         if let (Some(lat), Some(lon)) = (a.f64("lat"), a.f64("lon")) {
             let dir = self.ed.doc.as_ref().ok_or("no map")?.dir.clone();
             let mut g = crate::geo::GeoFile::load(&dir);
-            g.anchor = Some(crate::geo::Anchor { tile: [0, 0], lat, lon, rotation: 0.0 });
+            g.anchor = Some(crate::geo::Anchor::new([0, 0], lat, lon));
             std::fs::create_dir_all(dir.join("openMapper")).map_err(|e| e.to_string())?;
             g.save(&dir).map_err(|e| e.to_string())?;
         }
@@ -26,7 +26,7 @@ impl Server {
         let clip = doc.tiles.keys().fold((DVec2::splat(f64::MAX), DVec2::splat(f64::MIN)), |(a, b), k| (a.min(tile_origin(*k)), b.max(tile_origin(*k) + DVec2::splat(tile_size()))));
         let dir = doc.dir.clone();
         let mut opt = crate::mapgen::Options::default();
-        for (k, v) in [("roads", &mut opt.roads), ("paths", &mut opt.paths), ("buildings", &mut opt.buildings), ("vegetation", &mut opt.vegetation), ("water", &mut opt.water), ("stops", &mut opt.stops), ("terrain", &mut opt.terrain), ("make_buildings", &mut opt.make_buildings)] {
+        for (k, v) in [("roads", &mut opt.roads), ("paths", &mut opt.paths), ("buildings", &mut opt.buildings), ("vegetation", &mut opt.vegetation), ("water", &mut opt.water), ("stops", &mut opt.stops), ("terrain", &mut opt.terrain), ("make_buildings", &mut opt.make_buildings), ("crossings", &mut opt.crossings), ("lamps", &mut opt.lamps), ("street_trees", &mut opt.street_trees), ("furniture", &mut opt.furniture), ("barriers", &mut opt.barriers), ("ground", &mut opt.ground)] {
             if let Some(b) = a.bool(k) {
                 *v = b;
             }
@@ -55,7 +55,7 @@ impl Server {
             "plan": plan.summary(),
             "notes": plan.notes,
             "catalogue": { "buildings": cat.buildings.len(), "trees": cat.trees.len(), "asphalt": cat.asphalt.as_ref().map(|p| p.display().to_string()), "tram_track": cat.tram_track, "rail_track": cat.rail_track },
-            "laid": { "roads": rep.roads, "junctions": rep.junctions, "buildings": rep.buildings, "made_models": rep.made_models, "trees": rep.trees, "water": rep.water, "stops": rep.stops, "tracks": rep.tracks },
+            "laid": { "roads": rep.roads, "junctions": rep.junctions, "buildings": rep.buildings, "made_models": rep.made_models, "trees": rep.trees, "props": rep.props, "barriers": rep.barriers, "ground_texels": rep.painted, "water": rep.water, "stops": rep.stops, "tracks": rep.tracks },
             "problems": rep.problems,
             "seconds": { "plan": planned, "all": t0.elapsed().as_secs_f64() },
         }))

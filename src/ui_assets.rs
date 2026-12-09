@@ -197,7 +197,7 @@ impl AssetBrowser {
         ui.scope(|ui| {
             ui.set_max_width(ui.available_width() - reserved);
             ui.horizontal_wrapped(|ui| {
-                ui.label(icons::labelled(Icon::Objects, tr("Assets", "Ассеты")));
+                ui.label(icons::labelled(Icon::Assets, tr("Assets", "Ассеты")));
                 ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(tr("Search", "Поиск")).desired_width(200.0));
                 let armed = matches!(ed.sample, Some(Sample::Either));
                 let tip = tr("Click an object or a spline in the view", "Щёлкните объект или сплайн в виде");

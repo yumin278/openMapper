@@ -82,7 +82,8 @@ fn key_of(c: &Command) -> String {
 /// could be changed, that.
 pub(super) fn tip(c: &Command, ed: &Editor, f: BarFacts) -> String {
     use crate::controls::{key_hint, Cmd};
-    let tool = |t: Tool| format!("{}{}", t.label(), key_hint(tool_cmd(t)));
+    // (a tool's name and key, then what the mouse does with it)
+    let tool = |t: Tool| format!("{}{}\n{}", t.label(), key_hint(tool_cmd(t)), t.hint());
     let xform = |x: crate::editor::Xform| format!("{}{}", x.label(), x.cmd().map(key_hint).unwrap_or_default());
     match c.id {
         "New map…" => tr("New map", "Новая карта").to_string(),
@@ -101,6 +102,8 @@ pub(super) fn tip(c: &Command, ed: &Editor, f: BarFacts) -> String {
         "Paint" => tool(Tool::Paint),
         "Tiles" => tool(Tool::Tiles),
         "Traffic rules" => tool(Tool::Traffic),
+        "Knife: cut roads" => crate::ui_edit::knife_help().to_string(),
+        "Ruler" => crate::ui_edit::ruler_help().to_string(),
         "Move handles" => xform(crate::editor::Xform::Move),
         "Rotate handles" => xform(crate::editor::Xform::Rotate),
         "Scale handles" => xform(crate::editor::Xform::Scale),
@@ -162,7 +165,7 @@ pub(super) fn quick_bar(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, f:
     let (left, right) = (&items[..split], items.get(split + 1..).unwrap_or(&[]));
     // what the right end takes: its buttons, the map's name, the search
     let name = ed.doc.as_ref().map(|d| d.display_name().to_string());
-    let right_w: f32 = right.iter().map(|i| width_of(ui, i, &cmds, all_text)).sum::<f32>() + name.as_deref().map(|n| text_w(ui, n) + 8.0).unwrap_or(0.0) + 8.0 + 190.0 + 12.0;
+    let right_w: f32 = right.iter().map(|i| width_of(ui, i, &cmds, all_text)).sum::<f32>() + name.as_deref().map(|n| text_w(ui, n) + 16.0).unwrap_or(0.0) + 8.0 + 190.0 + 12.0;
     let room = ui.available_width() - right_w - 30.0;
     let mut used = 0.0;
     let mut cut = left.len();
@@ -204,12 +207,16 @@ pub(super) fn quick_bar(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, f:
             }
         });
     }
-    // the way to add more, at the end of the left part
+    // the way to add more, at the end of the left part: shown while the mouse is over the
+    // bar (a lone "+" at rest read as a button that belonged to nothing)
+    let bar_hovered = ui.rect_contains_pointer(ui.max_rect());
     let (rect, r) = ui.allocate_exact_size(Vec2::new(22.0, 28.0), Sense::click());
     if r.hovered() {
         ui.painter().rect_filled(rect, CornerRadius::same(3), pal().hover);
     }
-    icons::paint(ui.painter(), Icon::Add, rect.center(), 18.0, if r.hovered() { pal().text } else { pal().text_off });
+    if bar_hovered {
+        icons::paint(ui.painter(), Icon::Add, rect.center(), 18.0, if r.hovered() { pal().text } else { pal().text_off });
+    }
     let hint = tr("Customize the bar: add, remove and order its buttons (or right-click the bar)", "Настроить панель: добавить, убрать и расставить кнопки (или правый клик по панели)");
     help(st, &r, hint);
     let r = r.on_hover_text(hint);
@@ -222,7 +229,13 @@ pub(super) fn quick_bar(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, f:
             place(ui, st, ed, item, Some(split + 1 + i), &cmds, all_text, f, actions);
         }
         if let Some(n) = name {
-            ui.label(RichText::new(n).color(pal().text_dim));
+            // (unsaved changes: a dot by the map's name too, as the bar may have no Save button)
+            let dirty = ed.doc.as_ref().is_some_and(|d| d.is_dirty());
+            let r = ui.label(RichText::new(n).color(if dirty { pal().text } else { pal().text_dim }));
+            if dirty {
+                ui.painter().circle_filled(r.rect.left_center() - Vec2::new(7.0, 0.0), 3.0, pal().accent);
+                ui.add_space(8.0);
+            }
         }
         ui.add_space(8.0);
         if search_box(ui, &key_text(Cmd::Commands)).clicked() {

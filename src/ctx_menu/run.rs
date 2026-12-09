@@ -277,6 +277,7 @@ pub fn run(d: &Do, t: Target, at: Option<DVec3>, r: &mut Run) {
             r.actions.push(Action::ExportTiles);
         }
         Do::TileRemove(k) => ed.remove_tile_key(*k),
+        Do::TileRevert(k) => ed.revert_tile(*k),
     }
 }
 

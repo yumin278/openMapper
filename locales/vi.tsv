@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	ở đây không có nhánh của n
 The arm under the cursor:	Nhánh dưới con trỏ:
 automatic, from the main road	tự động, theo đường chính
 Point at a junction's arm: the tile of what it has now gets a tick	Trỏ vào một nhánh của nút giao: ô của thứ nó đang có sẽ được đánh dấu
+Reload automatically	Tự động tải lại
+Keys of other programs	Phím của chương trình khác
+On the map	Trên bản đồ
+Or choose what to do next:	Hoặc chọn việc làm tiếp theo:
+Draw roads, tracks and paths	Vẽ đường, đường ray và lối đi
+Place buildings, trees, signs and other objects	Đặt nhà, cây, biển báo và các đối tượng khác
+Bus stops, start points, car parks and AI paths	Trạm dừng, điểm xuất phát, bãi đỗ xe và đường AI
+Right of way, speed limits and other rules of the roads	Quyền ưu tiên, giới hạn tốc độ và các luật đường khác
+Raise, lower and smooth the ground	Nâng, hạ và làm mịn mặt đất
+Paint the ground with textures	Tô mặt đất bằng texture
+Grow the map; water and imagery of a tile	Mở rộng bản đồ; nước và ảnh của một ô
+Automation	Tự động hóa
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	Những gì openMapper tự làm khi bạn xây dựng. Chỉ áp dụng cho những gì xây từ bây giờ; những gì đã có không thay đổi
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	Tự động hóa: những gì openMapper tự làm khi bạn xây dựng (nút giao, đoạn chuyển, ghi, bám mặt đất, căn thẳng đối tượng)
+A global.cfg from anywhere on the disk	Một global.cfg ở bất kỳ đâu trên ổ đĩa
+First steps	Những bước đầu
+Make a new map or open one	Tạo bản đồ mới hoặc mở một bản đồ
+Draw the streets with Roads	Vẽ phố bằng công cụ Đường
+Place buildings and trees with Objects	Đặt nhà và cây bằng công cụ Đối tượng
+Add a start point and bus stops with Game logic	Thêm điểm xuất phát và trạm dừng bằng Logic trò chơi
+Drive it in openOMSI with Test drive	Lái trên bản đồ trong openOMSI bằng Lái thử
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Những gì bạn xây theo mặt đất: đường, lối đi và ray lấy độ cao của nó (tắt: chạy phẳng từ chỗ bắt đầu)

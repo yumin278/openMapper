@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	aquí no hi ha cap entrada d'una cr
 The arm under the cursor:	L'entrada sota el cursor:
 automatic, from the main road	automàtic, segons la via principal
 Point at a junction's arm: the tile of what it has now gets a tick	Apunteu una entrada d'una cruïlla: la peça del que té ara rep una marca
+Reload automatically	Recàrrega automàtica
+Keys of other programs	Tecles d'altres programes
+On the map	Al mapa
+Or choose what to do next:	O tria què fer a continuació:
+Draw roads, tracks and paths	Dibuixar carreteres, vies i camins
+Place buildings, trees, signs and other objects	Col·locar edificis, arbres, senyals i altres objectes
+Bus stops, start points, car parks and AI paths	Parades, punts d'inici, aparcaments i camins de la IA
+Right of way, speed limits and other rules of the roads	Prioritat, límits de velocitat i altres normes de les carreteres
+Raise, lower and smooth the ground	Aixecar, abaixar i suavitzar el terreny
+Paint the ground with textures	Pintar el terreny amb textures
+Grow the map; water and imagery of a tile	Ampliar el mapa; aigua i imatges d'una tessel·la
+Automation	Automatització
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	El que openMapper fa tot sol mentre construeixes. Només per al que es construeixi a partir d'ara; el que ja hi ha no canvia
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	Automatització: el que openMapper fa tot sol mentre construeixes (cruïlles, transicions, agulles, seguir el terreny, alinear objectes)
+A global.cfg from anywhere on the disk	Un global.cfg de qualsevol lloc del disc
+First steps	Primers passos
+Make a new map or open one	Crea un mapa nou o obre'n un
+Draw the streets with Roads	Dibuixa els carrers amb Carreteres
+Place buildings and trees with Objects	Col·loca edificis i arbres amb Objectes
+Add a start point and bus stops with Game logic	Afegeix un punt d'inici i parades amb Lògica de joc
+Drive it in openOMSI with Test drive	Condueix-lo a openOMSI amb Prova de conducció
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	El que construeixes segueix el terreny: carreteres, camins i vies prenen la seva altura (desactivat: van plans des d'on comencen)

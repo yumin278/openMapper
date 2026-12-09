@@ -99,6 +99,8 @@ pub fn query(b: [f64; 4]) -> String {
         "way[\"railway\"~\"^(rail|tram|light_rail|subway|narrow_gauge)$\"]",
         "way[\"building\"]",
         "relation[\"building\"]",
+        "way[\"building:part\"]",
+        "relation[\"building:part\"]",
         "way[\"landuse\"]",
         "relation[\"landuse\"]",
         "way[\"natural\"]",
@@ -116,6 +118,10 @@ pub fn query(b: [f64; 4]) -> String {
         "node[\"public_transport\"=\"platform\"]",
         "node[\"railway\"=\"tram_stop\"]",
         "node[\"highway\"~\"^(street_lamp|traffic_signals|crossing)$\"]",
+        "node[\"amenity\"~\"^(bench|waste_basket|post_box|bicycle_parking)$\"]",
+        "node[\"leisure\"=\"picnic_table\"]",
+        "node[\"emergency\"=\"fire_hydrant\"]",
+        "node[\"barrier\"=\"bollard\"]",
     ] {
         q.push_str(part);
         q.push_str(&bb);

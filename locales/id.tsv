@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	di sini tidak ada lengan persimpang
 The arm under the cursor:	Lengan di bawah kursor:
 automatic, from the main road	otomatis, dari jalan utama
 Point at a junction's arm: the tile of what it has now gets a tick	Arahkan ke lengan persimpangan: petak yang sedang dipakainya diberi centang
+Reload automatically	Muat ulang otomatis
+Keys of other programs	Tombol program lain
+On the map	Di peta
+Or choose what to do next:	Atau pilih apa yang dilakukan berikutnya:
+Draw roads, tracks and paths	Menggambar jalan, rel, dan jalan setapak
+Place buildings, trees, signs and other objects	Menempatkan bangunan, pohon, rambu, dan objek lain
+Bus stops, start points, car parks and AI paths	Halte, titik awal, parkiran, dan jalur AI
+Right of way, speed limits and other rules of the roads	Hak jalan, batas kecepatan, dan aturan jalan lainnya
+Raise, lower and smooth the ground	Menaikkan, menurunkan, dan menghaluskan tanah
+Paint the ground with textures	Mewarnai tanah dengan tekstur
+Grow the map; water and imagery of a tile	Memperluas peta; air dan citra tile
+Automation	Otomatisasi
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	Yang dilakukan openMapper sendiri saat Anda membangun. Hanya untuk yang dibangun mulai sekarang; yang sudah ada tidak berubah
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	Otomatisasi: yang dilakukan openMapper sendiri saat Anda membangun (persimpangan, transisi, wesel, mengikuti tanah, meluruskan objek)
+A global.cfg from anywhere on the disk	global.cfg dari mana saja di disk
+First steps	Langkah pertama
+Make a new map or open one	Buat peta baru atau buka peta
+Draw the streets with Roads	Gambar jalan dengan alat Jalan
+Place buildings and trees with Objects	Tempatkan bangunan dan pohon dengan alat Objek
+Add a start point and bus stops with Game logic	Tambahkan titik awal dan halte dengan Logika game
+Drive it in openOMSI with Test drive	Kendarai di openOMSI dengan Uji kendara
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Yang Anda bangun mengikuti tanah: jalan, jalur, dan rel mengambil ketinggiannya (mati: rata dari titik awal)

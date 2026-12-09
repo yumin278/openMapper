@@ -5648,3 +5648,25 @@ no arm of a junction made by openMapper here	hier is geen toerit van een kruispu
 The arm under the cursor:	De toerit onder de cursor:
 automatic, from the main road	automatisch, volgens de hoofdweg
 Point at a junction's arm: the tile of what it has now gets a tick	Wijs een toerit van een kruispunt aan: de tegel van wat hij nu heeft krijgt een vinkje
+Reload automatically	Automatisch herladen
+Keys of other programs	Toetsen van andere programma's
+On the map	Op de kaart
+Or choose what to do next:	Of kies wat je hierna doet:
+Draw roads, tracks and paths	Wegen, sporen en paden tekenen
+Place buildings, trees, signs and other objects	Gebouwen, bomen, borden en andere objecten plaatsen
+Bus stops, start points, car parks and AI paths	Haltes, startpunten, parkeerplaatsen en AI-paden
+Right of way, speed limits and other rules of the roads	Voorrang, snelheidslimieten en andere regels van de wegen
+Raise, lower and smooth the ground	Grond ophogen, verlagen en gladmaken
+Paint the ground with textures	Grond schilderen met texturen
+Grow the map; water and imagery of a tile	De kaart vergroten; water en luchtfoto's van een tegel
+Automation	Automatisering
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	Wat openMapper vanzelf doet terwijl je bouwt. Alleen voor wat je vanaf nu bouwt; wat er al is, blijft zoals het is
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	Automatisering: wat openMapper vanzelf doet terwijl je bouwt (kruispunten, overgangen, wissels, het terrein volgen, objecten uitlijnen)
+A global.cfg from anywhere on the disk	Een global.cfg van waar dan ook op de schijf
+First steps	Eerste stappen
+Make a new map or open one	Maak een nieuwe kaart of open er een
+Draw the streets with Roads	Teken de straten met Wegen
+Place buildings and trees with Objects	Plaats gebouwen en bomen met Objecten
+Add a start point and bus stops with Game logic	Voeg een startpunt en haltes toe met Spellogica
+Drive it in openOMSI with Test drive	Rijd erover in openOMSI met Proefrit
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Wat je bouwt volgt de grond: wegen, paden en sporen nemen zijn hoogte aan (uit: ze lopen vlak vanaf het begin)

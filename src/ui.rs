@@ -498,7 +498,7 @@ pub fn style(ctx: &egui::Context) {
         ctx.set_visuals_of(t, visuals(p));
         ctx.style_mut_of(t, |s| {
             s.spacing.item_spacing = Vec2::new(6.0, 4.0);
-            s.spacing.button_padding = Vec2::new(7.0, 3.0);
+            s.spacing.button_padding = Vec2::new(8.0, 3.0);
             s.spacing.interact_size = Vec2::new(36.0, 22.0);
             s.spacing.slider_width = 150.0;
             s.spacing.menu_margin = Margin::same(4);
@@ -523,8 +523,8 @@ fn visuals(p: &theme::Palette) -> egui::Visuals {
     v.text_edit_bg_color = Some(p.field);
     v.code_bg_color = p.bar;
     v.window_stroke = Stroke::new(1.0, p.border);
-    v.window_corner_radius = CornerRadius::same(4);
-    v.menu_corner_radius = CornerRadius::same(3);
+    v.window_corner_radius = CornerRadius::same(6);
+    v.menu_corner_radius = CornerRadius::same(5);
     // (a light window needs a wider, fainter shadow to lift off the panels)
     v.window_shadow = egui::Shadow { offset: [0, 4], blur: if p.light { 16 } else { 12 }, spread: 0, color: p.shadow };
     v.popup_shadow = egui::Shadow { offset: [0, 2], blur: if p.light { 8 } else { 6 }, spread: 0, color: p.shadow };
@@ -553,7 +553,7 @@ fn visuals(p: &theme::Palette) -> egui::Visuals {
         v.widgets.active.bg_stroke = Stroke::new(1.0, p.widget_stroke_hover);
     }
     for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
-        w.corner_radius = CornerRadius::same(3);
+        w.corner_radius = CornerRadius::same(4);
     }
     v
 }
@@ -594,6 +594,20 @@ fn tool_button(ui: &mut egui::Ui, icon: Icon, on: bool, enabled: bool) -> egui::
 /// An icon button without a frame, its hint on hover (the small ones in lists' rows).
 pub(crate) fn small_button(ui: &mut egui::Ui, icon: Icon, hint: &str) -> bool {
     ui.add(egui::Button::new(icon.text(16.0)).frame(false).min_size(Vec2::new(20.0, 20.0))).on_hover_text(hint).clicked()
+}
+
+/// The width of a key cap (`key_cap`).
+pub(crate) fn key_cap_width(ui: &egui::Ui, key: &str) -> f32 {
+    ui.painter().layout_no_wrap(key.to_string(), egui::FontId::proportional(10.5), Color32::WHITE).size().x + 10.0
+}
+
+/// A key drawn as a small key cap, its right end at `right` (a key shown beside a name, so it
+/// reads as a key and not as a number of something).
+pub(crate) fn key_cap(painter: &egui::Painter, right: egui::Pos2, key: &str) {
+    let galley = painter.layout_no_wrap(key.to_string(), egui::FontId::proportional(10.5), pal().text_dim);
+    let r = egui::Rect::from_min_max(egui::pos2(right.x - galley.size().x - 10.0, right.y - 9.0), egui::pos2(right.x, right.y + 9.0));
+    painter.rect(r, CornerRadius::same(4), pal().field, Stroke::new(1.0, pal().widget_stroke), egui::StrokeKind::Inside);
+    painter.galley(r.center() - galley.size() * 0.5, galley, pal().text_dim);
 }
 
 /// A check box kept to one line (in tables and rows); whether it was clicked.
@@ -656,13 +670,15 @@ fn combo_icon(ui: &egui::Ui, rect: egui::Rect, vis: &egui::style::WidgetVisuals,
     icons::paint(ui.painter(), Icon::ExpandMore, rect.center(), 18.0, vis.fg_stroke.color);
 }
 
+/// A panel's section: a band with its icon and its name, written as it is (capitals in a
+/// small size read as shouting and are slower to read).
 pub(crate) fn section(ui: &mut egui::Ui, icon: Icon, title: &str) {
-    Frame::new().fill(pal().header).inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
+    Frame::new().fill(pal().header).inner_margin(Margin::symmetric(8, 5)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 5.0;
-            ui.label(icon.text(14.0).color(pal().text_dim));
-            ui.label(RichText::new(title.to_uppercase()).small().strong().color(pal().text));
+            ui.spacing_mut().item_spacing.x = 6.0;
+            ui.label(icon.text(15.0).color(pal().text_dim));
+            ui.label(RichText::new(title).strong().color(pal().text_strong));
         });
     });
 }

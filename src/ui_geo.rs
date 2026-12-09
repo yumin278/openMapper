@@ -26,6 +26,8 @@ use crate::install::Prefs;
 use crate::render::imagery::{Imagery, Mips};
 use crate::theme::pal;
 
+mod place;
+
 /// What the main interface (the View menu, the Tiles tool) shows of the overlay and asks of
 /// it; filled by [`GeoUi::fill_bridge`] before the frame, read by [`GeoUi::take_bridge`].
 #[derive(Default)]
@@ -411,6 +413,9 @@ pub struct GeoUi {
     pictures: HashMap<TileKey, (Option<PathBuf>, Option<std::time::SystemTime>)>,
     /// When the disk was last looked at for them.
     pictures_at: Option<Instant>,
+    precise: place::Precise,
+    /// The water of the running load to lay flat (areas, islands; world).
+    water: Option<(Vec<Vec<DVec2>>, Vec<Vec<DVec2>>)>,
 }
 
 impl Default for GeoUi {
@@ -471,6 +476,8 @@ impl Default for GeoUi {
             near: None,
             pictures: HashMap::new(),
             pictures_at: None,
+            precise: Default::default(),
+            water: None,
         }
     }
 }
@@ -830,6 +837,7 @@ impl GeoUi {
         };
         self.errors.clear();
         self.heights.clear();
+        self.water = None;
         self.status = None;
         self.job = Some(job::start(spec));
     }
@@ -873,6 +881,7 @@ impl GeoUi {
                     self.save_at = Some(Instant::now());
                 }
                 Msg::Heights(k, h) => self.heights.push((k, h)),
+                Msg::Water(a, i) => self.water = Some((a, i)),
                 Msg::Base(b) if mine => {
                     self.file.terrain.base = Some(b);
                     self.save_at = Some(Instant::now());
@@ -900,6 +909,9 @@ impl GeoUi {
                     t.terrain.heights = h;
                     t.touch_terrain();
                     self.file.tile_mut(k).terrain = Some(sources::TERRARIUM.into());
+                }
+                if let Some((areas, islands)) = self.water.take() {
+                    g::clean::flatten_water(doc, &batch, &areas, &islands);
                 }
                 ed.history.commit();
                 self.touch();
@@ -1473,8 +1485,7 @@ impl GeoUi {
         let shown_geo = match (self.placing, hover) {
             (true, Some(m)) => {
                 let (la, lo) = g::lat_lon_of_merc(m);
-                let rot = self.file.anchor.map(|a| a.rotation).unwrap_or(0.0);
-                Some(Georef::local(&Anchor { tile: [anchor_tile.0, anchor_tile.1], lat: la, lon: lo, rotation: rot }, ts()))
+                Some(Georef::local(&self.anchor_at(anchor_tile, la, lo), ts()))
             }
             _ => geo,
         };
@@ -1502,8 +1513,7 @@ impl GeoUi {
         if resp.clicked() && self.placing {
             if let Some(m) = hover {
                 let (la, lo) = g::lat_lon_of_merc(m);
-                let rot = self.file.anchor.map(|a| a.rotation).unwrap_or(0.0);
-                self.file.anchor = Some(Anchor { tile: [anchor_tile.0, anchor_tile.1], lat: la, lon: lo, rotation: rot });
+                self.file.anchor = Some(self.anchor_at(anchor_tile, la, lo));
                 self.placing = false;
                 self.probe = None;
                 self.touch();
@@ -1520,8 +1530,7 @@ impl GeoUi {
                 }
                 if ui.button(icons::labelled(Icon::Focus, tr("At the view's middle", "В центр вида"))).clicked() {
                     let (la, lo) = g::lat_lon_of_merc(self.map.centre);
-                    let rot = self.file.anchor.map(|a| a.rotation).unwrap_or(0.0);
-                    self.file.anchor = Some(Anchor { tile: [anchor_tile.0, anchor_tile.1], lat: la, lon: lo, rotation: rot });
+                    self.file.anchor = Some(self.anchor_at(anchor_tile, la, lo));
                     self.probe = None;
                     self.touch();
                 }
@@ -1540,6 +1549,7 @@ impl GeoUi {
                     ui.label(RichText::new(tr("1. Find the place.  2. Press \"Place the map here\" and click on the map: the orange tile (the map's middle) goes there.", "1. Найдите место.  2. Нажмите «Разместить карту здесь» и кликните на карте: туда встанет оранжевый тайл (середина карты).")).color(pal().text_dim));
                 }
             }
+            self.precise_ui(ui, ed, prefs);
         }
         ui.separator();
         // ---- sources and their detail here
@@ -1688,6 +1698,8 @@ impl GeoUi {
                 ui.label(tr("Smoothing", "Сглаживание"));
                 c |= ui.add(egui::DragValue::new(&mut t.smooth).speed(0.5).range(0.0..=60.0).suffix(" m")).changed();
             });
+            c |= crate::ui::check(ui, &mut t.despike, tr("Take out single-pixel spikes and pits", "Убирать одиночные пики и ямы")).on_hover_text(tr("A point of the data far above or below all the points round it (a building, a bridge or a hole the satellite saw) takes their height", "Точка данных намного выше или ниже всех точек вокруг (здание, мост или яма, увиденные спутником) получает их высоту")).changed();
+            c |= crate::ui::check(ui, &mut t.flatten_water, tr("Lay lakes and rivers flat at their banks (OpenStreetMap)", "Выравнивать озёра и реки по высоте берегов (OpenStreetMap)")).on_hover_text(tr("The water areas of OpenStreetMap are fetched with the heights; the ground under each is laid flat at the height of its banks", "Водные области OpenStreetMap загружаются вместе с высотами; земля под каждой выравнивается по высоте её берегов")).changed();
             if let Some(b) = t.base {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(format!("{} {b:.2} m", tr("Taken off:", "Вычтено:"))).color(pal().text_dim));
@@ -2003,7 +2015,7 @@ impl GeoUi {
         let (Some(la), Some(lo)) = (parts.first().and_then(|v| v.parse::<f64>().ok()), parts.get(1).and_then(|v| v.parse::<f64>().ok())) else { return };
         if !omsi_map::world_coordinates() {
             let t = self.anchor_tile(ed);
-            self.file.anchor = Some(Anchor { tile: [t.0, t.1], lat: la, lon: lo, rotation: 0.0 });
+            self.file.anchor = Some(Anchor::new([t.0, t.1], la, lo));
         }
         self.map.look_at(la, lo, 15.5);
         self.open = !parts.contains(&"hide");

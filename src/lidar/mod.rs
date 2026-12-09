@@ -308,7 +308,7 @@ mod tests {
     #[test]
     fn lidar_warp_places_utm_points_on_a_world_map() {
         // a map whose anchor tile's middle is a point in Berlin
-        let a = crate::geo::Anchor { tile: [0, 0], lat: 52.516_275, lon: 13.377_704, rotation: 0.0 };
+        let a = crate::geo::Anchor::new([0, 0], 52.516_275, 13.377_704);
         let georef = Georef::local(&a, 300.0);
         let crs = Crs::Utm { zone: 33, north: true, prefixed: false };
         let (e0, n0) = utm::forward(52.516_275, 13.377_704, 33, true);

@@ -55,10 +55,10 @@ fn the_default_bar_runs_its_commands() {
     assert!(st.new_map.is_some(), "New map");
     let acts = run.click(&mut st, &mut ed, button(1));
     assert!(acts.iter().any(|a| matches!(a, Action::OpenDialog)), "Open map");
-    // the Roads tool: after New, Open, Save, Import, a separator, Undo, Redo, a separator,
-    // Select, the three handles and the two snaps
+    // the Roads tool: after New, Open, Save, Import, a separator, Undo, Redo, a separator
+    // and Select
     let sep = 2.0 * 2.0 + 6.0;
-    let roads = button(12) + Vec2::new(2.0 * sep - 2.0 * 2.0, 0.0);
+    let roads = button(7) + Vec2::new(2.0 * sep - 2.0 * 2.0, 0.0);
     run.click(&mut st, &mut ed, roads);
     assert_eq!(ed.tool, Tool::Select);
     assert!(st.road_catalogue, "opening the road catalogue must not arm drawing");

@@ -872,6 +872,8 @@ impl Server {
                 }
                 None => None,
             },
+            lights: Default::default(),
+            crossings: Vec::new(),
         };
         // (a dry run: the model only, for looking at it)
         if a.bool("dry_run").unwrap_or(false) {

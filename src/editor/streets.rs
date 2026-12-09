@@ -67,6 +67,12 @@ pub struct StreetTypes {
     /// The designed heights of the roads where they leave the ground: the streets are laid at
     /// them, so their plates are made for the heights the roads end up at.
     pub heights: Option<std::sync::Arc<crate::street_model::Heights>>,
+    /// The model's nodes whose junction has traffic lights (its signal heads stand at the
+    /// kerb of each arm traffic comes in by, bound to the junction's light program).
+    pub lights: std::collections::HashSet<usize>,
+    /// Where footways cross the roads (world): an arm of a junction with one across it, near
+    /// the junction, gets a zebra crossing.
+    pub crossings: Vec<DVec2>,
 }
 
 /// A merge (or diverge) as it is laid: its long plate runs `lu` metres back up the main road
@@ -189,6 +195,8 @@ pub struct StreetReport {
     pub streets: usize,
     pub pieces: usize,
     pub plates: usize,
+    /// Junctions made with traffic lights.
+    pub lit: usize,
     /// Merges and diverges laid as slip roads alongside, with their long plates.
     pub merges: usize,
     /// Merges and diverges the model has (those with no room are ordinary junctions), and
@@ -753,6 +761,8 @@ impl Editor {
         // the nodes: plates where three or more meet, joints where two do
         let mut nodes: Vec<(usize, Vec<(TileKey, i64, bool)>)> = merged.into_iter().filter(|(_, v)| v.len() >= 2).collect();
         nodes.sort_by_key(|(n, _)| *n);
+        // (a junction made of several nodes has lights when any of them asks for them)
+        let lit: std::collections::HashSet<usize> = types.lights.iter().map(|&l| union_root(&mut root, l)).collect();
         for (n, ends) in nodes {
             // (a street with both its ends in one junction lies inside it: taken out)
             let mut ends = ends;
@@ -827,8 +837,37 @@ impl Editor {
             if ends.len() < 2 {
                 continue;
             }
-            match self.plate_from_ends(assets, &ends) {
-                Ok(true) => if ends.len() >= 3 { rep.plates += 1 } else { rep.joined += 1 },
+            // (the arms a crossing lies across, near the junction: out along the arm from the
+            // node, close to its axis)
+            let crossings = if ends.len() >= 3 && !types.crossings.is_empty() {
+                let c = net.nodes[n];
+                let arms: Vec<crate::junction::Arm> = ends.iter().map(|e| crate::junction::Arm { key: e.0, id: e.1, at_end: e.2 }).collect();
+                let tips = arm_ends_world(doc, &arms);
+                let on: Vec<usize> = tips
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, t)| {
+                        let d = (t.truncate() - c).normalize_or_zero();
+                        types.crossings.iter().any(|x| {
+                            let r = *x - c;
+                            let along = r.dot(d);
+                            along > 2.0 && along < 35.0 && (r - d * along).length() < 6.0
+                        })
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                (tips.len() == ends.len() && !on.is_empty()).then_some(on)
+            } else {
+                None
+            };
+            let ask = PlateAsk { lights: (ends.len() >= 3 && lit.contains(&n)).then_some(true), crossings, ..Default::default() };
+            match self.plate_from_ends_with(assets, &ends, &ask) {
+                Ok(true) => if ends.len() >= 3 {
+                    rep.plates += 1;
+                    if ask.lights == Some(true) {
+                        rep.lit += 1;
+                    }
+                } else { rep.joined += 1 },
                 Ok(false) => {}
                 Err(e) => rep.skipped.push(format!("node ({:.1}, {:.1}), {} ends: {e}", net.nodes[n].x, net.nodes[n].y, ends.len())),
             }

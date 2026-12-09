@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	тут няма ўезду пера
 The arm under the cursor:	Уезд пад курсорам:
 automatic, from the main road	аўтаматычна, па галоўнай дарозе
 Point at a junction's arm: the tile of what it has now gets a tick	Навядзіце на ўезд перакрыжавання: плітка таго, што на ім цяпер, атрымае птушку
+Reload automatically	Аўтаперазагрузка
+Keys of other programs	Клавішы іншых праграм
+On the map	На карце
+Or choose what to do next:	Або выберыце, што рабіць далей:
+Draw roads, tracks and paths	Маляваць дарогі, рэйкі і сцежкі
+Place buildings, trees, signs and other objects	Ставіць будынкі, дрэвы, знакі і іншыя аб'екты
+Bus stops, start points, car parks and AI paths	Прыпынкі, пункты старту, паркоўкі і шляхі ШІ
+Right of way, speed limits and other rules of the roads	Перавага, абмежаванні хуткасці і іншыя правілы дарог
+Raise, lower and smooth the ground	Падымаць, апускаць і згладжваць зямлю
+Paint the ground with textures	Фарбаваць зямлю тэкстурамі
+Grow the map; water and imagery of a tile	Пашыраць карту; вада і здымкі тайла
+Automation	Аўтаматыка
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	Што openMapper робіць сам, пакуль вы будуеце. Толькі для новага; ужо пабудаванае не мяняецца
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	Аўтаматыка: што openMapper робіць сам, пакуль вы будуеце (скрыжаванні, пераходы, стрэлкі, рэльеф, выраўноўванне аб'ектаў)
+A global.cfg from anywhere on the disk	global.cfg з любога месца на дыску
+First steps	Першыя крокі
+Make a new map or open one	Стварыце карту або адкрыйце гатовую
+Draw the streets with Roads	Намалюйце вуліцы інструментам «Дарогі»
+Place buildings and trees with Objects	Пастаўце дамы і дрэвы інструментам «Аб'екты»
+Add a start point and bus stops with Game logic	Дадайце пункт старту і прыпынкі ў «Службовым»
+Drive it in openOMSI with Test drive	Праедзьце яе ў openOMSI: «Тэст-драйв»
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Новае падладжваецца пад рэльеф: дарогі, шляхі і рэйкі бяруць яго вышыню (выкл.: ідуць роўна ад кропкі пачатку)

@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	여기에는 openMapper가 만든 �
 The arm under the cursor:	커서 아래 진입로:
 automatic, from the main road	자동, 주도로에 따름
 Point at a junction's arm: the tile of what it has now gets a tick	교차로 진입로를 가리키면 지금 설정된 타일에 체크가 표시됩니다
+Reload automatically	자동 다시 불러오기
+Keys of other programs	다른 프로그램의 단축키
+On the map	맵에 있는 것
+Or choose what to do next:	또는 다음에 할 일을 고르세요:
+Draw roads, tracks and paths	도로, 선로, 길 그리기
+Place buildings, trees, signs and other objects	건물, 나무, 표지판 등 오브젝트 배치
+Bus stops, start points, car parks and AI paths	정류장, 시작 지점, 주차장, AI 경로
+Right of way, speed limits and other rules of the roads	우선권, 속도 제한 등 도로 규칙
+Raise, lower and smooth the ground	지면 올리기, 내리기, 다듬기
+Paint the ground with textures	지면에 텍스처 칠하기
+Grow the map; water and imagery of a tile	맵 확장, 타일의 물과 항공 사진
+Automation	자동화
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	만드는 동안 openMapper가 스스로 하는 일. 지금부터 만드는 것에만 적용되며 이미 있는 것은 바뀌지 않습니다
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	자동화: 만드는 동안 openMapper가 스스로 하는 일 (교차로, 폭 전환, 분기기, 지형 따르기, 오브젝트 정렬)
+A global.cfg from anywhere on the disk	디스크 어디에 있든 global.cfg
+First steps	첫걸음
+Make a new map or open one	새 맵을 만들거나 엽니다
+Draw the streets with Roads	도로 도구로 거리를 그립니다
+Place buildings and trees with Objects	오브젝트 도구로 건물과 나무를 놓습니다
+Add a start point and bus stops with Game logic	게임 로직으로 시작 지점과 정류장을 추가합니다
+Drive it in openOMSI with Test drive	시험 주행으로 openOMSI에서 달려 봅니다
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	만드는 것이 지면을 따라갑니다. 도로, 경로, 선로가 지면 높이를 따릅니다(끄면 시작 높이로 평평하게 진행)

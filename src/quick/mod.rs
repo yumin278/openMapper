@@ -71,15 +71,18 @@ impl Default for QuickBar {
     }
 }
 
-/// The bar as it was before it could be changed: New, Open, Save, Import | Undo, Redo |
-/// the tools, the handles and snapping by Select | the tile grid, Hide trees, Assets, and
-/// Test drive at the right end.
+/// The bar a layout starts from, in groups: New, Open, Save, Import | Undo, Redo | the
+/// tools, in the order of their keys | what works on what is there: the handles, snapping,
+/// the ruler and the knife | the tile grid, Hide trees, Assets, and Test drive at the right
+/// end.
 pub fn default_items() -> Vec<Item> {
     let mut v: Vec<Item> = ["New map…", "Open map…", "Save", "Import assets…"].into_iter().map(Item::command).collect();
     v.push(Item::Separator);
     v.extend(["Undo", "Redo"].map(Item::command));
     v.push(Item::Separator);
-    v.extend(["Select", "Move handles", "Rotate handles", "Scale handles", "Snap vertex to vertex", "Snap edge to edge", "Roads", "Objects", "Game logic", "Terrain", "Paint", "Tiles"].map(Item::command));
+    v.extend(["Select", "Roads", "Objects", "Game logic", "Traffic rules", "Terrain", "Paint", "Tiles"].map(Item::command));
+    v.push(Item::Separator);
+    v.extend(["Move handles", "Rotate handles", "Scale handles", "Snap vertex to vertex", "Snap edge to edge", "Ruler", "Knife: cut roads"].map(Item::command));
     v.push(Item::Separator);
     v.extend(["Tile grid", "Hide trees", "Assets"].map(Item::command));
     v.push(Item::Spacer);

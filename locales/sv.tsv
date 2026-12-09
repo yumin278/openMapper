@@ -5647,3 +5647,25 @@ no arm of a junction made by openMapper here	här finns ingen infart till en kor
 The arm under the cursor:	Infarten under markören:
 automatic, from the main road	automatiskt, efter huvudvägen
 Point at a junction's arm: the tile of what it has now gets a tick	Peka på en korsnings infart: rutan för det den har nu får en bock
+Reload automatically	Ladda om automatiskt
+Keys of other programs	Tangenter från andra program
+On the map	På kartan
+Or choose what to do next:	Eller välj vad du vill göra härnäst:
+Draw roads, tracks and paths	Rita vägar, spår och stigar
+Place buildings, trees, signs and other objects	Placera byggnader, träd, skyltar och andra objekt
+Bus stops, start points, car parks and AI paths	Hållplatser, startpunkter, parkeringar och AI-vägar
+Right of way, speed limits and other rules of the roads	Väjningsplikt, hastighetsgränser och andra regler för vägarna
+Raise, lower and smooth the ground	Höj, sänk och jämna ut marken
+Paint the ground with textures	Måla marken med texturer
+Grow the map; water and imagery of a tile	Utöka kartan; vatten och flygbilder för en kartruta
+Automation	Automatik
+What openMapper does by itself as you build. Only what is built from now on; nothing already there changes	Det openMapper gör av sig självt medan du bygger. Bara för det som byggs från och med nu; det som redan finns ändras inte
+Automation: what openMapper does by itself as you build (junctions, tapers, switches, following the ground, lining objects up)	Automatik: det openMapper gör av sig självt medan du bygger (korsningar, övergångar, växlar, följa marken, rikta in objekt)
+A global.cfg from anywhere on the disk	En global.cfg var som helst på disken
+First steps	Första stegen
+Make a new map or open one	Skapa en ny karta eller öppna en
+Draw the streets with Roads	Rita gatorna med Vägar
+Place buildings and trees with Objects	Placera byggnader och träd med Objekt
+Add a start point and bus stops with Game logic	Lägg till en startpunkt och hållplatser med Spellogik
+Drive it in openOMSI with Test drive	Kör den i openOMSI med Provkör
+What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Det du bygger följer marken: vägar, stigar och spår tar dess höjd (av: de löper plant från startpunkten)
