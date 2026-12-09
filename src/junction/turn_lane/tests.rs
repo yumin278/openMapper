@@ -133,7 +133,9 @@ fn a_turning_lane_widens_its_arm_and_comes_in_as_a_lane_of_its_own() {
     let from_turning: Vec<_> = lanes.iter().filter(|p| near(p.start, turning)).collect();
     assert!(!from_turning.is_empty() && from_turning.iter().all(|p| p.blinker == 2), "{from_turning:?}");
     let from_through: Vec<_> = lanes.iter().filter(|p| near(p.start, DVec2::new(-2.0, 10.0))).collect();
-    assert!(from_through.len() >= 2 && from_through.iter().all(|p| p.blinker != 2), "{from_through:?}");
+    // The through and right-turn movements now share a single approach tangent.
+    assert_eq!(from_through.len(), 1, "{from_through:?}");
+    assert!(from_through.iter().all(|p| p.blinker != 2), "{from_through:?}");
     // the plate's lanes meet the roads' lanes on the map, the north road's where it now ends
     let file = doc.tiles[&(0, 0)].tile.objects.iter().find(|o| o.id == id).unwrap().file.clone();
     assets.object_wait(&file, 5000).expect("the object reads back");
@@ -204,4 +206,32 @@ fn a_roads_end_moves_with_its_turning_lane() {
 
 fn s_key(doc: &Document, id: i64) -> TileKey {
     doc.find_spline(id).unwrap().0
+}
+
+#[test]
+fn road_blocks_bus_lanes_keep_their_rules_on_widened_approaches() {
+    use crate::road_maker::{RoadSpec, Strip, Direction};
+    let (mut doc,mut assets,content,arms) = crossroads("turn-lane-bus-metadata",road(false),0.0,[70.0,10.0,10.0,10.0]);
+    doc.content_root = Some(content.clone());
+    let dir = content.join("Splines");
+    std::fs::create_dir_all(&dir).unwrap();
+    // This fixture's model lists the forward lane first, the backward (incoming) lane second.
+    let spec = RoadSpec { name:"road".into(),advanced:true,left_hand:Some(false),strips:vec![
+        Strip::Lane { dir:Direction::Fwd,width:3.0,bus_only:false,path_offset:0.0 },
+        Strip::Lane { dir:Direction::Back,width:3.0,bus_only:true,path_offset:0.0 },
+    ],..Default::default() }.normalised(false);
+    std::fs::write(dir.join("road.sli"),spec.sli(false)).unwrap();
+    std::fs::write(dir.join("road.road.json"),serde_json::to_vec_pretty(&spec).unwrap()).unwrap();
+    let (_,lanes) = arm_ends(&doc,&mut assets,&arms).unwrap();
+    let geo:Vec<_> = arms.iter().map(|a|arm_geometry(&doc,&mut assets,a).unwrap()).collect();
+    let mut plate = PlateFrame { order:(0..arms.len()).collect(),turn:0.0,arms:geo,lanes };
+    let (approach,_) = approaches(&doc,&mut assets,&arms,&mut plate,CENTRE.extend(0.0),&[TurnLane::lane(0.0)]);
+    assert_eq!(approach.len(),1);
+    let recs = paths(&approach[0]);
+    for p in &recs { println!("approach path {:?}, bus={}, blinker={}",p.seg,p.bus,p.blinker); }
+    println!("plate lanes={:?}",plate.lanes);
+    assert!(recs.iter().any(|p|p.bus && p.blinker==0));
+    assert!(recs.iter().any(|p|p.bus && p.blinker==2));
+    assert!(plate.lanes.iter().any(|l|l.turn==Some(2)&&l.bus));
+    let _ = std::fs::remove_dir_all(content);
 }

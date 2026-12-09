@@ -179,7 +179,8 @@ fn a_junction_with_a_plan_binds_its_ways_and_heads_to_the_plans_lights() {
         let from_main = (q.0.x - 100.0).abs() < 3.0;
         assert_eq!(q.3, Some(if from_main { 0 } else { 1 }), "{q:?}");
     }
-    assert_eq!(paths.iter().filter(|q| q.2 == 0 && q.3.is_some()).count(), 12, "{paths:?}");
+    // The three movements of each incoming lane share its signal-bearing stem.
+    assert_eq!(paths.iter().filter(|q| q.2 == 0 && q.3.is_some()).count(), 4, "{paths:?}");
     let walk = built.walk_light(0).unwrap() as i32;
     assert_eq!(paths.iter().filter(|q| q.2 == 1 && q.3 == Some(walk)).count(), 1);
     let doc = ed.doc.as_ref().unwrap();

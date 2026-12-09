@@ -21,9 +21,10 @@ use crate::roads::{self, Seg};
 /// (fork) The name suffix of a bus bay taper plate's object.
 pub(crate) const BUS_BAY_SUFFIX: &str = "_busbay";
 /// (fork) The straight lead a turn keeps from a road's end before it bends (m).
-pub(crate) const TURN_LEAD: f64 = 4.0;
+pub(crate) const TURN_LEAD: f64 = 1.5;
 
 mod lanes_conn;
+mod routing;
 mod signals;
 mod turn_lane;
 pub use lanes_conn::{lane_curve, lane_view, LaneView, Link};
@@ -53,6 +54,8 @@ struct LaneEnd {
     incoming: bool,
     /// A turning lane (see [`turn_lane`]): the blinker of the one way it leads by itself.
     turn: Option<i32>,
+    /// Road Blocks metadata marks this lane as a bus-only lane (not a bay).
+    bus: bool,
 }
 
 /// Room a junction needs round its centre for these roads (m): the widest of them plus
@@ -85,7 +88,8 @@ fn arm_ends(doc: &Document, assets: &mut Assets, arms: &[Arm]) -> Option<(Vec<(D
         let p = c.point_at(at);
         ends.push((p, roads::norm_deg(into), model.half_width as f64, s.file.clone()));
         let mirror = if s.mirror { -1.0 } else { 1.0 };
-        lanes.extend(lanes_at(&model, mirror, ai, a.at_end, |x, z| c.offset_point(at, x, z), c.heading_at(at)));
+        let (bus, bay) = crate::road_maker::bus_rules::paths_for_parts(doc, &s.file, doc.content_root.as_deref());
+        lanes.extend(lanes_at_classified(&model, mirror, ai, a.at_end, |x, z| c.offset_point(at, x, z), c.heading_at(at), &bus, &bay));
     }
     Some((ends, lanes))
 }
@@ -93,8 +97,12 @@ fn arm_ends(doc: &Document, assets: &mut Assets, arms: &[Arm]) -> Option<(Vec<(D
 /// The lanes of a road type where it meets a junction: `place(x, z)` is where a lane at
 /// lateral place `x` (and height `z`) ends, `along` the heading of the road's own way there.
 fn lanes_at(model: &SplineModel, mirror: f64, ai: usize, at_end: bool, place: impl Fn(f64, f64) -> DVec3, along: f64) -> Vec<LaneEnd> {
+    lanes_at_classified(model, mirror, ai, at_end, place, along, &[], &[])
+}
+
+fn lanes_at_classified(model: &SplineModel, mirror: f64, ai: usize, at_end: bool, place: impl Fn(f64, f64) -> DVec3, along: f64, bus: &[usize], bay: &[usize]) -> Vec<LaneEnd> {
     let mut lanes = Vec::new();
-    for path in &model.def.paths {
+    for (index, path) in model.def.paths.iter().enumerate() {
         let x = path.start[0] as f64 * mirror;
         let z = path.start[2] as f64;
         let pos = place(x, z);
@@ -112,7 +120,7 @@ fn lanes_at(model: &SplineModel, mirror: f64, ai: usize, at_end: bool, place: im
         // lateral place seen from the arm's way into the junction
         let side = if at_end { x } else { -x };
         for (incoming, flow) in ways {
-            lanes.push(LaneEnd { arm: ai, pos, flow: roads::norm_deg(flow), kind: path.kind, width: path.width as f64, side, incoming, turn: None });
+            lanes.push(LaneEnd { arm: ai, pos, flow: roads::norm_deg(flow), kind: path.kind, width: path.width as f64, side, incoming, turn: None, bus: routing::bus_path(path.kind, index, bus, bay) });
         }
     }
     lanes
@@ -131,6 +139,7 @@ struct PathRec {
     light: Option<usize>,
     /// The arm its traffic comes in by (a way through; footways: none).
     from: Option<usize>,
+    bus: bool,
 }
 
 /// What a junction has besides its roads: traffic lights (a plan of two phases, the main
@@ -278,17 +287,27 @@ fn blinker_of(turn: f64) -> i32 {
 /// other arms, matched by their place counted from the right (right turns from the right,
 /// left turns from the left). On a two-arm bend all lanes continue, paired as on a straight.
 fn auto_ways(lanes: &[LaneEnd], arm_count: usize, fork: bool) -> Vec<(&LaneEnd, &LaneEnd, i32, usize)> {
+    let mut out = auto_ways_class(lanes, arm_count, fork, false);
+    if lanes.iter().any(|l| l.bus) {
+        let mut bus = auto_ways_class(lanes, arm_count, fork, true);
+        if !fork { routing::repair_bus(lanes, arm_count, &mut bus); }
+        out.extend(bus);
+    }
+    out
+}
+
+fn auto_ways_class(lanes: &[LaneEnd], arm_count: usize, fork: bool, bus: bool) -> Vec<(&LaneEnd, &LaneEnd, i32, usize)> {
     let arms = lanes.iter().map(|l| l.arm).max().map(|m| m + 1).unwrap_or(0);
     let joint = arm_count == 2;
-    if let Some(ways) = if fork { fork_ways(lanes, arms) } else { None } {
+    if let Some(ways) = if fork { fork_ways(lanes, arms, bus) } else { None } {
         return ways;
     }
     let mut out = Vec::new();
     for i in 0..arms {
-        let mut ins: Vec<&LaneEnd> = lanes.iter().filter(|l| l.arm == i && l.kind == 0 && l.incoming).collect();
+        let mut ins: Vec<&LaneEnd> = lanes.iter().filter(|l| l.arm == i && l.kind == 0 && l.incoming && l.bus == bus).collect();
         ins.sort_by(|a, b| b.side.total_cmp(&a.side));
         for j in (0..arms).filter(|j| *j != i) {
-            let mut outs: Vec<&LaneEnd> = lanes.iter().filter(|l| l.arm == j && l.kind == 0 && !l.incoming).collect();
+            let mut outs: Vec<&LaneEnd> = lanes.iter().filter(|l| l.arm == j && l.kind == 0 && !l.incoming && l.bus == bus).collect();
             // (seen leaving: its right is the arm's left coming in)
             outs.sort_by(|a, b| a.side.total_cmp(&b.side));
             if ins.is_empty() || outs.is_empty() {
@@ -318,7 +337,7 @@ fn auto_ways(lanes: &[LaneEnd], arm_count: usize, fork: bool) -> Vec<(&LaneEnd, 
 
 /// The vehicle paths through the junction, with traffic waiting at its arm's light.
 fn paths_of(centre: DVec3, light_of: &[Option<usize>], ways: Vec<(&LaneEnd, &LaneEnd, i32, usize)>) -> Vec<PathRec> {
-    ways.into_iter().flat_map(|(a, b, blinker, i)| way(a, b, centre, blinker, light_of.get(i).copied().flatten())).collect()
+    routing::paths(centre, ways, &[], &[], false, |i, _| light_of.get(i).copied().flatten())
 }
 
 /// Footways swept along the same kerbs as the mesh, one path per straight or arc,
@@ -386,28 +405,8 @@ fn corner_footways(mesh: &Mesh, arms: &[ArmGeo], lanes: &[LaneEnd], centre: DVec
             let z0 = z(run);
             run += seg.length;
             seg.start -= c2;
-            out.push(PathRec { seg, z0, z1: z(run), kind: 1, width: a.width.max(1.5), direction: 2, blinker: 0, light: None, from: None });
+            out.push(PathRec { seg, z0, z1: z(run), kind: 1, width: a.width.max(1.5), direction: 2, blinker: 0, light: None, from: None, bus: false });
         }
-    }
-    out
-}
-
-/// The paths of one way through the junction, from lane end `a` to lane end `b`: a biarc
-/// (straight where none fits), its height evened out between them, the light on its first
-/// piece (where traffic waits).
-fn way(a: &LaneEnd, b: &LaneEnd, centre: DVec3, blinker: i32, light: Option<usize>) -> Vec<PathRec> {
-    let c2 = centre.truncate();
-    let pa = a.pos.truncate() - c2;
-    let pb = b.pos.truncate() - c2;
-    let Some(segs) = roads::biarc(pa, a.flow, pb, b.flow).or_else(|| roads::straight(pa, pb).map(|s| vec![s])) else { return Vec::new() };
-    let total: f64 = segs.iter().map(|s| s.length).sum::<f64>().max(0.01);
-    let mut acc = 0.0;
-    let mut out = Vec::new();
-    for (n, s) in segs.into_iter().enumerate() {
-        let z0 = a.pos.z + (b.pos.z - a.pos.z) * acc / total - centre.z;
-        acc += s.length;
-        let z1 = a.pos.z + (b.pos.z - a.pos.z) * acc / total - centre.z;
-        out.push(PathRec { seg: s, z0, z1, kind: 0, width: a.width.max(2.5), direction: 0, blinker, light: if n == 0 { light } else { None }, from: Some(a.arm) });
     }
     out
 }
@@ -423,7 +422,7 @@ fn arm_out(lanes: &[LaneEnd], i: usize) -> Option<f64> {
 /// branches' lanes back into it the same way; no way leads from one branch into the other.
 /// A branch turning off (more than 5° from the trunk's way, the other branch less) is
 /// signalled with the blinker; in a Y both are. (lane in, lane out, blinker, arm in).
-fn fork_ways(lanes: &[LaneEnd], arms: usize) -> Option<Vec<(&LaneEnd, &LaneEnd, i32, usize)>> {
+fn fork_ways(lanes: &[LaneEnd], arms: usize, bus: bool) -> Option<Vec<(&LaneEnd, &LaneEnd, i32, usize)>> {
     if arms != 3 {
         return None;
     }
@@ -456,7 +455,7 @@ fn fork_ways(lanes: &[LaneEnd], arms: usize) -> Option<Vec<(&LaneEnd, &LaneEnd, 
         }
     };
     let pick = |arm: usize, incoming: bool| {
-        let mut v: Vec<&LaneEnd> = lanes.iter().filter(|l| l.arm == arm && l.kind == 0 && l.incoming == incoming).collect();
+        let mut v: Vec<&LaneEnd> = lanes.iter().filter(|l| l.arm == arm && l.kind == 0 && l.incoming == incoming && l.bus == bus).collect();
         // (from the right as traffic on them goes: coming in, its right is the arm's right;
         // going out, the arm's left)
         if incoming {
@@ -506,7 +505,7 @@ fn footpath(points: &[DVec3]) -> Vec<PathRec> {
         }
     }
     keep.windows(2)
-        .filter_map(|w| roads::straight(w[0].truncate(), w[1].truncate()).map(|seg| PathRec { seg, z0: w[0].z, z1: w[1].z, kind: 1, width: 3.0, direction: 2, blinker: 0, light: None, from: None }))
+        .filter_map(|w| roads::straight(w[0].truncate(), w[1].truncate()).map(|seg| PathRec { seg, z0: w[0].z, z1: w[1].z, kind: 1, width: 3.0, direction: 2, blinker: 0, light: None, from: None, bus: false }))
         .collect()
 }
 
@@ -2115,7 +2114,8 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
     };
     let way_ids = turn_lane::way_ids(&plate.lanes, &ways);
     // (a plan of its own: each way waits at its movement's light)
-    let plan = signals::plan_of(opts, &plate, &chosen, doc.global.left_hand_traffic);
+    let plan_ways = if chosen.is_none() && plate.lanes.iter().any(|l| l.bus) { Some(way_ids.clone()) } else { chosen.clone() };
+    let plan = signals::plan_of(opts, &plate, &plan_ways, doc.global.left_hand_traffic);
     let id = doc.new_id();
     let folder = folder_name(doc);
     let sco_root = std::fs::read_dir(content)?.flatten().map(|e| e.path()).find(|p| p.is_dir() && p.file_name().map(|f| f.to_string_lossy().eq_ignore_ascii_case("sceneryobjects")).unwrap_or(false)).unwrap_or_else(|| content.join("Sceneryobjects"));
@@ -2128,10 +2128,9 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
     // asphalt, laid along the main road through it
     let (core_tex, period, along) = roadway_texture(&plate.arms, Some(&tex_dir), asphalt);
     let mut mesh = junction_mesh(&plate.arms, DVec3::ZERO, core_tex, period, along);
-    let mut recs = match &plan {
-        Some(p) => signals::paths(p, ways),
-        None => paths_of(DVec3::ZERO, &plate_lights, ways),
-    };
+    let mut recs = routing::paths(DVec3::ZERO, ways, &plate.lanes, &mesh.corners, doc.global.left_hand_traffic, |i, j| {
+        match &plan { Some(p) => p.light_of(i, j), None => plate_lights.get(i).copied().flatten() }
+    });
     recs.extend(corner_footways(&mesh, &plate.arms, &plate.lanes, DVec3::ZERO));
     for a in &approaches {
         recs.extend(turn_lane::paths(a));
@@ -2258,10 +2257,12 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
             let _ = write!(body, "[use_traffic_light]\n{l}\n\n");
         }
     }
+    let bus_paths: Vec<usize> = recs.iter().enumerate().filter_map(|(i, p)| p.bus.then_some(i)).collect();
     let hash = {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         (&x_text, &body, opts.line()).hash(&mut h);
+        if !bus_paths.is_empty() { bus_paths.hash(&mut h); }
         h.finish()
     };
     let name = format!("junction_{hash:016x}");
@@ -2303,6 +2304,9 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
     // The geometry hash is shared. Preserve the existing rule template and other settings.
     let mut config = crate::crossing_config::CrossingConfig::load(&sco_path, recs.len()).unwrap_or_default();
     config.signals = signals;
+    for rule in crate::crossing_config::bus_template_rules(&bus_paths) {
+        if !config.rules.iter().any(|r| r.path_index == rule.path_index && r.kind == rule.kind) { config.rules.push(rule); }
+    }
     let config_path = crate::crossing_config::path_for(&sco_path);
     log::info!("junction {id}: before writing {}: {} signal position(s), points={:?}", config_path.display(), config.signals.len(), config.signals);
     crate::crossing_config::write(&sco_path, &config, recs.len())?;
@@ -2318,7 +2322,8 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
     // (who goes first: `[rule] priority` on its paths, as the stock maps' crossings have it)
     let signs = crate::traffic_rules::arm_signs(&auto_main, &outs, &opts.signs, opts.lights || opts.fork);
     let ways: Vec<(i32, Option<usize>, i32)> = recs.iter().map(|p| (p.kind, p.from, p.blinker)).collect();
-    let rules = crate::traffic_rules::junction_rules(&ways, &signs, doc.global.left_hand_traffic);
+    let mut rules = crate::traffic_rules::junction_rules(&ways, &signs, doc.global.left_hand_traffic);
+    rules.extend(crate::crossing_config::bus_template_rules(&bus_paths).iter().map(|r| r.to_map_rule()));
     let t = doc.tiles.get_mut(&k).ok_or_else(|| anyhow::anyhow!("no tile"))?;
     t.tile.objects.push(MapObject { file: rel.clone(), id, pos: [centre.x - org.x, centre.y - org.y, centre.z], rot: [roads::norm_deg(plate.turn), 0.0, 0.0], rules, ..Default::default() });
     t.touch_content();
@@ -2477,9 +2482,9 @@ pub fn layout_plate(assets: &mut Assets, arms: &[PlateArm], tex_dir: Option<&Pat
     // (made round the junction's own middle, then moved to the drawing's frame)
     let mid = arms.iter().map(|a| a.pos).sum::<DVec2>() / arms.len() as f64;
     let centre = DVec3::new(mid.x, mid.y, 0.0);
-    let mut recs = paths(&lanes, centre, &vec![None; arms.len()], false);
     let (core_tex, period, along) = roadway_texture(&geo, tex_dir, asphalt);
     let mut mesh = junction_mesh(&geo, centre, core_tex, period.max(1.0), along);
+    let mut recs = routing::paths(centre, auto_ways(&lanes, arms.len(), false), &lanes, &mesh.corners, false, |_, _| None);
     recs.extend(corner_footways(&mesh, &geo, &lanes, centre));
     // the roads' markings carried on to it (where its textures are written); stop lines where
     // three roads or more meet, not on a joint between two

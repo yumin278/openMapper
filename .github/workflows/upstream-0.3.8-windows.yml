@@ -6,6 +6,7 @@ on:
       - merge/upstream-0.3.8
       - feature/merge-upstream-0.3.8
       - feature/road-drawing-workflow
+      - feature/junction-path-and-signal-fixes
   workflow_dispatch:
 
 permissions:
