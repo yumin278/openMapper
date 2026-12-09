@@ -160,8 +160,10 @@ fn a_junction_object_is_written_byte_for_byte() {
         "a junction",
         &a,
         &[
-            ("openMapper/golden/junction_ea74fc751985d6a9.sco", "298071f51aa414bf"),
-            ("openMapper/golden/model/junction_ea74fc751985d6a9.x", "e0f4faaa0b3eb311"),
+            // Shared tangent paths intentionally change the SCO and its content-derived name.
+            // The mesh itself retains the original pinned hash.
+            ("openMapper/golden/junction_a7fff1c3441e4ed4.sco", "6f468ca56c072d53"),
+            ("openMapper/golden/model/junction_a7fff1c3441e4ed4.x", "e0f4faaa0b3eb311"),
         ],
     );
 }
