@@ -134,7 +134,7 @@ fn road_maker_full_section_altonaer1_keeps_both_sidewalks() {
     close(spec.total_width(), 14.0);
     for (i, strip) in spec.strips.iter().enumerate() {
         match (i, strip) {
-            (0 | 3, Strip::Footway { width, tex, path: true, height: Some(h), path_offset }) => {
+            (0 | 3, Strip::Footway { width, tex, path: true, height: Some(h), path_offset, .. }) => {
                 close(*width, 3.0);
                 close(*h, 0.25);
                 close(*path_offset, if i == 0 { 0.116 } else { -0.116 });

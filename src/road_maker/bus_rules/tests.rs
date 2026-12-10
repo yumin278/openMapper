@@ -60,19 +60,19 @@ fn cleanup_removes_only_complete_live_pairs_on_declared_paths() {
 }
 
 #[test]
-fn reserved_names_are_rejected_before_any_output_is_created() {
+fn reserved_names_warn_and_still_write_a_spline() {
     for name in ["Main_bay_road", "Main_BaY_road", "Main bay road"] {
         let root = std::env::temp_dir().join(format!("om-reserved-name-{}", std::process::id()));
         let spec = RoadSpec {
             name: name.into(),
             ..Default::default()
         };
-        assert_eq!(
-            spec.validate().unwrap_err(),
-            crate::i18n::tr("Names must not contain _bay_ (reserved for the bus bay tool)", "Имя не должно содержать _bay_ (зарезервировано для инструмента автобусных карманов)")
-        );
-        assert!(spec.write(&root).is_err());
-        assert!(!root.exists());
+        let warning = crate::i18n::tr("Names must not contain _bay_ (reserved for the bus bay tool)", "Имя не должно содержать _bay_ (зарезервировано для инструмента автобусных карманов)");
+        assert!(spec.warnings().iter().any(|w| w == warning));
+        assert!(!spec.sli(false).is_empty());
+        let rel = spec.write(&root).unwrap();
+        assert!(root.join(rel.replace('\\', "/")).is_file());
+        std::fs::remove_dir_all(root).unwrap();
     }
     assert!(
         RoadSpec {

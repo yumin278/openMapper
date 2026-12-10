@@ -1,0 +1,184 @@
+{
+  "name": "RQ_28_Bridge",
+  "advanced": true,
+  "left_hand": false,
+  "marked": true,
+  "roadway_tex": "str_asphdrk.bmp",
+  "season_textures": true,
+  "strips": [
+    {
+      "Barrier": {
+        "kind": "A",
+        "tex": "str_betonplatten.bmp"
+      }
+    },
+    {
+      "Median": {
+        "width": 0.75,
+        "raised": false,
+        "tex": "str_betonplatten.bmp",
+        "height": 0.1,
+        "uv": {
+          "v": 0.167,
+          "inner_top": 2.93333,
+          "outer_top": 2.63333
+        }
+      }
+    },
+    {
+      "Median": {
+        "width": 3,
+        "raised": false,
+        "tex": ""
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Back",
+        "width": 3.5,
+        "bus_only": false
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Back",
+        "width": 3.5,
+        "bus_only": false
+      }
+    },
+    {
+      "Median": {
+        "width": 0.5,
+        "raised": false,
+        "tex": ""
+      }
+    },
+    {
+      "CentreBarrier": {
+        "tex": "str_betonplatten.bmp"
+      }
+    },
+    {
+      "Median": {
+        "width": 0.5,
+        "raised": false,
+        "tex": ""
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Fwd",
+        "width": 3.5,
+        "bus_only": false
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Fwd",
+        "width": 3.5,
+        "bus_only": false
+      }
+    },
+    {
+      "Median": {
+        "width": 3,
+        "raised": false,
+        "tex": ""
+      }
+    },
+    {
+      "Median": {
+        "width": 0.75,
+        "raised": false,
+        "tex": "str_betonplatten.bmp",
+        "height": 0.1,
+        "uv": {
+          "v": 0.167,
+          "inner_top": 2.93333,
+          "outer_top": 2.63333
+        }
+      }
+    },
+    {
+      "Barrier": {
+        "kind": "A",
+        "tex": "str_betonplatten.bmp"
+      }
+    }
+  ],
+  "markings": [
+    {
+      "x": -9.75,
+      "style": "Solid",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.25,
+      "dash": 3,
+      "gap": 3
+    },
+    {
+      "x": 9.75,
+      "style": "Solid",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.25,
+      "dash": 3,
+      "gap": 3
+    },
+    {
+      "x": -2.25,
+      "style": "Solid",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.25,
+      "dash": 3,
+      "gap": 3
+    },
+    {
+      "x": 2.25,
+      "style": "Solid",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.25,
+      "dash": 3,
+      "gap": 3
+    },
+    {
+      "x": -6,
+      "style": "Dashed",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.16,
+      "dash": 3,
+      "gap": 3
+    },
+    {
+      "x": 6,
+      "style": "Dashed",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.16,
+      "dash": 3,
+      "gap": 3
+    }
+  ],
+  "deck": {}
+}

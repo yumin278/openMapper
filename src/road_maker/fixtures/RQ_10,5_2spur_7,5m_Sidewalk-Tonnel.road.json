@@ -1,0 +1,113 @@
+{
+  "name": "RQ_10,5_2spur_7,5m_Sidewalk-Tonnel",
+  "advanced": true,
+  "left_hand": false,
+  "marked": true,
+  "roadway_tex": "str_asphdrk.bmp",
+  "season_textures": false,
+  "strips": [
+    {
+      "Footway": {
+        "width": 1.85,
+        "tex": "str_gehweg02.bmp",
+        "height": 0.25,
+        "path": true,
+        "path_offset": 0.01,
+        "uv": {
+          "v": 0.2,
+          "inner_top": 0.942,
+          "outer_top": 0.667
+        }
+      }
+    },
+    {
+      "Median": {
+        "width": 0.3,
+        "raised": false,
+        "tex": "blok.bmp",
+        "height": 0.68,
+        "uv": {
+          "v": 0.334,
+          "inner_bottom": 1,
+          "inner_top": 0.563,
+          "outer_top": 0.27,
+          "outer_bottom": 0
+        }
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Back",
+        "width": 3.75,
+        "bus_only": false
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Fwd",
+        "width": 3.75,
+        "bus_only": false
+      }
+    },
+    {
+      "Median": {
+        "width": 0.3,
+        "raised": false,
+        "tex": "blok.bmp",
+        "height": 0.68,
+        "uv": {
+          "v": 0.334,
+          "inner_bottom": 1,
+          "inner_top": 0.563,
+          "outer_top": 0.27,
+          "outer_bottom": 0
+        }
+      }
+    },
+    {
+      "Footway": {
+        "width": 1.85,
+        "tex": "str_gehweg02.bmp",
+        "height": 0.25,
+        "path": true,
+        "path_offset": -0.01,
+        "uv": {
+          "v": 0.2,
+          "inner_top": 0.942,
+          "outer_top": 0.667
+        }
+      }
+    }
+  ],
+  "markings": [
+    {
+      "x": 0,
+      "style": "Dashed",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.17,
+      "dash": 3,
+      "gap": 3
+    }
+  ],
+  "tunnel": {
+    "mode": "Full",
+    "ceiling": 5.1,
+    "chamfer": 0.1,
+    "wall_tex": "Tonnel_stena.bmp",
+    "ceiling_tex": "Tonnel_potolok.bmp",
+    "lamp_tex": "Tonnel_svet.bmp",
+    "lamp": {
+      "width": 0.4,
+      "drop": 0.2
+    },
+    "air_path": {
+      "z": 6.9,
+      "width": 1
+    },
+    "foot_tex": "beton_tonnel.bmp"
+  }
+}

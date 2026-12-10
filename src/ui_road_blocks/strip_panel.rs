@@ -1,5 +1,5 @@
 use super::*;
-use crate::road_maker::{Direction, Strip};
+use crate::road_maker::{AirPath, BarrierKind, Deck, Direction, Lamp, Strip, StripUv, TunnelMode, TunnelShell};
 
 pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
     let kerb = s.kerb;
@@ -25,7 +25,9 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
                         Strip::Lane { .. } => crate::i18n::tr("Lane", "Полоса движения"),
                         Strip::Median { .. } => crate::i18n::tr("Median", "Разделительная полоса"),
                         Strip::Footway { .. } => crate::i18n::tr("Footway", "Тротуар"),
-                        Strip::BusBay { .. } => crate::i18n::tr("BusBay", "Автобусный карман"),
+                        Strip::BusBay { .. } => tr("BusBay", "Автобусный карман"),
+                        Strip::Barrier { .. } => tr("Barrier", "Ограждение"),
+                        Strip::CentreBarrier { .. } => tr("Centre barrier", "Центральное ограждение"),
                     });
                     if ui
                         .add_enabled(
@@ -70,81 +72,48 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
                                 crate::i18n::tr("Backward ↓", "Против хода ↓"),
                             );
                             ui.checkbox(bus_only, crate::i18n::tr("bus only", "только автобусы"));
-                            offset_field(ui, path_offset, *width);
+                            offset_field(ui, path_offset);
                         }
-                        Strip::Median { width, raised, height, .. } => {
+                        Strip::Median { width, raised, height, outer_height, .. } => {
                             ui.add(egui::Slider::new(width, 0.0..=12.0).clamping(egui::SliderClamping::Edits).suffix(" m"));
                             ui.add_enabled(
                                 height.is_none(),
                                 egui::Checkbox::new(raised, crate::i18n::tr("raised", "приподнят")),
                             );
-                            height_field(ui, height, if *raised { 0.10 + kerb } else { 0.10 });
+                            let automatic = if *raised { 0.10 + kerb } else { 0.10 };
+                            height_field(ui, tr("Height", "Высота"), height, automatic);
+                            height_field(ui, tr("Outer height", "Высота внешнего края"), outer_height, height.unwrap_or(automatic));
                         }
                         Strip::Footway { width, path, height, path_offset, .. } => {
                             ui.add(egui::Slider::new(width, 0.1..=8.0).clamping(egui::SliderClamping::Edits).suffix(" m"));
                             ui.checkbox(path, crate::i18n::tr("AI path", "Путь ИИ"));
-                            height_field(ui, height, 0.10 + kerb);
-                            offset_field(ui, path_offset, *width);
+                            height_field(ui, tr("Height", "Высота"), height, 0.10 + kerb);
+                            offset_field(ui, path_offset);
                         }
+                        Strip::Barrier { kind, .. } => {
+                            ui.selectable_value(kind, BarrierKind::A, "A");
+                            ui.selectable_value(kind, BarrierKind::B, "B");
+                            ui.label(format!("{:.2} m", strip.width()));
+                        }
+                        Strip::CentreBarrier { .. } => { ui.label("4.00 m"); }
                         Strip::BusBay { width } => {
                             ui.add(egui::Slider::new(width, 0.1..=4.0).clamping(egui::SliderClamping::Edits).suffix(" m"));
                         }
                     }
                 });
-                let is_footway = matches!(strip, Strip::Footway { .. });
-                if let Strip::Median { tex, .. } | Strip::Footway { tex, .. } = strip {
-                    ui.horizontal(|ui| {
-                        ui.label(crate::i18n::tr("Texture", "Текстура"));
-                        egui::ComboBox::from_id_salt("material")
-                            .selected_text(if tex.as_os_str().is_empty() {
-                                if is_footway {
-                                    tr("Default footway texture", "Стандартная текстура тротуара")
-                                        .into()
-                                } else {
-                                    crate::i18n::tr(
-                                        "Use roadway texture",
-                                        "Использовать текстуру дороги",
-                                    )
-                                    .into()
-                                }
-                            } else {
-                                file_name(tex)
-                            })
-                            .show_ui(ui, |ui| {
-                                if !is_footway
-                                    && ui
-                                        .selectable_label(
-                                            tex.as_os_str().is_empty(),
-                                            crate::i18n::tr(
-                                                "Use roadway texture",
-                                                "Использовать текстуру дороги",
-                                            ),
-                                        )
-                                        .clicked()
-                                {
-                                    tex.clear();
-                                }
-                                for path in textures {
-                                    if ui.selectable_label(tex == path, file_name(path)).clicked() {
-                                        *tex = path.clone();
-                                    }
-                                }
-                            });
-                        if ui
-                            .button(crate::i18n::tr("Choose file…", "Выбрать файл…"))
-                            .clicked()
-                        {
-                            if let Some(path) = rfd::FileDialog::new()
-                                .add_filter(
-                                    crate::i18n::tr("Texture", "Текстура"),
-                                    &["png", "jpg", "bmp", "tga", "dds"],
-                                )
-                                .pick_file()
-                            {
-                                *tex = path;
-                            }
-                        }
-                    });
+                let empty_label = match strip {
+                    Strip::Footway { .. } => tr("Default footway texture", "Стандартная текстура тротуара"),
+                    _ => tr("Use roadway texture", "Использовать текстуру дороги"),
+                };
+                match strip {
+                    Strip::Median { tex, uv, .. } | Strip::Footway { tex, uv, .. } => {
+                        texture_picker(ui, tr("Texture", "Текстура"), tex, textures, empty_label);
+                        uv_panel(ui, uv);
+                    }
+                    Strip::Barrier { tex, .. } | Strip::CentreBarrier { tex } => {
+                        texture_picker(ui, tr("Texture", "Текстура"), tex, textures, empty_label);
+                    }
+                    _ => {}
                 }
             });
         });
@@ -171,7 +140,7 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
             .button(crate::i18n::tr("Median", "Разделительная полоса"))
             .clicked()
         {
-            s.strips.push(Strip::Median {
+            s.strips.push(Strip::Median { outer_height: None, uv: None,
                 width: 2.0,
                 raised: true,
                 tex: s.median_tex.clone(),
@@ -179,7 +148,7 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
             });
         }
         if ui.button(crate::i18n::tr("Footway", "Тротуар")).clicked() {
-            s.strips.push(Strip::Footway { path_offset: 0.0,
+            s.strips.push(Strip::Footway { uv: None, path_offset: 0.0,
                 width: 2.0,
                 tex: s.footway_tex.clone(),
                 path: true,
@@ -193,12 +162,159 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
             s.strips.push(Strip::BusBay { width: 3.0 });
         }
     });
+    ui.horizontal_wrapped(|ui| {
+        if ui.button(tr("Barrier", "Ограждение")).clicked() {
+            add_edge(s, Strip::Barrier { kind: BarrierKind::A, tex: named_texture(textures, "str_betonplatten.bmp") });
+        }
+        if ui.button(tr("Centre barrier", "Центральное ограждение")).clicked() {
+            let index = s.strips.iter().position(|strip| matches!(strip, Strip::Lane { dir: Direction::Fwd, .. }))
+                .filter(|&index| index > 0).unwrap_or(s.strips.len() / 2);
+            s.strips.insert(index, Strip::CentreBarrier { tex: named_texture(textures, "str_betonplatten.bmp") });
+        }
+    });
+}
+
+fn add_edge(spec: &mut RoadSpec, strip: Strip) {
+    let right_occupied = matches!(spec.strips.last(), Some(Strip::Barrier { .. }));
+    if right_occupied {
+        spec.strips.insert(0, strip);
+    } else {
+        spec.strips.push(strip);
+    }
+}
+
+fn named_texture(textures: &[PathBuf], name: &str) -> PathBuf {
+    textures.iter().find(|p| file_name(p).eq_ignore_ascii_case(name)).cloned().unwrap_or_default()
+}
+
+pub(super) fn structures_panel(ui: &mut egui::Ui, spec: &mut RoadSpec, textures: &[PathBuf]) {
+    toggle(ui, tr("Bridge deck", "Мостовой настил"), &mut spec.deck, Deck::default);
+    let fallback = tr("Use roadway texture", "Использовать текстуру дороги");
+    if let Some(deck) = &mut spec.deck {
+        texture_picker(ui, tr("Deck texture", "Текстура настила"), &mut deck.tex, textures, fallback);
+    }
+    toggle(ui, tr("Tunnel shell", "Оболочка тоннеля"), &mut spec.tunnel, || TunnelShell {
+        foot_tex: named_texture(textures, "beton_tonnel.bmp"),
+        wall_tex: named_texture(textures, "Tonnel_stena.bmp"),
+        ceiling_tex: named_texture(textures, "Tonnel_potolok.bmp"),
+        lamp_tex: named_texture(textures, "Tonnel_svet.bmp"),
+        ..Default::default()
+    });
+    if let Some(shell) = &mut spec.tunnel {
+        ui.indent("tunnel shell", |ui| {
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut shell.mode, TunnelMode::Full, tr("Full tunnel", "Закрытый тоннель"));
+                ui.selectable_value(&mut shell.mode, TunnelMode::End, tr("Tunnel portal", "Портал тоннеля"));
+            });
+            dimension(ui, tr("Wall foot run", "Ширина основания стены"), &mut shell.foot_run);
+            dimension(ui, tr("Wall foot rise", "Высота основания стены"), &mut shell.foot_rise);
+            texture_picker(ui, tr("Wall foot texture", "Текстура основания стены"), &mut shell.foot_tex, textures, fallback);
+            match shell.mode {
+                TunnelMode::End => dimension(ui, tr("End cap", "Верх портала"), &mut shell.end_cap),
+                TunnelMode::Full => {
+                    dimension(ui, tr("Ceiling height", "Высота потолка"), &mut shell.ceiling);
+                    dimension(ui, tr("Chamfer", "Фаска"), &mut shell.chamfer);
+                    texture_picker(ui, tr("Wall texture", "Текстура стены"), &mut shell.wall_tex, textures, fallback);
+                    texture_picker(ui, tr("Ceiling texture", "Текстура потолка"), &mut shell.ceiling_tex, textures, fallback);
+                    toggle(ui, tr("Lamp strip", "Световая полоса"), &mut shell.lamp, Lamp::default);
+                    if let Some(lamp) = &mut shell.lamp {
+                        dimension(ui, tr("Width", "Ширина"), &mut lamp.width);
+                        dimension(ui, tr("Lamp drop", "Опускание светильника"), &mut lamp.drop);
+                        texture_picker(ui, tr("Lamp texture", "Текстура светильника"), &mut shell.lamp_tex, textures, fallback);
+                    }
+                    toggle(ui, tr("Air path", "Воздушный путь"), &mut shell.air_path, AirPath::default);
+                    if let Some(air) = &mut shell.air_path {
+                        dimension(ui, tr("Height", "Высота"), &mut air.z);
+                        dimension(ui, tr("Width", "Ширина"), &mut air.width);
+                    }
+                }
+            }
+        });
+    }
+    let enabled = !spec.full_tunnel();
+    ui.add_enabled(enabled, egui::Checkbox::new(
+        &mut spec.season_textures,
+        tr("Seasonal textures (winter snow)", "Сезонные текстуры (зимний снег)"),
+    ));
+    if !enabled {
+        ui.label(tr("Full tunnels use the same textures in every season", "Внутри тоннеля текстуры одинаковы во все сезоны"));
+    }
+}
+
+fn toggle<T>(ui: &mut egui::Ui, label: &str, option: &mut Option<T>, init: impl FnOnce() -> T) {
+    let mut enabled = option.is_some();
+    if ui.checkbox(&mut enabled, label).changed() {
+        *option = enabled.then(init);
+    }
+}
+
+fn dimension(ui: &mut egui::Ui, label: &str, value: &mut f32) {
+    ui.horizontal(|ui| {
+        ui.label(label);
+        ui.add(egui::DragValue::new(value).speed(0.01).suffix(" m"));
+    });
+}
+
+fn uv_panel(ui: &mut egui::Ui, uv: &mut Option<StripUv>) {
+    egui::CollapsingHeader::new(tr("Advanced UV", "Расширенные UV")).show(ui, |ui| {
+        toggle(ui, tr("Custom UV", "Особые UV"), uv, || StripUv {
+            v: 0.2, inner_top: 0.953, outer_top: 0.187, ..Default::default()
+        });
+        if let Some(uv) = uv {
+            uv_value(ui, "V", &mut uv.v);
+            uv_value(ui, tr("Inner top U", "U внутреннего верха"), &mut uv.inner_top);
+            uv_value(ui, tr("Outer top U", "U внешнего верха"), &mut uv.outer_top);
+            optional_uv(ui, tr("Inner bottom U", "U внутреннего низа"), &mut uv.inner_bottom, uv.inner_top);
+            optional_uv(ui, tr("Outer bottom U", "U внешнего низа"), &mut uv.outer_bottom, uv.outer_top);
+        }
+    });
+}
+
+fn uv_value(ui: &mut egui::Ui, label: &str, value: &mut f32) {
+    ui.horizontal(|ui| {
+        ui.label(label);
+        ui.add(egui::DragValue::new(value).speed(0.001).max_decimals(6));
+    });
+}
+
+fn optional_uv(ui: &mut egui::Ui, label: &str, value: &mut Option<f32>, top: f32) {
+    ui.horizontal(|ui| {
+        toggle(ui, label, value, || top);
+        if let Some(value) = value {
+            ui.add(egui::DragValue::new(value).speed(0.001).max_decimals(6));
+        }
+    });
+}
+
+fn texture_picker(ui: &mut egui::Ui, label: &str, tex: &mut PathBuf, textures: &[PathBuf], empty_label: &str) {
+    ui.horizontal(|ui| {
+        ui.label(label);
+        egui::ComboBox::from_id_salt(label)
+            .selected_text(if tex.as_os_str().is_empty() { empty_label.into() } else { file_name(tex) })
+            .show_ui(ui, |ui| {
+                if ui.selectable_label(tex.as_os_str().is_empty(), empty_label).clicked() {
+                    tex.clear();
+                }
+                for path in textures {
+                    if ui.selectable_label(tex == path, file_name(path)).clicked() {
+                        *tex = path.clone();
+                    }
+                }
+            });
+        if ui.button(tr("Choose file…", "Выбрать файл…")).clicked() {
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter(tr("Texture", "Текстура"), &["png", "jpg", "bmp", "tga", "dds"]).pick_file()
+            {
+                *tex = path;
+            }
+        }
+    });
 }
 
 /// A strip's absolute height (m) with an empty value meaning automatic. The shown value is the
 /// effective height; moving it fixes the height, and the cross returns it to automatic.
-fn height_field(ui: &mut egui::Ui, height: &mut Option<f32>, automatic: f32) {
-    ui.label(crate::i18n::tr("Height", "Высота"));
+fn height_field(ui: &mut egui::Ui, label: &str, height: &mut Option<f32>, automatic: f32) {
+    ui.label(label);
     let mut value = height.unwrap_or(automatic);
     if ui
         .add(
@@ -229,12 +345,7 @@ fn height_field(ui: &mut egui::Ui, height: &mut Option<f32>, automatic: f32) {
     }
 }
 
-fn offset_field(ui: &mut egui::Ui, value: &mut f32, width: f32) {
-    let half = width.max(0.0) / 2.0;
-    if value.abs() > half {
-        *value = value.clamp(-half, half);
-        ui.colored_label(Color32::YELLOW, tr("Path offset clamped to the width", "Смещение пути ограничено шириной"));
-    }
+fn offset_field(ui: &mut egui::Ui, value: &mut f32) {
     ui.label(tr("Path offset (m)", "Смещение пути (м)"));
-    ui.add(egui::DragValue::new(value).range(-half..=half).speed(0.01).fixed_decimals(2));
+    ui.add(egui::DragValue::new(value).speed(0.01).fixed_decimals(2));
 }

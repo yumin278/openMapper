@@ -5705,3 +5705,36 @@ Place buildings and trees with Objects	用“物体”放置建筑和树木
 Add a start point and bus stops with Game logic	用“游戏逻辑”添加起点和公交站
 Drive it in openOMSI with Test drive	用“试驾”在 openOMSI 中驾驶
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	新建内容贴合地面：道路、路径和轨道采用地面高度（关闭：从起点起保持水平）
+Barrier	护栏
+Centre barrier	中央护栏
+Bridge deck	桥面板
+Tunnel shell	隧道外壳
+Ceiling height	顶板高度
+Lamp strip	灯带
+Air path	空中路径
+Seasonal textures (winter snow)	季节贴图（冬季积雪）
+Full tunnel	完整隧道
+Tunnel portal	隧道洞口
+End cap	洞口平顶宽度
+Chamfer	倒角
+Wall texture	墙面贴图
+Ceiling texture	顶板贴图
+Lamp texture	灯带贴图
+Lamp drop	灯带下凸高度
+Full tunnels use the same textures in every season	完整隧道全年使用相同贴图
+Advanced UV	高级 UV
+Custom UV	自定义 UV
+Inner top U	内侧顶部 U
+Outer top U	外侧顶部 U
+Inner bottom U	内侧底部 U
+Outer bottom U	外侧底部 U
+Strip UV values must be finite	积木的 UV 数值必须为有限值
+Contains bridge, tunnel or custom UV geometry	包含桥梁、隧道或自定义 UV 断面
+Use roadway texture	使用路面贴图
+A road needs at least one strip	道路至少需要一个积木
+A BusBay needs a Lane for its direction	公交港湾需要车道来确定方向
+Outer height	外侧高度
+Deck texture	桥面板贴图
+Wall foot run	墙脚水平距离
+Wall foot rise	墙脚上升高度
+Wall foot texture	墙脚贴图

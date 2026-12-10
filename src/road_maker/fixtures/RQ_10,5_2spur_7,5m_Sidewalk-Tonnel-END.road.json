@@ -1,0 +1,101 @@
+{
+  "name": "RQ_10,5_2spur_7,5m_Sidewalk-Tonnel-END",
+  "advanced": true,
+  "left_hand": false,
+  "marked": true,
+  "roadway_tex": "str_asphdrk2.bmp",
+  "season_textures": true,
+  "strips": [
+    {
+      "Footway": {
+        "width": 1.85,
+        "tex": "str_gehweg022.bmp",
+        "height": 0.25,
+        "path": true,
+        "path_offset": 0.01,
+        "uv": {
+          "v": 0.2,
+          "inner_top": 0.942,
+          "outer_top": 0.667
+        }
+      }
+    },
+    {
+      "Median": {
+        "width": 0.3,
+        "raised": false,
+        "tex": "blok.bmp",
+        "height": 0.68,
+        "uv": {
+          "v": 0.334,
+          "inner_bottom": 1,
+          "inner_top": 0.563,
+          "outer_top": 0.27,
+          "outer_bottom": 0
+        }
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Back",
+        "width": 3.75,
+        "bus_only": false
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Fwd",
+        "width": 3.75,
+        "bus_only": false
+      }
+    },
+    {
+      "Median": {
+        "width": 0.3,
+        "raised": false,
+        "tex": "blok.bmp",
+        "height": 0.68,
+        "uv": {
+          "v": 0.334,
+          "inner_bottom": 1,
+          "inner_top": 0.563,
+          "outer_top": 0.27,
+          "outer_bottom": 0
+        }
+      }
+    },
+    {
+      "Footway": {
+        "width": 1.85,
+        "tex": "str_gehweg022.bmp",
+        "height": 0.25,
+        "path": true,
+        "path_offset": -0.01,
+        "uv": {
+          "v": 0.2,
+          "inner_top": 0.942,
+          "outer_top": 0.667
+        }
+      }
+    }
+  ],
+  "markings": [
+    {
+      "x": 0,
+      "style": "Dashed",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.17,
+      "dash": 3,
+      "gap": 3
+    }
+  ],
+  "tunnel": {
+    "mode": "End",
+    "end_cap": 0.5,
+    "foot_tex": "beton_tonnel.bmp"
+  }
+}

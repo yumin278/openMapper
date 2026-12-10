@@ -1,0 +1,15 @@
+{
+  "name": "nan-width",
+  "advanced": true,
+  "left_hand": false,
+  "roadway_tex": "missing.bmp",
+  "strips": [
+    {
+      "Lane": {
+        "dir": "Fwd",
+        "width": 3.5,
+        "bus_only": false
+      }
+    }
+  ]
+}

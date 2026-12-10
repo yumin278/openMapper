@@ -5738,3 +5738,35 @@ signal head positions	個燈頭位置
 no such light: shows green in the game	沒有此燈組：在遊戲中顯示綠燈
 Signal heads showing a light their crossing does not have	顯示路口沒有的燈組的燈頭
 A signal head shows the light of its crossing's program whose number it keeps; this number is past the program's last light, so in openOMSI the head stays green. Select it and choose its light again in its properties (Linked objects).	燈頭會顯示其路口燈號程式中與它所記序號對應的燈組；此序號超出程式的最後一個燈組，所以在 openOMSI 中燈頭會一直亮綠燈。請選取它，並在屬性（連結物件）中重新選擇燈組。
+Barrier	護欄
+Centre barrier	中央護欄
+Bridge deck	橋面板
+Tunnel shell	隧道殼
+Ceiling height	天花板高度
+Lamp strip	燈帶
+Air path	空中路徑
+Seasonal textures (winter snow)	季節貼圖（冬季積雪）
+Full tunnel	完整隧道
+Tunnel portal	隧道洞口
+End cap	洞口平頂闊度
+Chamfer	倒角
+Wall texture	牆身貼圖
+Ceiling texture	天花板貼圖
+Lamp texture	燈帶貼圖
+Lamp drop	燈帶下凸高度
+Full tunnels use the same textures in every season	完整隧道全年使用相同貼圖
+Advanced UV	進階 UV
+Custom UV	自訂 UV
+Inner top U	內側頂部 U
+Outer top U	外側頂部 U
+Inner bottom U	內側底部 U
+Outer bottom U	外側底部 U
+Strip UV values must be finite	積木的 UV 數值必須為有限值
+Contains bridge, tunnel or custom UV geometry	包含橋梁、隧道或自訂 UV 斷面
+A road needs at least one strip	道路至少需要一件積木
+A BusBay needs a Lane for its direction	巴士停車灣需要行車線來確定方向
+Outer height	外側高度
+Deck texture	橋面板貼圖
+Wall foot run	牆腳水平距離
+Wall foot rise	牆腳上升高度
+Wall foot texture	牆腳貼圖
