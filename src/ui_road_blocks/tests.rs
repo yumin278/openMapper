@@ -1,8 +1,8 @@
 use super::*;
 use crate::road_maker::{Direction, Strip};
-fn lane(dir: Direction) -> Strip { Strip::Lane { dir, width: 3.0, bus_only: false, path_offset: 0.0 } }
+fn lane(dir: Direction) -> Strip { Strip::Lane { dir, width: 3.0, bus_only: false, path_offset: 0.0, track: None } }
 fn foot(offset: f32) -> Strip { Strip::Footway { uv: None, width: 2.0, tex: PathBuf::new(), path: true, height: Some(0.25), path_offset: offset } }
-fn median() -> Strip { Strip::Median { outer_height: None, uv: None, width: 1.0, raised: true, tex: PathBuf::new(), height: Some(0.3) } }
+fn median() -> Strip { Strip::Median { outer_height: None, uv: None, width: 1.0, raised: true, tex: PathBuf::new(), height: Some(0.3), track: None } }
 #[test]
 fn new_and_legacy_drafts_are_blocks() {
     let mut blocks = RoadBlocks::default();

@@ -23,6 +23,12 @@ mod strips;
 mod migration;
 mod free_layout;
 mod structures;
+mod tram;
+#[cfg(test)]
+mod tram_tests;
+mod naming;
+#[cfg(test)]
+mod naming_tests;
 mod season_textures;
 #[cfg(test)]
 mod bridge_tunnel_reference;
@@ -36,7 +42,8 @@ mod x_offset_tests;
 mod texture_tests;
 pub use filename::MakerTarget;
 pub mod bus_rules;
-pub use strips::{BarrierKind, Direction, Strip, StripUv};
+pub use strips::{BarrierKind, Direction, Strip, StripUv, Track};
+pub use tram::Catenary;
 pub use structures::{AirPath, Deck, Lamp, TunnelMode, TunnelShell};
 #[cfg(test)]
 #[allow(dead_code)]
@@ -280,6 +287,9 @@ pub struct RoadSpec {
     pub deck: Option<Deck>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tunnel: Option<TunnelShell>,
+    /// The matching overhead wire written beside the road type (`<name>_wire.sli`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catenary: Option<Catenary>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub season_textures: bool,
     /// Derived at export; never trusted from an edited sidecar.
@@ -331,7 +341,7 @@ pub struct RoadSpec {
 
 impl Default for RoadSpec {
     fn default() -> Self {
-        RoadSpec { imported_sli: false, x_offset: 0.0, source_x_origin: 0.0, source_height_profile: Vec::new(), bay_paths: Vec::new(), bus_paths: Vec::new(), advanced: false, mode_error: None, strips: Vec::new(), deck: None, tunnel: None, season_textures: false, left_hand: None, name: String::new(), lanes_fwd: 1, lanes_back: 1, lane_width: 3.5, median: 0.0, median_raised: false, footway: 3.0, footway_right: None, kerb: 0.15, pocket: 0.0, roadway_tex: PathBuf::new(), footway_tex: PathBuf::new(), footway_right_tex: PathBuf::new(), median_tex: PathBuf::new(), marked: false, markings: Vec::new(), hand: None }
+        RoadSpec { imported_sli: false, x_offset: 0.0, source_x_origin: 0.0, source_height_profile: Vec::new(), bay_paths: Vec::new(), bus_paths: Vec::new(), advanced: false, mode_error: None, strips: Vec::new(), deck: None, tunnel: None, catenary: None, season_textures: false, left_hand: None, name: String::new(), lanes_fwd: 1, lanes_back: 1, lane_width: 3.5, median: 0.0, median_raised: false, footway: 3.0, footway_right: None, kerb: 0.15, pocket: 0.0, roadway_tex: PathBuf::new(), footway_tex: PathBuf::new(), footway_right_tex: PathBuf::new(), median_tex: PathBuf::new(), marked: false, markings: Vec::new(), hand: None }
     }
 }
 
@@ -471,6 +481,9 @@ impl RoadSpec {
         let mut issues = self.blocking_errors();
         issues.extend(self.warnings());
         let strips = self.effective_strips();
+        if strips.iter().any(|s| s.track().is_some()) || self.catenary.is_some() {
+            issues.push(crate::i18n::tr("Contains a tram track", "Есть путь трамвая").into());
+        }
         if self.deck.is_some() || self.tunnel.is_some() || strips.iter().any(|strip| strip.is_structure() || strip.uv().is_some() || strip.outer_height().is_some()) {
             issues.push(crate::i18n::tr("Contains bridge, tunnel or custom UV geometry", "Есть геометрия моста, тоннеля или особые UV").into());
         }
@@ -539,6 +552,7 @@ impl RoadSpec {
         use crate::i18n::tr;
         let strips = self.effective_strips();
         let mut warnings = strips::warnings(&strips, self.kerb);
+        self.tram_warnings(&mut warnings);
         if !self.marked && !self.roadway_tex.is_file() {
             warnings.push(tr("The roadway texture is missing", "Отсутствует текстура проезжей части").into());
         }
@@ -1048,8 +1062,10 @@ impl RoadSpec {
         let shell_textures = self.tunnel.as_ref().into_iter()
             .flat_map(|shell| [&shell.foot_tex, &shell.wall_tex, &shell.ceiling_tex, &shell.lamp_tex]);
         let deck_texture = self.deck.iter().map(|deck| &deck.tex);
+        let track_textures = self.strips.iter().filter_map(Strip::track).map(|t| &t.rail_tex);
+        let wire_texture = self.catenary.iter().map(|c| &c.tex);
         for t in [&self.roadway_tex, &self.footway_tex, &self.footway_right_tex, &self.median_tex]
-            .into_iter().chain(strip_textures).chain(shell_textures).chain(deck_texture).filter(|t| t.is_file())
+            .into_iter().chain(strip_textures).chain(shell_textures).chain(deck_texture).chain(track_textures).chain(wire_texture).filter(|t| t.is_file())
         {
             let name = t.file_name().unwrap();
             if self.strips.iter().any(|s| matches!(s, Strip::BusBay { .. })) && name == std::ffi::OsStr::new(&self.bay_tex_name()) {
@@ -1067,6 +1083,15 @@ impl RoadSpec {
         }
         crate::doc::safe::write_atomic(path, &omsi_cfg::encode_text(&self.emit_sli(left_hand).replace('\n', "\r\n")))?;
         log::info!("road maker: wrote {}", path.display());
+        let wire = path.with_file_name(format!("{}_wire.sli", path.file_stem().unwrap_or_default().to_string_lossy()));
+        match self.wire_sli() {
+            Some(text) => {
+                crate::doc::safe::write_atomic(&wire, &omsi_cfg::encode_text(&text.replace('\n', "\r\n")))?;
+                log::info!("road maker: wrote {}", wire.display());
+            }
+            None if wire.is_file() => log::info!("road maker: the old overhead wire {} is kept", wire.display()),
+            None => {}
+        }
         // (the spec beside it, so the road can be opened in the maker again)
         let mut saved = serde_json::to_value(self)?;
         if !self.imported_sli && self.simple_mode_issues().is_empty() {

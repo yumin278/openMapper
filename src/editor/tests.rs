@@ -3209,6 +3209,26 @@ fn a_wire_is_laid_on_a_track_piece_for_piece() {
     assert_eq!((w[0].pos, w[0].length), ([50.0, 50.0, 0.0], 30.0));
     // (the track itself as it was)
     assert_eq!(t.splines.iter().find(|s| s.id == 10).unwrap().next_id, 11);
+    // (an unmirrored track gets an unmirrored wire)
+    assert!(w.iter().all(|s| !s.mirror && s.terrain_align.is_none()));
+}
+
+#[test]
+fn a_wire_is_mirrored_as_its_track_is() {
+    let mut doc = flat_map(1);
+    add_spline(&mut doc, (0, 0), 10, 50.0, 50.0, 0.0, 30.0, 0, 11);
+    add_spline(&mut doc, (0, 0), 11, 50.0, 80.0, 0.0, 30.0, 10, 0);
+    // (only the first piece of the track is mirrored)
+    doc.tiles.get_mut(&(0, 0)).unwrap().tile.splines.iter_mut().find(|s| s.id == 10).unwrap().mirror = true;
+    let mut ed = Editor::default();
+    ed.open(doc);
+    ed.set_selection(vec![Sel::Spline((0, 0), 10), Sel::Spline((0, 0), 11)]);
+    assert_eq!(ed.wire_along("Splines\\wire.sli"), 2);
+    let t = &ed.doc.as_ref().unwrap().tiles[&(0, 0)].tile;
+    let mirrored: Vec<(f64, bool)> = t.splines.iter().filter(|s| s.file.ends_with("wire.sli")).map(|s| (s.pos[1], s.mirror)).collect();
+    assert_eq!(mirrored, vec![(50.0, true), (80.0, false)]);
+    // (the track pieces keep theirs)
+    assert!(t.splines.iter().find(|s| s.id == 10).unwrap().mirror);
 }
 
 #[test]

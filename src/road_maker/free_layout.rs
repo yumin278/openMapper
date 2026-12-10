@@ -262,6 +262,9 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
             num(strip.width() * scale)
         );
     }
+    for (x, z, _) in tram::tracks(spec, strips, &positions) {
+        let _ = write!(text, "[path]\n2\n{}\n{}\n0.000\n2\n\n", num(spec.output_x(x)), num(z));
+    }
     if let Some((x, path)) = structures::air_path(spec, &positions) {
         let _ = write!(
             text,

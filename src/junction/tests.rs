@@ -1105,7 +1105,7 @@ fn generated_junction_bus_rules_come_from_road_blocks_not_map_rules() {
     use crate::road_maker::{RoadSpec, Strip, Direction};
     let (mut doc,mut assets,content,arms) = signal_positions_fixture("junction-road-blocks-only");
     doc.content_root = Some(content.clone());
-    let lane = |dir,bus_only| Strip::Lane { dir,width:3.5,bus_only,path_offset:0.0 };
+    let lane = |dir,bus_only| Strip::Lane { dir,width:3.5,bus_only,path_offset:0.0, track: None };
     let spec = RoadSpec { name:"road".into(),advanced:true,left_hand:Some(false),strips:vec![
         lane(Direction::Back,true),lane(Direction::Back,false),lane(Direction::Fwd,false),lane(Direction::Fwd,true),
     ],..Default::default() }.normalised(false);

@@ -5738,3 +5738,12 @@ Deck texture	桥面板贴图
 Wall foot run	墙脚水平距离
 Wall foot rise	墙脚上升高度
 Wall foot texture	墙脚贴图
+Rail texture	路轨贴图
+Matching overhead wire	配套架空线
+Wire texture	架空线贴图
+Name from layout	按结构命名
+No texture (first texture)	无贴图（使用第一张贴图）
+Contains a tram track	包含电车路轨
+Strip {} has a tram track without a rail texture	第 {} 段有电车路轨但未选轨道贴图
+The matching overhead wire has no texture	配套架空线没有贴图
+No strip has a tram track: the matching overhead wire is not rewritten, an old one stays	没有任何一段有电车路轨：不会重写配套架空线，旧的架空线文件仍保留

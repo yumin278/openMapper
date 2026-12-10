@@ -30,21 +30,21 @@ pub fn from_legacy(spec: &RoadSpec, left_hand: bool) -> Vec<Strip> {
         dir: left_dir,
         width: spec.lane_width,
         bus_only: false,
-        path_offset: 0.0,
+        path_offset: 0.0, track: None,
     }));
     if spec.lanes_back > 0 && spec.lanes_fwd > 0 && spec.median > 0.0 {
         strips.push(Strip::Median { outer_height: None, uv: None,
             width: spec.median,
             raised: spec.median_raised,
             tex: spec.median_tex.clone(),
-            height: None,
+            height: None, track: None,
         });
     }
     strips.extend((0..spec.lanes_fwd).map(|_| Strip::Lane {
         dir: right_dir,
         width: spec.lane_width,
         bus_only: false,
-        path_offset: 0.0,
+        path_offset: 0.0, track: None,
     }));
     if spec.pocket > 0.0 {
         strips.push(Strip::BusBay { width: spec.pocket });
