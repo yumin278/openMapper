@@ -1561,7 +1561,12 @@ impl App {
                 }
             }
             Action::SplineSaved(path) => {
-                self.reload_content();
+                // A spline save can also write texture pictures and material settings.
+                // Refresh their models as before, but update only the SLI catalogue entry.
+                self.reload_changed(Some(&[(path.clone(), true)]));
+                if let Some(a) = &mut self.assets { a.refresh(crate::assets::Scope::All); }
+                if let Some(g) = &mut self.gfx { g.renderer.refresh_models(None); }
+                if let Some(roots) = self.roots.clone() { self.scan_textures(&roots); }
                 let name = path.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
                 // (a road type of the content folder: its rows of objects follow it, and what
                 // was made from its old shape is said)

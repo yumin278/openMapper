@@ -677,6 +677,7 @@ pub fn group_properties(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library, paren
     link_group_section(ui, ed, lib);
     array_section(ui, ed, lib);
     parallel_section(ui, ed, lib);
+    edge_placement_section(ui, ed, lib);
     crate::ui_multispline::align_section(ui, ed, lib);
     rows_section(ui, ed, lib);
 }
@@ -977,6 +978,36 @@ pub fn parallel_section(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
     let sels = ed.selection();
     let Some(Sel::Spline(k, id)) = sels.iter().find(|s| matches!(s, Sel::Spline(..))).copied() else { return };
     egui::Frame::new().inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| parallel_inner(ui, ed, lib, k, id));
+}
+
+pub fn edge_placement_section(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
+    if !ed.selection().iter().any(|s| matches!(s, Sel::Spline(..))) { return; }
+    let assets: Vec<_> = lib.assets.iter().filter(|a| a.kind == crate::library::Kind::Spline && a.edge_placeable).collect();
+    egui::Frame::new().inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
+        ui.label(RichText::new(tr("Lay Along Edge", "Уложить вдоль края")).strong());
+        if assets.is_empty() {
+            ui.label(tr("No edge placement resources available", "Нет ресурсов для укладки вдоль края"));
+            return;
+        }
+        let key = egui::Id::new("edge placement asset");
+        let mut selected = ui.data_mut(|d| d.get_temp::<String>(key)).filter(|x| assets.iter().any(|a| a.rel == *x)).unwrap_or_else(|| assets[0].rel.clone());
+        egui::ComboBox::from_id_salt("edge asset").selected_text(assets.iter().find(|a| a.rel == selected).map(|a| a.name.as_str()).unwrap_or("")).show_ui(ui, |ui| {
+            for a in &assets { ui.selectable_value(&mut selected, a.rel.clone(), &a.name).on_hover_text(&a.rel); }
+        });
+        let settings = egui::Id::new("edge placement settings");
+        let mut v = ui.data_mut(|d| d.get_temp::<(f64, bool, bool, bool, bool)>(settings)).unwrap_or((0.0, false, false, false, false));
+        ui.horizontal(|ui| { ui.label(tr("Gap", "Зазор")); ui.add(egui::DragValue::new(&mut v.0).range(0.0..=200.0).speed(0.05).suffix(" m")); });
+        ui.horizontal(|ui| { ui.label(tr("Left", "Слева")); ui.checkbox(&mut v.1, tr("Reverse", "Обратно")); ui.checkbox(&mut v.2, tr("Mirror", "Зеркально")); });
+        ui.horizontal(|ui| { ui.label(tr("Right", "Справа")); ui.checkbox(&mut v.3, tr("Reverse", "Обратно")); ui.checkbox(&mut v.4, tr("Mirror", "Зеркально")); });
+        let left = crate::edge_placement::SideOptions { right: false, reverse: v.1, mirror: v.2 };
+        let right = crate::edge_placement::SideOptions { right: true, reverse: v.3, mirror: v.4 };
+        ui.horizontal_wrapped(|ui| {
+            if ui.button(tr("Place left", "Уложить слева")).clicked() { ed.lay_along_edge(lib, &selected, v.0, &[left]); }
+            if ui.button(tr("Place right", "Уложить справа")).clicked() { ed.lay_along_edge(lib, &selected, v.0, &[right]); }
+            if ui.button(tr("Place both", "Уложить с обеих сторон")).clicked() { ed.lay_along_edge(lib, &selected, v.0, &[left, right]); }
+        });
+        ui.data_mut(|d| { d.insert_temp(key, selected); d.insert_temp(settings, v); });
+    });
 }
 
 fn parallel_inner(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library, k: TileKey, id: i64) {

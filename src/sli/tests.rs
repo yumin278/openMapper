@@ -1,6 +1,32 @@
 use super::edit::{self, Handle, Item, Selection};
 use super::*;
 
+#[test]
+fn edge_resource_centre_and_marker_survive_editing() {
+    let text = "[profile]\n0\n[profilepnt]\n0\n0\n0.2\n1\n[profilepnt]\n3\n0\n0.8\n1\n[path]\n0\n2\n0\n1\n0\n[heightprofile]\n0\n3\n0\n0\n[terrainholeprofile]\n[terrainholeprofilepnt]\n3\n0\n0\n";
+    let mut s = Sli::parse(text);
+    s.centre_for_edge_placement().unwrap();
+    assert_eq!(s.profiles[0].pts.iter().map(|p| p.x).collect::<Vec<_>>(), vec![-1.5, 1.5]);
+    assert_eq!(s.profiles[0].pts[0].u, 0.2);
+    assert_eq!(s.paths[0].x, 0.5);
+    assert_eq!((s.heights[0].x0, s.heights[0].x1), (-1.5, 1.5));
+    assert_eq!(s.holes[0].pts[0][0], 1.5);
+    let mut saved = Sli::from_bytes(&s.to_bytes());
+    assert!(saved.edge_placeable);
+    saved.profiles[0].pts[0].x = -2.0;
+    let reloaded = Sli::from_bytes(&saved.to_bytes());
+    assert!(reloaded.edge_placeable);
+    assert_eq!(reloaded.profiles[0].pts[0].x, -2.0);
+}
+
+#[test]
+fn centre_translates_third_rail_but_not_wave_parameters() {
+    let mut s = Sli::parse("[profile]\n0\n[profilepnt]\n0\n0\n0\n1\n[profilepnt]\n3\n0\n1\n1\n[third_rail]\n2\n0\n0\n750\n0\n0\n[rail_enh]\n10\n2\n3\n4\n5\n6\n7\n8\n");
+    s.centre_for_edge_placement().unwrap();
+    assert_eq!(s.rails[0].vals[0], 0.5);
+    assert_eq!(s.rails[1].vals, vec![10.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
+}
+
 /// A road as the stock files write one: a header, named parts, a texture's help text with
 /// a block switched off by indenting it, a patchwork chain, a kerb of two strips meeting at
 /// a corner, a lane each way and a rail of its own.

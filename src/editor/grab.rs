@@ -733,6 +733,22 @@ impl Editor {
         }
     }
 
+    pub fn lay_along_edge(&mut self, lib: &Library, target: &str, gap: f64, sides: &[crate::edge_placement::SideOptions]) {
+        let splines: Vec<(TileKey, i64)> = self.selection().into_iter().filter_map(|s| if let Sel::Spline(k, id) = s { Some((k, id)) } else { None }).collect();
+        let Some(doc) = self.doc.as_mut() else { return };
+        if splines.is_empty() { return; }
+        self.history.begin(tr("Lay along edge", "Уложить вдоль края"));
+        for k in doc.tiles.keys().copied().collect::<Vec<_>>() { self.history.touch_tile(doc, k); }
+        self.history.touch_global(doc);
+        match crate::edge_placement::place(doc, lib, &splines, target, gap, sides) {
+            Ok(made) => {
+                self.history.commit();
+                self.set_selection(made.into_iter().map(|(k, id)| Sel::Spline(k, id)).collect());
+            }
+            Err(e) => { self.history.cancel(); self.error(e); }
+        }
+    }
+
     /// A spline of type `wire` laid on each selected one (a track's overhead wire: its height
     /// is in the wire's own profile), the pieces linked as the track's are; one undo step.
     /// How many.

@@ -286,7 +286,7 @@ fn asset(kind: Kind, rel: &str, category: Category, lanes: (u8, u8, u8)) -> Asse
         light_program: false,
         helpers: Vec::new(),
         paths: 0,
-        half_width: 0.0,
+        half_width: 0.0, edge_placeable: false, profile_extent: None,
         lanes,
         spline_paths: Vec::new(),
     }

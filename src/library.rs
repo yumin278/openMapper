@@ -111,6 +111,9 @@ pub struct Asset {
     // splines
     /// Half the width of the drawn profile (m).
     pub half_width: f32,
+    /// Explicitly marked for Lay Along Edge.
+    pub edge_placeable: bool,
+    pub profile_extent: Option<(f64, f64)>,
     pub lanes: (u8, u8, u8),
     /// Each `[path]` in its order (what a path rule's number counts): its kind (0 cars, 1
     /// pedestrians, 2 rail) and the way it runs (0 along the spline, 1 against, 2 both).
@@ -583,6 +586,7 @@ pub fn roads_for_tests(list: &[(&str, f32)]) -> Library {
             helpers: Vec::new(),
             paths: 0,
             half_width: *half,
+            edge_placeable: false, profile_extent: None,
             lanes: (0, 0, 0),
             spline_paths: Vec::new(),
         };
@@ -616,6 +620,7 @@ fn describe(root: &Path, path: &Path, kind: Kind, from_content: bool) -> Option<
         helpers: Vec::new(),
         paths: 0,
         half_width: 0.0,
+        edge_placeable: false, profile_extent: None,
         lanes: (0, 0, 0),
         spline_paths: Vec::new(),
     };
@@ -660,6 +665,9 @@ fn describe(root: &Path, path: &Path, kind: Kind, from_content: bool) -> Option<
             };
         }
         Kind::Spline => {
+            a.edge_placeable = std::fs::read(path).ok().is_some_and(|bytes| {
+                omsi_cfg::decode_text(&bytes).lines().any(|line| line.trim() == "openMapper: edge-placement=1")
+            });
             let sli = match omsi_scenery::Spline::load(path) {
                 Ok(s) => s,
                 Err(e) => {
@@ -674,6 +682,7 @@ fn describe(root: &Path, path: &Path, kind: Kind, from_content: bool) -> Option<
                 }
             }
             a.half_width = w;
+            a.profile_extent = sli.profiles.iter().filter(|p| p.points.len() >= 2).flat_map(|p| p.points.iter()).map(|p| p.x as f64).fold(None, |e: Option<(f64, f64)>, x| match e { None => Some((x, x)), Some((lo, hi)) => Some((lo.min(x), hi.max(x))) });
             let (mut st, mut sw, mut rl) = (0u8, 0u8, 0u8);
             for p in &sli.paths {
                 match p.kind {
@@ -706,6 +715,19 @@ fn describe(root: &Path, path: &Path, kind: Kind, from_content: bool) -> Option<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edge_marker_survives_a_file_rename() {
+        let r = roots("edge-rename");
+        let dir = r.content.join("Splines");
+        std::fs::create_dir_all(&dir).unwrap();
+        let original = dir.join("before.sli");
+        let renamed = dir.join("after.sli");
+        std::fs::write(&original, "openMapper: edge-placement=1\n[profile]\n0\n[profilepnt]\n0\n0\n0\n1\n[profilepnt]\n3\n0\n1\n1\n").unwrap();
+        assert!(describe(&r.content, &original, Kind::Spline, true).unwrap().edge_placeable);
+        std::fs::rename(&original, &renamed).unwrap();
+        assert!(describe(&r.content, &renamed, Kind::Spline, true).unwrap().edge_placeable);
+    }
 
     fn roots_at(content: &str, omsi: &str) -> Roots {
         Roots { content: content.into(), omsi: omsi.into() }

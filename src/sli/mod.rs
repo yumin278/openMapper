@@ -220,6 +220,8 @@ pub struct Sli {
     crlf: bool,
     final_newline: bool,
     pub encoding: Encoding,
+    /// Explicit opt-in, independent of the file's name or its present shape.
+    pub edge_placeable: bool,
     /// How many blocks the file had.
     blocks: usize,
     pristine: Option<Pristine>,
@@ -276,7 +278,8 @@ impl Sli {
         if final_newline {
             lines.pop();
         }
-        let mut s = Sli { crlf, final_newline, ..Default::default() };
+        let edge_placeable = text.lines().any(|line| line.trim() == "openMapper: edge-placement=1");
+        let mut s = Sli { crlf, final_newline, edge_placeable, ..Default::default() };
         // the block being read and the free text since the last one
         let mut text: Vec<String> = Vec::new();
         let mut cur: Option<Kind> = None;
@@ -391,6 +394,30 @@ impl Sli {
         self.settings.iter().rev().find_map(|s| if let Setting::HalfCant(v) = s.v { Some(v) } else { None })
     }
 
+    /// Centre the visible profile and translate its associated lateral geometry.
+    /// `third_rail` starts with lateral position; `rail_enh` holds rail length,
+    /// joints and distortion wave parameters, rather than a lateral origin.
+    /// Field reference: O3DView O3DParse/OmsiStructs/OmsiComplMapObj.cs,
+    /// RailEnhCommand and ThirdRailCommand.
+    pub fn centre_for_edge_placement(&mut self) -> Result<(), &'static str> {
+        let mut xs = self.profiles.iter().filter(|p| p.pts.len() >= 2).flat_map(|p| p.pts.iter().map(|p| p.x));
+        let first = xs.next().filter(|x| x.is_finite()).ok_or("No visible profile")?;
+        let (mut min, mut max) = (first, first);
+        for x in xs {
+            if !x.is_finite() { return Err("Invalid profile coordinate"); }
+            min = min.min(x);
+            max = max.max(x);
+        }
+        let dx = -(min + max) / 2.0;
+        for p in &mut self.profiles { for point in &mut p.pts { point.x += dx; } }
+        for p in &mut self.paths { p.x += dx; }
+        for h in &mut self.heights { h.x0 += dx; h.x1 += dx; }
+        for h in &mut self.holes { for point in &mut h.pts { point[0] += dx; } }
+        for r in &mut self.rails { if r.third && let Some(x) = r.vals.first_mut() { *x += dx; } }
+        self.edge_placeable = true;
+        Ok(())
+    }
+
     pub fn length(&self) -> Option<f64> {
         self.settings.iter().rev().find_map(|s| if let Setting::Length(v) = s.v { Some(v) } else { None })
     }
@@ -433,6 +460,7 @@ impl Sli {
             && orig.rails == self.rails
             && orig.holes == self.holes
             && orig.settings == self.settings
+            && orig.edge_placeable == self.edge_placeable
             && orig.tail == self.tail
     }
 
@@ -490,6 +518,9 @@ impl Sli {
             lines.extend(l);
         }
         lines.extend(self.tail.iter().cloned());
+        if self.edge_placeable && !lines.iter().any(|line| line.trim() == "openMapper: edge-placement=1") {
+            lines.insert(0, "openMapper: edge-placement=1".to_string());
+        }
         let nl = if self.crlf { "\r\n" } else { "\n" };
         let mut text = lines.join(nl);
         if self.final_newline {
