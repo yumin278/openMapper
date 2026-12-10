@@ -90,6 +90,7 @@ fn raised_spec(name: &str, left_path: bool, median_height: Option<f32>) -> RoadS
                 raised: true,
                 tex: PathBuf::new(),
                 height: median_height,
+                uv: None,
             },
             Strip::Lane {
                 dir: Direction::Fwd,

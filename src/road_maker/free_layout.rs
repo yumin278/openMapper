@@ -141,7 +141,9 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
             }
             _ => false,
         };
-        if *hi > *lo && (spec.imported_sli || !matches!(strip, Strip::Footway { .. }) || footway_has_texture(i)) {
+        if *hi > *lo && (spec.imported_sli || strip.uv().is_some()
+            || !matches!(strip, Strip::Footway { .. }) || footway_has_texture(i))
+        {
             push_profile(&mut profiles, index, (*lo, h, u0, v), (*hi, h, u1, v));
         }
         if let Some(next) = strips.get(i + 1) {
