@@ -846,7 +846,7 @@ mod tests {
 
     fn maker_text(footway: f32) -> String {
         // This fixture exercises the compatible writer, which requires a present texture.
-        let tex = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/icons/app/openmapper-256.png");
+        let tex = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/icons/app/openmapper-256.png");
         crate::road_maker::RoadSpec { name: "T".into(), roadway_tex: tex.clone(), footway_tex: tex, footway, ..Default::default() }.sli(false)
     }
 
