@@ -487,7 +487,7 @@ impl SplineEditor {
             self.status = format!("{}: {e}", tr("Cannot prepare edge placement resource", "Невозможно подготовить ресурс для укладки вдоль края"));
             return;
         }
-        let mut dialog = rfd::FileDialog::new().set_title(tr("Save as edge placement resource", "Сохранить ресурс для укладки вдоль края")).add_filter("OMSI spline", &["sli"]).set_file_name("edge_resource.sli");
+        let mut dialog = rfd::FileDialog::new().set_title(tr("Save as edge placement resource", "Сохранить ресурс для укладки вдоль края")).add_filter("OMSI spline", &["sli"]).set_file_name(edge_resource_filename(self.path.as_deref()));
         if let Some(dir) = self.path.as_ref().and_then(|p| p.parent()).map(Path::to_path_buf).or_else(|| roots.map(|r| r.content.join("Splines"))) {
             dialog = dialog.set_directory(dir);
         }
@@ -862,6 +862,13 @@ fn sibling_slis(dir: &Path) -> Vec<PathBuf> {
     v
 }
 
+/// Suggested name for a new edge resource; eligibility comes from its SLI marker.
+fn edge_resource_filename(path: Option<&Path>) -> String {
+    path.and_then(Path::file_stem)
+        .map(|stem| format!("{}_edge.sli", stem.to_string_lossy()))
+        .unwrap_or_else(|| "edge_resource.sli".into())
+}
+
 /// Where a file of the OMSI 2 installation is written: the same place in the content
 /// folder.
 pub(crate) fn writable(path: &Path, roots: Option<&Roots>) -> PathBuf {
@@ -878,6 +885,13 @@ pub(crate) fn writable(path: &Path, roots: Option<&Roots>) -> PathBuf {
 #[cfg(test)]
 mod writable_tests {
     use super::*;
+
+    #[test]
+    fn edge_resource_suggests_the_original_stem() {
+        assert_eq!(edge_resource_filename(Some(Path::new("Splines/bussteig004.sli"))), "bussteig004_edge.sli");
+        assert_eq!(edge_resource_filename(Some(Path::new("Road.v2.SLI"))), "Road.v2_edge.sli");
+        assert_eq!(edge_resource_filename(None), "edge_resource.sli");
+    }
 
     /// A spline of the installation is saved into the content folder at the same place;
     /// the installation itself is never written.
