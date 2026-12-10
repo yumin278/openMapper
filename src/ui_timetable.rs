@@ -23,6 +23,7 @@ use crate::timetable::{self, clock_secs, Timetable, ALL_DAYS};
 use crate::ui::Action;
 use crate::theme::pal;
 
+mod conflict_report;
 mod times;
 mod trips;
 mod way;
@@ -489,8 +490,10 @@ fn conflict_report(map: &std::path::Path, planned: &[PlannedRoute], conflicts: &
             n + 1, c.round, c.kind.name(), c.from_name, c.from_id, c.to_name, c.to_id
         ));
         o.push_str(&format!("   trips involved ({}):\n", c.trips.len()));
-        for t in &c.trips {
-            o.push_str(&format!("     - {}\n", t.describe()));
+        for (i, group) in conflict_report::group_candidates(&c.trips).iter().enumerate() {
+            let names = group.iter().map(|t| t.name.as_str()).collect::<Vec<_>>().join(", ");
+            o.push_str(&format!("     - group {} ({} occurrences): {}\n", i + 1, group.len(), names));
+            o.push_str(&format!("       {}\n", group[0].describe()));
         }
         if let Some(orig) = &c.original {
             o.push_str(&format!(
@@ -897,6 +900,11 @@ impl TimetableUi {
         match write_conflict_report(&doc.dir, &planned, &conflicts, &causes) {
             Ok(path) => log::warn!("timetable: conflicts written to {}", path.display()),
             Err(e) => log::warn!("timetable: could not write {}: {e}", report_path.display()),
+        }
+        let json_path = doc.dir.join("openmapper_conflicts.json");
+        match conflict_report::write_json_report(&json_path, &planned, &conflicts, &causes, &doc.timetable.links, &stop_names) {
+            Ok(()) => log::info!("timetable: structured conflicts written to {}", json_path.display()),
+            Err(e) => log::warn!("timetable: could not write {}: {e}", json_path.display()),
         }
         let mut completed = 0;
         for (index, (name, track, links)) in planned.into_iter().enumerate() {
