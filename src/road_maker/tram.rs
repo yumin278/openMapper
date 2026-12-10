@@ -23,13 +23,6 @@ pub(super) const WIRE_FRAMES: [[(f32, f32); 5]; 2] = [
     [(0.01, 8.500), (-0.01, 8.500), (-0.01, 8.520), (0.01, 8.520), (0.01, 8.500)],
 ];
 
-/// Matching overhead wire of a road type: its own texture, nothing else.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Catenary {
-    pub tex: PathBuf,
-}
-
 /// Each track left to right: the path's x (layout) and height, and the track.
 pub(super) fn tracks<'a>(spec: &RoadSpec, strips: &'a [Strip], positions: &[(f32, f32)]) -> Vec<(f32, f32, &'a Track)> {
     let centre = structures::midpoint(positions);
@@ -44,12 +37,14 @@ impl RoadSpec {
         self.strips.iter().any(|s| s.track().is_some())
     }
 
-    /// The overhead wire's `.sli`, when the road type asks for one and has a track.
+    /// The overhead wire's `.sli`: always written beside a road type that has a track.
     pub(crate) fn wire_sli(&self) -> Option<String> {
-        let catenary = self.catenary.as_ref().filter(|_| self.has_track())?;
+        if !self.has_track() {
+            return None;
+        }
         let strips = &self.strips;
         let positions = strips::positions(strips);
-        let tex = catenary.tex.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+        let tex = self.wire_tex.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
         let mut text = format!("File created with openMapper\n\n[friendlyname]\n{} wire\n\n[texture]\n{tex}\n\n", self.name.trim());
         for (x, z, _) in tracks(self, strips, &positions) {
             for frame in WIRE_FRAMES {
@@ -64,13 +59,8 @@ impl RoadSpec {
 
     pub(super) fn tram_warnings(&self, out: &mut Vec<String>) {
         use crate::i18n::tr;
-        let Some(c) = &self.catenary else { return };
-        if c.tex.as_os_str().is_empty() {
+        if self.has_track() && self.wire_tex.as_os_str().is_empty() {
             out.push(tr("The matching overhead wire has no texture", "У контактного провода нет текстуры").into());
-        }
-        if !self.has_track() {
-            out.push(tr("No strip has a tram track: the matching overhead wire is not rewritten, an old one stays",
-                "Ни у одной полосы нет пути трамвая: контактный провод не перезаписывается, старый файл остаётся").into());
         }
     }
 }

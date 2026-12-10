@@ -125,7 +125,7 @@ fn spec(name: &str, strips: Vec<Strip>) -> RoadSpec {
         left_hand: Some(false),
         strips,
         roadway_tex: "road.bmp".into(),
-        catenary: Some(Catenary { tex: "ks.bmp".into() }),
+        wire_tex: "ks.bmp".into(),
         ..Default::default()
     }
 }
@@ -259,17 +259,45 @@ fn every_track_path_is_two_way_and_vehicle_paths_follow_their_lane() {
 #[test]
 fn missing_textures_warn_and_never_block() {
     let mut s = spec("blank", vec![lane(Direction::Back, 3.5, None), lane(Direction::Fwd, 3.5, Some(Track::default()))]);
-    s.catenary = Some(Catenary::default());
+    s.wire_tex = PathBuf::new();
     assert!(!s.sli(false).is_empty());
     let warnings = s.warnings();
     assert!(warnings.iter().any(|w| w.contains("rail texture")), "{warnings:?}");
     assert!(warnings.iter().any(|w| w.contains("overhead wire has no texture")), "{warnings:?}");
     let (wire, _) = written_wire(&s, "blank");
     assert_eq!(wire.chains.len(), 2);
-    // a wire asked for without any track: no file, a warning
-    let none = RoadSpec { strips: vec![lane(Direction::Back, 3.5, None), lane(Direction::Fwd, 3.5, None)], ..s };
-    assert!(none.wire_sli().is_none());
-    assert!(none.warnings().iter().any(|w| w.contains("old one stays")), "{:?}", none.warnings());
+    // an empty texture is written as the empty name
+    assert!(String::from_utf8_lossy(&std::fs::read(wire_path(&s, "blank")).unwrap()).contains("[texture]"));
+}
+
+fn wire_path(spec: &RoadSpec, name: &str) -> PathBuf {
+    written_wire(spec, name).1
+}
+
+#[test]
+fn a_road_without_a_track_writes_no_wire_file() {
+    let s = spec("notrack", vec![lane(Direction::Back, 3.5, None), lane(Direction::Fwd, 3.5, None)]);
+    assert!(s.wire_sli().is_none());
+    let content = dir("notrack");
+    let rel = s.write_in_maker(&content, false, None).unwrap();
+    let sli = content.join(rel.replace('\\', "/"));
+    assert!(sli.is_file());
+    assert!(!sli.with_file_name(format!("{}_wire.sli", sli.file_stem().unwrap().to_string_lossy())).exists());
+    assert!(!s.warnings().iter().any(|w| w.contains("overhead wire")), "{:?}", s.warnings());
+}
+
+#[test]
+fn a_track_always_writes_a_wire_file_with_the_wire_texture() {
+    for (i, strips) in [
+        vec![lane(Direction::Back, 3.5, None), lane(Direction::Fwd, 3.5, track())],
+        vec![lane(Direction::Back, 3.5, None), median(2.75, None, None, track()), lane(Direction::Fwd, 3.5, None)],
+    ].into_iter().enumerate() {
+        let mut s = spec(&format!("always{i}"), strips);
+        s.wire_tex = PathBuf::from("some/where/ks.bmp");
+        let (_, path) = written_wire(&s, &format!("always{i}"));
+        let text = String::from_utf8_lossy(&std::fs::read(path).unwrap()).into_owned();
+        assert!(text.contains("[texture]\r\nks.bmp\r\n"), "{text}");
+    }
 }
 
 #[test]
@@ -315,13 +343,13 @@ fn the_wire_file_is_not_mistaken_for_a_trolleybus_wire() {
 
 #[test]
 fn a_road_without_tracks_keeps_its_json_and_sli_as_they_were() {
-    let plain = RoadSpec { catenary: None, strips: vec![lane(Direction::Back, 3.5, None), median(2.0, None, None, None), lane(Direction::Fwd, 3.5, None)], ..spec("plain", Vec::new()) };
+    let plain = RoadSpec { wire_tex: PathBuf::new(), strips: vec![lane(Direction::Back, 3.5, None), median(2.0, None, None, None), lane(Direction::Fwd, 3.5, None)], ..spec("plain", Vec::new()) };
     let json = serde_json::to_string(&plain).unwrap();
-    assert!(!json.contains("track") && !json.contains("catenary"), "{json}");
+    assert!(!json.contains("track") && !json.contains("wire_tex"), "{json}");
     let back: RoadSpec = serde_json::from_str(&json).unwrap();
     assert_eq!(back.strips, plain.strips);
     // no wire file for a road without tracks
     assert!(plain.wire_sli().is_none());
     let tracked = serde_json::to_string(&ordered_spec()).unwrap();
-    assert!(tracked.contains("\"track\"") && tracked.contains("rail_tex") && tracked.contains("catenary"), "{tracked}");
+    assert!(tracked.contains("\"track\"") && tracked.contains("rail_tex") && tracked.contains("wire_tex"), "{tracked}");
 }

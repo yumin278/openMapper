@@ -52,3 +52,27 @@ fn old_footway_json_defaults_to_zero_offset() {
     assert!(matches!(strip, Strip::Footway { path_offset: 0.0, .. }));
     assert!(!serde_json::to_string(&strip).unwrap().contains("path_offset"));
 }
+
+#[test]
+fn a_new_tram_track_takes_the_stock_pictures_when_installed() {
+    use crate::road_maker::Track;
+    let textures = vec![PathBuf::from("x/ks.bmp"), PathBuf::from("x/RELS.bmp")];
+    let (mut track, mut wire): (Option<Track>, PathBuf) = (None, PathBuf::new());
+    strip_panel::set_track(&mut track, &mut wire, true, false, &textures);
+    assert_eq!(track, Some(Track { rail_tex: "x/RELS.bmp".into() }));
+    assert_eq!(wire, PathBuf::from("x/ks.bmp"));
+    // (a second track, or a wire picture already chosen, keeps what is there)
+    let (mut second, mut chosen) = (None, PathBuf::from("mine.bmp"));
+    strip_panel::set_track(&mut second, &mut chosen, true, false, &textures);
+    assert_eq!(chosen, PathBuf::from("mine.bmp"));
+    let mut empty = PathBuf::new();
+    strip_panel::set_track(&mut second, &mut empty, true, true, &textures);
+    assert!(empty.as_os_str().is_empty());
+    // (nothing installed: empty values, no panic)
+    let (mut bare, mut bare_wire) = (None, PathBuf::new());
+    strip_panel::set_track(&mut bare, &mut bare_wire, true, false, &[]);
+    assert_eq!(bare, Some(Track::default()));
+    assert!(bare_wire.as_os_str().is_empty());
+    strip_panel::set_track(&mut bare, &mut bare_wire, false, true, &[]);
+    assert!(bare.is_none());
+}
