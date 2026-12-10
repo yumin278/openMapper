@@ -5726,7 +5726,7 @@ Keep this program in the map's openMapper\light_templates folder	將此燈號程
 That name is the built-in's	此名稱已是內建範本的名稱
 Overwrite?	要覆寫嗎？
 Overwrite	覆寫
-Pick the AI path splines (Shift adds, drag a box), then Create crossing from selection	選取 AI 路徑曲線（Shift 加選、拖曳框選），然後按「由所選建立路口」
+Pick the AI path splines (Shift adds, drag a box), then Create crossing from selection	選取 AI 路徑曲線（Shift 加選、拖動框選），然後按「由所選建立路口」
 Crossing made from {n} splines: {m} paths	已由 {n} 條曲線建立路口：{m} 條路徑
 Select the splines first	請先選取曲線
 a selected spline is gone	所選的曲線已不存在
