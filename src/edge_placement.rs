@@ -234,7 +234,7 @@ mod placement_tests {
         add_spline(&mut doc, (0, 0), 1, 100.0, 100.0, 0.0, 30.0, 0, 0);
         let mut editor = crate::editor::Editor::default();
         editor.open(doc);
-        editor.set_selection(vec![crate::selection::Sel::Spline((0, 0), 1)]);
+        editor.set_selection(vec![crate::doc::Sel::Spline((0, 0), 1)]);
         editor.lay_along_edge(&library(), "Splines\\edge.sli", 0.0, &[SideOptions {right:true,reverse:false,mirror:false}]);
         assert_eq!(editor.doc.as_ref().unwrap().tiles[&(0, 0)].tile.splines.len(), 2);
         editor.undo();
@@ -285,5 +285,17 @@ mod placement_tests {
         let before = doc.tiles[&(0, 0)].tile.splines.len();
         assert!(place(&mut doc, &lib, &[((0, 0), 1), ((0, 0), 2)], "Splines\\edge.sli", 0.0, &[SideOptions {right:true,reverse:false,mirror:false}]).is_err());
         assert_eq!(doc.tiles[&(0, 0)].tile.splines.len(), before);
+    }
+
+    #[test]
+    fn both_bend_directions_keep_their_arc_centres() {
+        for radius in [-60.0, 60.0] {
+            let mut doc = flat_map(1);
+            add_spline(&mut doc, (0, 0), 1, 100.0, 100.0, 0.0, 30.0, 0, 0);
+            doc.tiles.get_mut(&(0, 0)).unwrap().tile.splines[0].radius = radius;
+            let made = place(&mut doc, &library(), &[((0, 0), 1)], "Splines\\edge.sli", 0.0, &[SideOptions {right:true,reverse:false,mirror:false}]).unwrap();
+            let s = doc.spline(made[0].0, made[0].1).unwrap();
+            assert!((s.radius - (radius - 5.0)).abs() < 1e-6);
+        }
     }
 }
