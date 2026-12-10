@@ -66,7 +66,7 @@ impl Editor {
     pub(crate) fn surface_normal_under(&self, assets: &mut Assets, at: DVec3, skip: Option<Sel>) -> Option<DVec3> {
         let doc = self.doc.as_ref()?;
         let p = at.truncate();
-        let show_technical = self.show_technical || self.tool == Tool::Logic;
+        let show_technical = self.show_technical || self.tool == Tool::Logic || self.crossing_from_splines;
         let mut best_below: Option<(f64, DVec3)> = None;
         let mut best_above: Option<(f64, DVec3)> = None;
         let mut consider = |z: f64, n: DVec3| {

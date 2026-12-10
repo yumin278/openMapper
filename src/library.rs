@@ -561,6 +561,12 @@ fn pretty(stem: &str) -> String {
 }
 
 /// A catalogue of road splines of the given half widths, for tests.
+/// Whether a spline type is seen in the game: it has a drawn profile (two points at least) and
+/// is not `[onlyeditor]`. The others are filed under Technical.
+pub fn sli_visible(def: &omsi_scenery::sli::Spline) -> bool {
+    def.profiles.iter().any(|p| p.points.len() >= 2) && !def.only_editor
+}
+
 #[cfg(test)]
 pub fn roads_for_tests(list: &[(&str, f32)]) -> Library {
     let mut lib = Library::default();
@@ -685,7 +691,7 @@ fn describe(root: &Path, path: &Path, kind: Kind, from_content: bool) -> Option<
             }
             a.lanes = (st, sw, rl);
             a.spline_paths = sli.paths.iter().map(|p| (p.kind, p.direction)).collect();
-            let visible = sli.profiles.iter().any(|p| p.points.len() >= 2) && !sli.only_editor;
+            let visible = sli_visible(&sli);
             a.category = if !visible {
                 Category::Technical
             } else if rl > 0 {

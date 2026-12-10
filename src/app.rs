@@ -28,6 +28,8 @@ use crate::ui::{self, Action, UiState};
 pub(crate) mod mesh;
 #[path = "app_shape.rs"]
 mod shape;
+#[path = "app_crossing_splines.rs"]
+mod crossing_splines;
 pub use mesh::bring_picture;
 
 struct Gfx {

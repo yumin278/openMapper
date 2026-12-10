@@ -113,6 +113,12 @@ pub enum Action {
     CrossingPaths,
     /// The same window on its traffic lights page (their phases and their conflicts).
     CrossingLights,
+    /// The mode that picks AI path splines (not seen, with `[path]`s) to make one crossing object.
+    CrossingFromSplines,
+    /// Make the crossing out of the splines picked in that mode.
+    CrossingFromSplinesCreate,
+    /// Leave that mode.
+    CrossingFromSplinesCancel,
     /// Save the selected automatic junction as a standalone OMSI object.
     PersistJunction(crate::doc::TileKey, i64),
     /// Put the crossing being edited in the middle of the map's view, close enough that its

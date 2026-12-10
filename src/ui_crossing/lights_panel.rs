@@ -205,6 +205,7 @@ impl CrossingPaths {
             ui.separator();
             self.play_controls(ui);
         });
+        self.templates_row(ui, sheet);
         // (a second per pixel width the whole cycle fits in, until the zoom is used: the
         // window shows the program end to end, as OMSI's own does)
         if self.sec_fit && cycle > 0.0 {
@@ -355,6 +356,103 @@ impl CrossingPaths {
                     }
                 }
             }
+        });
+    }
+}
+
+impl CrossingPaths {
+    /// The program templates: pick one and load it (the whole program is replaced), or save
+    /// the program as a template of the map's folder.
+    fn templates_row(&mut self, ui: &mut egui::Ui, sheet: &mut Sheet) {
+        use crate::light_template as lt;
+        if self.tmpl_list.is_none() {
+            self.tmpl_list = Some(lt::list(&self.map_dir));
+        }
+        let have_map = !self.map_dir.as_os_str().is_empty();
+        let entries = self.tmpl_list.clone().unwrap_or_default();
+        if self.tmpl_pick >= entries.len() {
+            self.tmpl_pick = 0;
+        }
+        let mut reload = false;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(tr("Template", "Шаблон")).small().color(pal().text_dim));
+            let shown = entries.get(self.tmpl_pick).map(|e| e.template.name.clone()).unwrap_or_default();
+            egui::ComboBox::from_id_salt("light template pick").selected_text(shown).width(190.0).show_ui(ui, |ui| {
+                for (n, e) in entries.iter().enumerate() {
+                    let builtin = e.origin == lt::Origin::Builtin;
+                    let label = if builtin { format!("{}  ({})", e.template.name, tr("built-in", "встроенный")) } else { e.template.name.clone() };
+                    if ui.selectable_label(self.tmpl_pick == n, label).clicked() {
+                        self.tmpl_pick = n;
+                    }
+                }
+            });
+            if ui.small_button(tr("Load template", "Загрузить шаблон")).on_hover_text(tr("Replace this crossing's lights, cycle, stops and jumps by the template's (Ctrl+Z takes it back)", "Заменить светофоры, цикл, остановки и переходы этого перекрёстка шаблоном (Ctrl+Z вернёт)")).clicked()
+                && let Some(e) = entries.get(self.tmpl_pick)
+            {
+                self.record_undo(sheet.crossing.clone());
+                let dropped = lt::apply(&mut sheet.crossing, &e.template, &e.origin);
+                self.light = if sheet.crossing.lights.is_empty() { None } else { Some(0) };
+                self.phase = Some(0);
+                let mut say = format!("{} \"{}\"", tr("Loaded", "Загружен"), e.template.name);
+                if !dropped.paths.is_empty() || !dropped.signals.is_empty() {
+                    say.push_str(&format!(" - {}: {} {}, {} {}", tr("dropped", "сброшено"), dropped.paths.len(), tr("path lights", "светофоров путей"), dropped.signals.len(), tr("signal heads", "головок")));
+                }
+                self.tmpl_say = Some((say, false));
+            }
+            if let Some(e) = entries.get(self.tmpl_pick)
+                && let lt::Origin::File(path) = &e.origin
+                && icons::small(ui, Icon::Delete, tr("Delete this template file", "Удалить файл шаблона")).clicked()
+            {
+                self.tmpl_say = Some(match lt::delete(path) {
+                    Ok(()) => (format!("{} \"{}\"", tr("Deleted", "Удалён"), e.template.name), false),
+                    Err(why) => (why, true),
+                });
+                reload = true;
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.add(egui::TextEdit::singleline(&mut self.tmpl_name).hint_text(tr("Template name", "Имя шаблона")).desired_width(190.0));
+            let name = self.tmpl_name.trim().to_string();
+            let ok = have_map && !name.is_empty() && !lt::is_builtin_name(&name);
+            if ui.add_enabled(ok, egui::Button::new(tr("Save as template", "Сохранить как шаблон")).small()).on_hover_text(tr("Keep this program in the map's openMapper\\light_templates folder", "Сохранить эту программу в папке openMapper\\light_templates карты")).clicked() {
+                let t = lt::Template::of(&sheet.crossing, &name);
+                if lt::file_of(&self.map_dir, &name).exists() {
+                    self.tmpl_overwrite = Some(t);
+                } else {
+                    self.save_template(t);
+                    reload = true;
+                }
+            }
+            if !name.is_empty() && lt::is_builtin_name(&name) {
+                ui.label(RichText::new(tr("That name is the built-in's", "Это имя встроенного шаблона")).small().color(pal().text_dim));
+            }
+        });
+        if let Some(t) = self.tmpl_overwrite.clone() {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("{} \"{}\"", tr("Overwrite?", "Перезаписать?"), t.name)).small().strong());
+                if ui.small_button(tr("Overwrite", "Перезаписать")).clicked() {
+                    self.save_template(t);
+                    self.tmpl_overwrite = None;
+                    reload = true;
+                }
+                if ui.small_button(tr("Cancel", "Отмена")).clicked() {
+                    self.tmpl_overwrite = None;
+                }
+            });
+        }
+        if let Some((m, bad)) = self.tmpl_say.as_ref() {
+            let c = if *bad { Color32::from_rgb(240, 120, 100) } else { pal().text_dim };
+            ui.label(RichText::new(m.as_str()).small().color(c));
+        }
+        if reload {
+            self.tmpl_list = None;
+        }
+    }
+
+    fn save_template(&mut self, t: crate::light_template::Template) {
+        self.tmpl_say = Some(match crate::light_template::save(&self.map_dir, &t) {
+            Ok(_) => (format!("{} \"{}\"", tr("Saved", "Сохранён"), t.name), false),
+            Err(why) => (why, true),
         });
     }
 }

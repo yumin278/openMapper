@@ -1604,6 +1604,26 @@ fn a_dragged_end_joins_the_way_of_the_other() {
     assert!((p.end().truncate() - far.truncate()).length() < 0.2, "free drag: {:?}", p.end());
 }
 
+/// An object with no mesh has no deck: a dragged end, either one, keeps its height whatever
+/// the map's roads and ground (the hint) say is under it.
+#[test]
+fn a_dragged_end_of_a_meshless_crossing_keeps_its_height() {
+    for at_end in [true, false] {
+        let mut w = opened(Tab::Paths);
+        w.view_3d = true;
+        assert!(w.surface.is_empty(), "the test object has no mesh");
+        assert!(!w.has_surface());
+        let before = w.sheet.as_ref().unwrap().crossing.paths[2].clone();
+        let z = if at_end { before.end().z } else { before.start().z };
+        assert!(w.take_map_end(Some((2, at_end))));
+        // (a hint of 7 m: what a road under the cursor would have said)
+        assert!(w.drag_map_end(DVec3::new(6.0, 9.0, 0.0), None, Some(7.0)));
+        let p = &w.sheet.as_ref().unwrap().crossing.paths[2];
+        let now = if at_end { p.end().z } else { p.start().z };
+        assert!((now - z).abs() < 1e-4, "at_end={at_end}: the dragged end keeps {z}, has {now}");
+    }
+}
+
 /// Ctrl being held keeps a drag free in the drawing: the snap is not taken, so the end
 /// stays where the mouse let go.
 #[test]

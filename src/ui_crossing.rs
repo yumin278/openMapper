@@ -115,6 +115,13 @@ pub struct CrossingPaths {
     target: Option<Sel>,
     /// The map it was opened on, and the `.sco` the object named then.
     map_dir: std::path::PathBuf,
+    /// The light program templates menu: the entries, the one picked (its index), the name to
+    /// save under, a save waiting for "Overwrite?", and what was last said.
+    tmpl_list: Option<Vec<crate::light_template::Entry>>,
+    tmpl_pick: usize,
+    tmpl_name: String,
+    tmpl_overwrite: Option<crate::light_template::Template>,
+    tmpl_say: Option<(String, bool)>,
     from_rel: String,
     /// The `.sco` the map names, and where it is.
     rel: String,
@@ -290,6 +297,11 @@ impl Default for CrossingPaths {
             sheet: None,
             seen: Crossing::default(),
             map_dir: Default::default(),
+            tmpl_list: None,
+            tmpl_pick: 0,
+            tmpl_name: String::new(),
+            tmpl_overwrite: None,
+            tmpl_say: None,
             from_rel: String::new(),
             selected: None,
             multi: Vec::new(),
@@ -1329,6 +1341,11 @@ impl CrossingPaths {
         *self.map_drag_plane.get_or_insert(z)
     }
 
+    /// Whether the object has a mesh of its own (a deck for a dragged end to sit on).
+    pub fn has_surface(&self) -> bool {
+        !self.surface.is_empty()
+    }
+
     /// The end the map is dragging, and that it is let go.
     pub fn map_dragging(&self) -> Option<(usize, bool)> {
         self.map_drag
@@ -1358,6 +1375,8 @@ impl CrossingPaths {
         match joint {
             Some(j) if at_end => join_end(&mut sheet.crossing, i, j),
             Some(j) => join_start(&mut sheet.crossing, i, j),
+            // (no mesh, no deck: the end keeps its height and `hint` is not used)
+            None if tris.is_empty() => move_end(&mut sheet.crossing, i, at_end, at.truncate()),
             None => move_end_on_surface(&mut sheet.crossing, i, at_end, at.truncate(), &tris, hint),
         }
         true
@@ -1496,6 +1515,9 @@ impl CrossingPaths {
                 // (another object's ends are not this one's: the pool is gathered afresh)
                 self.snap_pool = None;
                 self.map_dir = map_dir.clone();
+                self.tmpl_list = None;
+                self.tmpl_overwrite = None;
+                self.tmpl_say = None;
                 self.from_rel = rel.clone();
                 self.rel = rel.clone();
                 self.abs = abs;

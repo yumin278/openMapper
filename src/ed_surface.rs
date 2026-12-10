@@ -236,7 +236,7 @@ impl Editor {
     /// that covers it.
     pub(crate) fn surface_cover(&self, assets: &mut Assets, c: DVec2, r: f64) -> SurfaceCover {
         let Some(doc) = self.doc.as_ref() else { return SurfaceCover::default() };
-        let show_technical = self.show_technical || self.tool == Tool::Logic;
+        let show_technical = self.show_technical || self.tool == Tool::Logic || self.crossing_from_splines;
         let mut cover = SurfaceCover::default();
         let near_tile = |k: TileKey| {
             // A large estate or road mesh can stand on one tile and span several kilometres

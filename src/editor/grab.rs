@@ -1065,7 +1065,7 @@ impl Editor {
                     return Some(p);
                 }
                 // Nothing was hit: the nearest point in the aim's cone, object or spline.
-                let extras = FrameExtras { show_technical: self.show_technical || self.tool == Tool::Logic, hide: self.hide, ..Default::default() };
+                let extras = FrameExtras { show_technical: self.show_technical || self.tool == Tool::Logic || self.crossing_from_splines, hide: self.hide, ..Default::default() };
                 let unseen = |m: &crate::assets::ObjectModel| m.technical && !extras.show_technical || crate::render::hidden_layer(m, &extras);
 
                 for (k, t) in doc.tiles.iter() {
@@ -1360,7 +1360,7 @@ impl Editor {
                 return Some(e);
             }
             // PickTarget: evaluate other visible objects and road splines
-            let extras = FrameExtras { show_technical: self.show_technical || self.tool == Tool::Logic, hide: self.hide, ..Default::default() };
+            let extras = FrameExtras { show_technical: self.show_technical || self.tool == Tool::Logic || self.crossing_from_splines, hide: self.hide, ..Default::default() };
             let unseen = |m: &crate::assets::ObjectModel| m.technical && !extras.show_technical || crate::render::hidden_layer(m, &extras);
 
             // 1. Evaluate candidate objects across all tiles
