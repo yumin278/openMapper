@@ -256,4 +256,34 @@ mod placement_tests {
         let b = SplineCurve::from_map(doc.spline(made[1].0, made[1].1).unwrap(), tile_origin(made[1].0));
         assert!((a.end_point() - b.point_at(0.0)).length() < 1e-6);
     }
+
+    #[test]
+    fn disconnected_splines_are_placed_as_independent_chains() {
+        let mut doc = flat_map(1);
+        add_spline(&mut doc, (0, 0), 1, 80.0, 100.0, 0.0, 30.0, 0, 0);
+        add_spline(&mut doc, (0, 0), 2, 150.0, 100.0, 0.0, 30.0, 0, 0);
+        let made = place(&mut doc, &library(), &[((0, 0), 1), ((0, 0), 2)], "Splines\\edge.sli", 0.0, &[SideOptions {right:true,reverse:false,mirror:false}]).unwrap();
+        assert_eq!(made.len(), 2);
+        for (key, id) in made {
+            let s = doc.spline(key, id).unwrap();
+            assert_eq!((s.prev_id, s.next_id), (0, 0));
+        }
+    }
+
+    #[test]
+    fn changing_source_width_without_a_valid_seam_is_atomic() {
+        let mut doc = flat_map(1);
+        add_spline(&mut doc, (0, 0), 1, 100.0, 100.0, 0.0, 30.0, 0, 2);
+        add_spline(&mut doc, (0, 0), 2, 100.0, 130.0, 0.0, 30.0, 1, 0);
+        doc.tiles.get_mut(&(0, 0)).unwrap().tile.splines[1].file = "Splines\\wide.sli".into();
+        let mut lib = library();
+        let mut wide = lib.assets[0].clone();
+        wide.rel = "Splines\\wide.sli".into();
+        wide.profile_extent = Some((-5.0, 8.0));
+        lib.assets.push(wide);
+        lib.reindex_for_tests();
+        let before = doc.tiles[&(0, 0)].tile.splines.len();
+        assert!(place(&mut doc, &lib, &[((0, 0), 1), ((0, 0), 2)], "Splines\\edge.sli", 0.0, &[SideOptions {right:true,reverse:false,mirror:false}]).is_err());
+        assert_eq!(doc.tiles[&(0, 0)].tile.splines.len(), before);
+    }
 }

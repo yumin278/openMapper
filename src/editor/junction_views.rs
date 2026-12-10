@@ -256,7 +256,7 @@ fn junction_views() {
 #[ignore]
 fn edge_placement_visual() {
     let out = std::path::PathBuf::from(std::env::var("OPENMAPPER_EDGE_VIEW").expect("output PNG path"));
-    let root = std::env::temp_dir().join(format!("openmapper-edge-visual-{}", std::process::id()));
+    let root = std::env::var_os("OPENMAPPER_EDGE_FIXTURE").map(PathBuf::from).unwrap_or_else(|| std::env::temp_dir().join(format!("openmapper-edge-visual-{}", std::process::id())));
     let dir = root.join("Splines");
     std::fs::create_dir_all(dir.join("texture")).unwrap();
     image::RgbaImage::from_pixel(8, 8, image::Rgba([65, 65, 65, 255])).save(dir.join("texture/road.png")).unwrap();
@@ -276,4 +276,7 @@ fn edge_placement_visual() {
     let mut view = TopView::new(DVec2::new(135.0, 105.0), 130.0, 1024);
     view.draw(&doc, &mut assets);
     view.save(&out);
+    doc.dir = root.join("maps/edge-visual");
+    doc.content_root = Some(root.clone());
+    crate::doc::save(&mut doc).unwrap();
 }
