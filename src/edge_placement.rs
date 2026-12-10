@@ -77,13 +77,28 @@ pub struct SideOptions {
 /// Prepare every piece before changing the document, including all requested sides.
 pub fn place(doc: &mut Document, library: &Library, selection: &[(TileKey, i64)], target: &str, gap: f64, sides: &[SideOptions]) -> Result<Vec<(TileKey, i64)>, &'static str> {
     let fail = || crate::i18n::tr("Select one connected spline chain with valid profiles", "Выберите одну связанную цепочку сплайнов с профилями");
-    let chain = crate::reshape::chain_order(doc, selection).ok_or_else(fail)?;
+    let mut remaining: std::collections::HashMap<i64, TileKey> = selection.iter().map(|(k, id)| (*id, *k)).collect();
+    let mut chains = Vec::new();
+    for (_, first) in selection {
+        if !remaining.contains_key(first) { continue; }
+        let mut todo = vec![*first];
+        let mut component = Vec::new();
+        while let Some(id) = todo.pop() {
+            let Some(key) = remaining.remove(&id) else { continue };
+            let source = doc.spline(key, id).ok_or_else(fail)?;
+            component.push((key, id));
+            todo.extend([source.prev_id, source.next_id].into_iter().filter(|id| remaining.contains_key(id)));
+        }
+        chains.push(crate::reshape::chain_order(doc, &component).ok_or_else(fail)?);
+    }
+    if chains.is_empty() { return Err(fail()); }
     let asset = library.find(target).filter(|a| a.edge_placeable).ok_or_else(fail)?;
     let (lo, hi) = asset.profile_extent.ok_or_else(fail)?;
     let target_extent = Extent { min: lo, max: hi };
     if !gap.is_finite() || gap < 0.0 || sides.is_empty() { return Err(fail()); }
     let mut groups: Vec<Vec<(TileKey, MapSpline)>> = Vec::new();
     for side in sides {
+      for chain in &chains {
         let mut pieces = Vec::new();
         let target_in_chain = target_extent.transformed(side.reverse, side.mirror);
         for (key, id, forward) in &chain {
@@ -118,6 +133,12 @@ pub fn place(doc: &mut Document, library: &Library, selection: &[(TileKey, i64)]
             pieces.push((new_key, piece));
         }
         if side.reverse { pieces.reverse(); }
+        let mut along = 0.0;
+        for (_, piece) in &mut pieces {
+            piece.tex_offset = along;
+            piece.map_chain_offset = Some(along);
+            along += piece.length;
+        }
         for pair in pieces.windows(2) {
             let a = SplineCurve::from_map(&pair[0].1, tile_origin(pair[0].0));
             let b = SplineCurve::from_map(&pair[1].1, tile_origin(pair[1].0));
@@ -127,6 +148,7 @@ pub fn place(doc: &mut Document, library: &Library, selection: &[(TileKey, i64)]
             }
         }
         groups.push(pieces);
+      }
     }
     let mut out = Vec::new();
     for mut pieces in groups {
@@ -165,6 +187,22 @@ mod placement_tests {
         assert!((left.pos[0] - 92.0).abs() < 1e-6);
         assert!((right.pos[0] - 108.0).abs() < 1e-6);
         assert!((right.heading - 180.0).abs() < 1e-6);
+    }
+    #[test]
+    fn each_direction_and_mirror_combination_places_the_correct_edges() {
+        for reverse in [false, true] {
+            for mirror in [false, true] {
+                for right in [false, true] {
+                    let mut doc = flat_map(1);
+                    add_spline(&mut doc, (0, 0), 1, 100.0, 100.0, 0.0, 30.0, 0, 0);
+                    let made = place(&mut doc, &library(), &[((0, 0), 1)], "Splines\\edge.sli", 0.0, &[SideOptions { right, reverse, mirror }]).unwrap();
+                    let p = doc.spline(made[0].0, made[0].1).unwrap();
+                    let expected = match (right, reverse ^ mirror) { (false, false) => 92.0, (false, true) => 95.0, (true, false) => 105.0, (true, true) => 108.0 };
+                    assert!((p.pos[0] - expected).abs() < 1e-6);
+                    assert_eq!(p.mirror, mirror);
+                }
+            }
+        }
     }
     #[test]
     fn failure_on_second_side_leaves_map_untouched() {
