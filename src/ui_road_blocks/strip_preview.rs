@@ -55,7 +55,19 @@ pub(super) fn draw(ui: &mut egui::Ui, s: &RoadSpec, tex: &mut TexCache, top: boo
     let points = || outline.iter().flat_map(|&(a, b)| [a, b]);
     let lo = points().map(|p| p[0]).fold(positions.first().map_or(0.0, |p| p.0), f32::min);
     let hi = points().map(|p| p[0]).fold(positions.last().map_or(1.0, |p| p.1), f32::max);
-    let axis = PreviewAxis::new(rect, s.output_x(lo), s.output_x(hi));
+    let mut axis = PreviewAxis::new(rect, s.output_x(lo), s.output_x(hi));
+    let bottom = rect.bottom() - 24.0;
+    let grade = crate::road_maker::ROAD_H;
+    let low = points().map(|p| p[1]).fold(grade, f32::min);
+    if structural {
+        let high = points().map(|p| p[1])
+            .chain(s.strips.iter().map(|strip| strip.height(s.kerb)))
+            .fold(grade, f32::max);
+        let scale = axis.scale.min((bottom - rect.top() - 22.0) / (high - low).max(0.01));
+        let span = s.output_x(hi).max(0.0) - axis.min_x;
+        axis.left += (axis.scale - scale) * span / 2.0;
+        axis.scale = scale;
+    }
     let scale = axis.scale;
     let x = |m| axis.pixel(s.output_x(m));
     // Each path's x, under the strip it is written for: the value in the `.sli`, signed.
@@ -83,14 +95,9 @@ pub(super) fn draw(ui: &mut egui::Ui, s: &RoadSpec, tex: &mut TexCache, top: boo
     let panel = band.map_or(rect, |band| rect.union(band));
     let panel_painter = ui.painter_at(panel);
     panel_painter.rect_filled(panel, 3.0, Color32::from_rgb(28, 30, 33));
-    let bottom = rect.bottom() - 24.0;
-    let grade = crate::road_maker::ROAD_H;
-    let low = points().map(|p| p[1]).fold(grade, f32::min);
-    let high = points().map(|p| p[1]).chain(s.strips.iter().map(|strip| strip.height(s.kerb))).fold(grade, f32::max);
-    let height_scale = scale.min((bottom - rect.top() - 22.0) / (high - low).max(0.01));
     let side_y = |h: f32| {
         if structural {
-            bottom - 9.0 - (h - low) * height_scale
+            bottom - 9.0 - (h - low) * scale
         } else {
             bottom - 9.0 - ((h - grade) * scale * 4.0).min(18.0)
         }

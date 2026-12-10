@@ -95,8 +95,8 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
                             ui.label(format!("{:.2} m", strip.width()));
                         }
                         Strip::TunnelWall { kind, .. } => {
-                            ui.selectable_value(kind, WallFoot::Ramp, tr("Ramp", "Скос"));
-                            ui.selectable_value(kind, WallFoot::Step, tr("Step", "Ступень"));
+                            ui.selectable_value(kind, WallFoot::Ramp, tr("Tunnel ramp", "Скошенная опора тоннеля"));
+                            ui.selectable_value(kind, WallFoot::Step, tr("Tunnel step", "Ступенчатая опора тоннеля"));
                             ui.label(format!("{:.2} m", strip.width()));
                         }
                         Strip::CentreBarrier { .. } => { ui.label("4.00 m"); }
@@ -205,8 +205,8 @@ pub(super) fn structures_panel(ui: &mut egui::Ui, spec: &mut RoadSpec, textures:
     if let Some(shell) = &mut spec.tunnel {
         ui.indent("tunnel shell", |ui| {
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut shell.mode, TunnelMode::Full, tr("Full", "Полный"));
-                ui.selectable_value(&mut shell.mode, TunnelMode::End, tr("End", "Портал"));
+                ui.selectable_value(&mut shell.mode, TunnelMode::Full, tr("Full tunnel", "Закрытый тоннель"));
+                ui.selectable_value(&mut shell.mode, TunnelMode::End, tr("Tunnel portal", "Портал тоннеля"));
             });
             match shell.mode {
                 TunnelMode::End => dimension(ui, tr("End cap", "Верх портала"), &mut shell.end_cap),
