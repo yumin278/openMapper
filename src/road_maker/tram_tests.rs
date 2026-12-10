@@ -1,14 +1,13 @@
-//! Tram tracks: rails, paths and the matching overhead wire, against `rail_ks.sli`.
+//! Tram tracks: rails, paths and the matching overhead wire, against `rail.sli` and the
+//! `Oberleitung 4,80 SO (5,25)` wire laid on it.
 
 use super::*;
 
-/// `rail_ks.sli` by Jonpol, as it reads in openOMSI. Test data only.
-const RAIL_KS: &str = r#"
+/// `rail.sli` by Jonpol (`ADDON_SimpleStreets +\Rail`), as it reads in openOMSI. Test data only.
+const RAIL: &str = r#"
 profile railroad.bmp: (-2, 0 | u 2.06, v 0.33) -> (-1.8, 0.01 | u 2, v 0.33) -> (-1.275, 0.01 | u 1.87, v 0.33) -> (-0.963, 0.072 | u 1.78, v 0.33) -> (-0.548, 0.072 | u 1.665, v 0.33) -> (-0.312, 0.01 | u 1.6, v 0.33) -> (0.312, 0.01 | u 1.4, v 0.33) -> (0.548, 0.072 | u 1.335, v 0.33) -> (0.963, 0.072 | u 1.22, v 0.33) -> (1.275, 0.01 | u 1.13, v 0.33) -> (1.8, 0.01 | u 1, v 0.33) -> (2, 0 | u 0.94, v 0.33)
 profile rels.bmp: (-0.815, 0.072 | u 1, v 1.5) -> (-0.762, 0.086 | u 0.85, v 1.5) -> (-0.762, 0.17 | u 0.7, v 1.5) -> (-0.788, 0.184 | u 0.6, v 1.5) -> (-0.788, 0.217 | u 0.55, v 1.5) -> (-0.779, 0.226 | u 0.525, v 1.5) -> (-0.727, 0.226 | u 0.5, v 1.5) -> (-0.718, 0.217 | u 0.45, v 1.5) -> (-0.718, 0.184 | u 0.4, v 1.5) -> (-0.744, 0.17 | u 0.3, v 1.5) -> (-0.744, 0.086 | u 0.15, v 1.5) -> (-0.69, 0.072 | u 0, v 1.5)
 profile rels.bmp: (0.69, 0.072 | u 0, v 1.5) -> (0.744, 0.086 | u 0.15, v 1.5) -> (0.744, 0.17 | u 0.3, v 1.5) -> (0.718, 0.184 | u 0.4, v 1.5) -> (0.718, 0.217 | u 0.45, v 1.5) -> (0.727, 0.226 | u 0.5, v 1.5) -> (0.779, 0.226 | u 0.525, v 1.5) -> (0.788, 0.217 | u 0.55, v 1.5) -> (0.788, 0.184 | u 0.6, v 1.5) -> (0.762, 0.17 | u 0.7, v 1.5) -> (0.762, 0.086 | u 0.85, v 1.5) -> (0.815, 0.072 | u 1, v 1.5)
-profile ks.bmp: (0.01, 6.716 | u 1, v 1) -> (-0.01, 6.716 | u 1, v 1) -> (-0.01, 6.736 | u 1, v 1) -> (0.01, 6.736 | u 1, v 1) -> (0.01, 6.716 | u 1, v 1)
-profile ks.bmp: (0.01, 8.716 | u 1, v 1) -> (-0.01, 8.716 | u 1, v 1) -> (-0.01, 8.736 | u 1, v 1) -> (0.01, 8.736 | u 1, v 1) -> (0.01, 8.716 | u 1, v 1)
 path kind 2, x 0, z 0.216, width 0, dir 2
 "#;
 
@@ -21,6 +20,20 @@ struct Parsed {
     paths: Vec<(u8, f32, f32, f32, u8)>,
 }
 
+/// `Oberleitung 4,80 SO (5,25)` laid on `rail.sli` (same centreline), relative to rail.sli's spline.
+const OBERLEITUNG: &str = r#"
+profile Tunnelschwarz.tga: (0.02, 5.25) -> (-0.02, 5.25) -> (-0.02, 5.29) -> (0.02, 5.29) -> (0.02, 5.25)
+profile OL_trans.tga: (1, 5.25) -> (-1, 5.25)
+"#;
+
+/// The wire's chains: texture and (x, y) only.
+fn parse_oberleitung() -> Vec<(String, Vec<[f32; 2]>)> {
+    OBERLEITUNG.lines().filter_map(|line| {
+        let (tex, points) = line.strip_prefix("profile ")?.split_once(": ")?;
+        Some((tex.to_string(), points.split(" -> ").map(|p| <[f32; 2]>::try_from(numbers(p)).unwrap()).collect()))
+    }).collect()
+}
+
 fn numbers(s: &str) -> Vec<f32> {
     s.split(|c: char| c.is_whitespace() || matches!(c, ',' | '(' | ')' | '|'))
         .filter_map(|s| s.parse().ok()).collect()
@@ -28,7 +41,7 @@ fn numbers(s: &str) -> Vec<f32> {
 
 fn parse_reference() -> Parsed {
     let mut parsed = Parsed { chains: Vec::new(), paths: Vec::new() };
-    for line in RAIL_KS.lines() {
+    for line in RAIL.lines() {
         if let Some((tex, points)) = line.strip_prefix("profile ").and_then(|p| p.split_once(": ")) {
             let points = points.split(" -> ").map(|p| <Pt>::try_from(numbers(p)).unwrap()).collect();
             parsed.chains.push((tex.to_string(), points));
@@ -125,7 +138,8 @@ fn spec(name: &str, strips: Vec<Strip>) -> RoadSpec {
         left_hand: Some(false),
         strips,
         roadway_tex: "road.bmp".into(),
-        wire_tex: "ks.bmp".into(),
+        wire_tex: "Tunnelschwarz.tga".into(),
+        wire_pickup_tex: "OL_trans.tga".into(),
         ..Default::default()
     }
 }
@@ -150,7 +164,7 @@ fn written_wire(spec: &RoadSpec, name: &str) -> (Parsed, PathBuf) {
 fn verify(name: &str, spec: RoadSpec, expected_z: f32) {
     let reference = parse_reference();
     let (ref_path, ref_rails) = (reference.paths[0], &reference.chains[1..3]);
-    let ref_wire = &reference.chains[3..5];
+    let ref_wire = parse_oberleitung();
     let reference_origin = (ref_path.1, ref_path.2);
 
     let sli = spec.sli(false);
@@ -164,7 +178,7 @@ fn verify(name: &str, spec: RoadSpec, expected_z: f32) {
     assert!((path.2 - expected_z).abs() <= 0.001, "{name}: path z {} expected {expected_z}\n{all}", path.2);
     let origin = (path.1, path.2);
 
-    assert!(!sli.contains("ks.bmp"), "{name}: the road type draws no wire\n{all}");
+    assert!(!sli.contains("Tunnelschwarz.tga") && !sli.contains("OL_trans.tga"), "{name}: the road type draws no wire\n{all}");
     let rails: Vec<&Chain> = road.chains.iter().filter(|(t, _)| t == "rels.bmp").collect();
     assert_eq!(rails.len(), 2, "{all}");
     for (i, (rail, wanted)) in rails.iter().zip(ref_rails).enumerate() {
@@ -176,9 +190,13 @@ fn verify(name: &str, spec: RoadSpec, expected_z: f32) {
     let all = describe(&format!("{name}: wire"), &wire.chains, &wire.paths);
     assert!(wire.paths.is_empty(), "{all}");
     assert_eq!(wire.chains.len(), 2, "{all}");
-    for (i, (frame, wanted)) in wire.chains.iter().zip(ref_wire).enumerate() {
-        assert_eq!(frame.0, "ks.bmp", "{all}");
-        assert_chain(&format!("{name}: wire frame {i}"), &relative(&wanted.1, reference_origin), &relative(&frame.1, origin), &all);
+    for (i, (chain, (tex, wanted))) in wire.chains.iter().zip(&ref_wire).enumerate() {
+        assert_eq!(&chain.0, tex, "{name}: wire chain {i}\n{all}");
+        let expected: Vec<[f32; 2]> = wanted.iter().map(|p| [p[0] - reference_origin.0, p[1] - reference_origin.1]).collect();
+        let actual: Vec<[f32; 2]> = relative(&chain.1, origin).iter().map(|p| [p[0], p[1]]).collect();
+        let ok = expected.len() == actual.len()
+            && expected.iter().zip(&actual).all(|(e, a)| (e[0] - a[0]).abs() <= 0.001 && (e[1] - a[1]).abs() <= 0.001);
+        assert!(ok, "{name}: wire chain {i} ({tex})\nexpected (relative to the path):\n{expected:#?}\nactual (relative to the path):\n{actual:#?}\n{all}");
     }
 }
 
@@ -260,10 +278,12 @@ fn every_track_path_is_two_way_and_vehicle_paths_follow_their_lane() {
 fn missing_textures_warn_and_never_block() {
     let mut s = spec("blank", vec![lane(Direction::Back, 3.5, None), lane(Direction::Fwd, 3.5, Some(Track::default()))]);
     s.wire_tex = PathBuf::new();
+    s.wire_pickup_tex = PathBuf::new();
     assert!(!s.sli(false).is_empty());
     let warnings = s.warnings();
     assert!(warnings.iter().any(|w| w.contains("rail texture")), "{warnings:?}");
     assert!(warnings.iter().any(|w| w.contains("overhead wire has no texture")), "{warnings:?}");
+    assert!(warnings.iter().any(|w| w.contains("pantograph strip has no texture")), "{warnings:?}");
     let (wire, _) = written_wire(&s, "blank");
     assert_eq!(wire.chains.len(), 2);
     // an empty texture is written as the empty name
@@ -293,11 +313,64 @@ fn a_track_always_writes_a_wire_file_with_the_wire_texture() {
         vec![lane(Direction::Back, 3.5, None), median(2.75, None, None, track()), lane(Direction::Fwd, 3.5, None)],
     ].into_iter().enumerate() {
         let mut s = spec(&format!("always{i}"), strips);
-        s.wire_tex = PathBuf::from("some/where/ks.bmp");
+        s.wire_tex = PathBuf::from("some/where/Tunnelschwarz.tga");
+        s.wire_pickup_tex = PathBuf::from("some/where/OL_trans.tga");
         let (_, path) = written_wire(&s, &format!("always{i}"));
         let text = String::from_utf8_lossy(&std::fs::read(path).unwrap()).into_owned();
-        assert!(text.contains("[texture]\r\nks.bmp\r\n"), "{text}");
+        assert!(text.contains("[texture]\r\nTunnelschwarz.tga\r\n"), "{text}");
+        assert!(text.contains("[texture]\r\nOL_trans.tga\r\n"), "{text}");
     }
+}
+
+#[test]
+fn the_pantograph_strip_is_drawn_with_alpha() {
+    let s = spec("alpha", vec![lane(Direction::Back, 3.5, None), lane(Direction::Fwd, 3.5, track())]);
+    let (_, path) = written_wire(&s, "alpha");
+    let text = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
+    assert!(text.contains("[texture]\r\nOL_trans.tga\r\n[matl_alpha]\r\n1\r\n"), "{text}");
+    let def = omsi_scenery::sli::Spline::load(&path).unwrap();
+    let textures: Vec<_> = def.textures.iter().map(|t| (t.file.as_str(), t.alpha)).collect();
+    assert_eq!(textures, vec![("Tunnelschwarz.tga", 0), ("OL_trans.tga", 1)], "{text}");
+}
+
+fn tunnel(spec: RoadSpec, mode: TunnelMode, ceiling: f32, lamp: Option<Lamp>) -> RoadSpec {
+    RoadSpec { tunnel: Some(TunnelShell { mode, ceiling, lamp, ..Default::default() }), ..spec }
+}
+
+fn checked(spec: &RoadSpec) -> Vec<String> {
+    assert_eq!(spec.validate(), Ok(()));
+    assert!(!spec.sli(false).is_empty());
+    spec.warnings()
+}
+
+#[test]
+fn a_tunnel_ceiling_below_the_wire_warns() {
+    let road = spec("tunnel", vec![lane(Direction::Back, 3.5, None), lane(Direction::Fwd, 3.5, track())]);
+    let low = checked(&tunnel(road.clone(), TunnelMode::Full, 5.1, None));
+    let ceiling: Vec<_> = low.iter().filter(|w| w.contains("above the tunnel ceiling")).collect();
+    assert_eq!(ceiling.len(), 1, "{low:?}");
+    assert!(ceiling[0].contains("5.174"), "{low:?}");
+    let high = checked(&tunnel(road.clone(), TunnelMode::Full, 5.2, None));
+    assert!(!high.iter().any(|w| w.contains("above the tunnel ceiling")), "{high:?}");
+    let portal = checked(&tunnel(road, TunnelMode::End, 5.1, Some(Lamp::default())));
+    assert!(!portal.iter().any(|w| w.contains("above the tunnel ceiling") || w.contains("tunnel lamp")), "{portal:?}");
+}
+
+#[test]
+fn a_tunnel_lamp_over_a_track_warns_once() {
+    let middle = spec("lamp", vec![lane(Direction::Back, 3.5, None), median(3.0, None, None, track()), lane(Direction::Fwd, 3.5, None)]);
+    let warnings = checked(&tunnel(middle, TunnelMode::Full, 5.2, Some(Lamp::default())));
+    assert_eq!(warnings.iter().filter(|w| w.contains("tunnel lamp")).count(), 1, "{warnings:?}");
+    let side = spec("lamp-side", vec![lane(Direction::Back, 3.5, None), median(3.0, None, None, None), lane(Direction::Fwd, 3.5, track())]);
+    let warnings = checked(&tunnel(side.clone(), TunnelMode::Full, 5.2, Some(Lamp::default())));
+    assert!(!warnings.iter().any(|w| w.contains("tunnel lamp")), "{warnings:?}");
+    // (two tracks under a low ceiling: one warning each kind)
+    let both = spec("lamp-both", vec![lane(Direction::Back, 3.5, track()), median(3.0, None, None, track()), lane(Direction::Fwd, 3.5, track())]);
+    let warnings = checked(&tunnel(both, TunnelMode::Full, 5.0, Some(Lamp::default())));
+    assert_eq!(warnings.iter().filter(|w| w.contains("tunnel lamp")).count(), 1, "{warnings:?}");
+    assert_eq!(warnings.iter().filter(|w| w.contains("above the tunnel ceiling")).count(), 1, "{warnings:?}");
+    let portal = checked(&tunnel(side, TunnelMode::End, 4.0, Some(Lamp::default())));
+    assert!(!portal.iter().any(|w| w.contains("tunnel lamp")), "{portal:?}");
 }
 
 #[test]
@@ -343,9 +416,9 @@ fn the_wire_file_is_not_mistaken_for_a_trolleybus_wire() {
 
 #[test]
 fn a_road_without_tracks_keeps_its_json_and_sli_as_they_were() {
-    let plain = RoadSpec { wire_tex: PathBuf::new(), strips: vec![lane(Direction::Back, 3.5, None), median(2.0, None, None, None), lane(Direction::Fwd, 3.5, None)], ..spec("plain", Vec::new()) };
+    let plain = RoadSpec { wire_tex: PathBuf::new(), wire_pickup_tex: PathBuf::new(), strips: vec![lane(Direction::Back, 3.5, None), median(2.0, None, None, None), lane(Direction::Fwd, 3.5, None)], ..spec("plain", Vec::new()) };
     let json = serde_json::to_string(&plain).unwrap();
-    assert!(!json.contains("track") && !json.contains("wire_tex"), "{json}");
+    assert!(!json.contains("track") && !json.contains("wire_tex") && !json.contains("wire_pickup_tex"), "{json}");
     let back: RoadSpec = serde_json::from_str(&json).unwrap();
     assert_eq!(back.strips, plain.strips);
     // no wire file for a road without tracks

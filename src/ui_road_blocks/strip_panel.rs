@@ -123,7 +123,7 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
                 if let Strip::Lane { track, .. } | Strip::Median { track, .. } = strip {
                     let mut on = track.is_some();
                     if ui.checkbox(&mut on, tr("Tram track", "Путь трамвая")).changed() {
-                        set_track(track, &mut s.wire_tex, on, had_track, textures);
+                        set_track(track, &mut s.wire_tex, &mut s.wire_pickup_tex, on, had_track, textures);
                     }
                     if let Some(track) = track {
                         texture_picker(ui, tr("Rail texture", "Текстура рельсов"), &mut track.rail_tex, textures,
@@ -190,16 +190,22 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
 }
 
 /// Tick or clear a strip's tram track. A new track starts with the stock rail picture, and the
-/// first track of the road type also the stock wire picture, when the road type has none;
+/// first track of the road type also the stock wire pictures (`Tunnelschwarz.tga` for the
+/// contact wire, `OL_trans.tga` for the pantograph strip), where the road type has none;
 /// pictures already chosen are never replaced, and none installed leaves them empty.
-pub(super) fn set_track(track: &mut Option<Track>, wire_tex: &mut PathBuf, on: bool, had_track: bool, textures: &[PathBuf]) {
+pub(super) fn set_track(track: &mut Option<Track>, wire_tex: &mut PathBuf, wire_pickup_tex: &mut PathBuf, on: bool, had_track: bool, textures: &[PathBuf]) {
     if !on {
         *track = None;
         return;
     }
     *track = Some(Track { rail_tex: named_texture(textures, "rels.bmp") });
-    if !had_track && wire_tex.as_os_str().is_empty() {
-        *wire_tex = named_texture(textures, "ks.bmp");
+    if !had_track {
+        if wire_tex.as_os_str().is_empty() {
+            *wire_tex = named_texture(textures, "Tunnelschwarz.tga");
+        }
+        if wire_pickup_tex.as_os_str().is_empty() {
+            *wire_pickup_tex = named_texture(textures, "OL_trans.tga");
+        }
     }
 }
 
@@ -224,6 +230,8 @@ pub(super) fn structures_panel(ui: &mut egui::Ui, spec: &mut RoadSpec, textures:
     }
     if spec.strips.iter().any(|strip| strip.track().is_some()) {
         texture_picker(ui, tr("Wire texture", "Текстура провода"), &mut spec.wire_tex, textures,
+            tr("No texture", "Без текстуры"));
+        texture_picker(ui, tr("Pantograph strip texture", "Текстура полосы токоприёмника"), &mut spec.wire_pickup_tex, textures,
             tr("No texture", "Без текстуры"));
     }
     toggle(ui, tr("Tunnel shell", "Оболочка тоннеля"), &mut spec.tunnel, || TunnelShell {

@@ -5771,7 +5771,7 @@ Wall foot run	牆腳水平距離
 Wall foot rise	牆腳上升高度
 Wall foot texture	牆腳貼圖
 Rail texture	路軌貼圖
-Wire texture	電纜貼圖
+Wire texture	接觸線貼圖
 Name from layout	依結構命名
 No texture (first texture)	無貼圖（使用第一張貼圖）
 Contains a tram track	包含電車路軌
@@ -5781,3 +5781,7 @@ Bookmark this colour	加入書籤
 Already bookmarked	已在書籤中
 Bookmarks are available with a map open	開啟地圖後可使用書籤
 road_palette.json cannot be read: {}	road_palette.json 無法讀取：{}
+The overhead wire's pantograph strip has no texture	架空線的集電弓偵測帶沒有貼圖
+The overhead wire is above the tunnel ceiling: raise it to at least {:.3}	架空線高於隧道天花板：天花板至少要 {:.3}
+The tunnel lamp hangs into the overhead wire above a track	隧道燈具懸入軌道上方的架空線
+Pantograph strip texture	集電弓偵測帶貼圖

@@ -286,10 +286,14 @@ pub struct RoadSpec {
     pub deck: Option<Deck>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tunnel: Option<TunnelShell>,
-    /// Texture of the overhead wire file (`<name>_wire.sli`) written beside a road type that
-    /// has a tram track. Whether the wire is laid is decided on the map (Overhead wire).
+    /// Texture of the contact wire itself, in the overhead wire file (`<name>_wire.sli`) written
+    /// beside a road type that has a tram track. Whether the wire is laid is decided on the map
+    /// (Overhead wire).
     #[serde(default, skip_serializing_if = "wire_tex_is_empty")]
     pub wire_tex: PathBuf,
+    /// Texture of the overhead wire file's pantograph strip (drawn with `[matl_alpha] 1`).
+    #[serde(default, skip_serializing_if = "wire_tex_is_empty")]
+    pub wire_pickup_tex: PathBuf,
     #[serde(default, skip_serializing_if = "is_false")]
     pub season_textures: bool,
     /// Derived at export; never trusted from an edited sidecar.
@@ -341,7 +345,7 @@ pub struct RoadSpec {
 
 impl Default for RoadSpec {
     fn default() -> Self {
-        RoadSpec { imported_sli: false, x_offset: 0.0, source_x_origin: 0.0, source_height_profile: Vec::new(), bay_paths: Vec::new(), bus_paths: Vec::new(), advanced: false, mode_error: None, strips: Vec::new(), deck: None, tunnel: None, wire_tex: PathBuf::new(), season_textures: false, left_hand: None, name: String::new(), lanes_fwd: 1, lanes_back: 1, lane_width: 3.5, median: 0.0, median_raised: false, footway: 3.0, footway_right: None, kerb: 0.15, pocket: 0.0, roadway_tex: PathBuf::new(), footway_tex: PathBuf::new(), footway_right_tex: PathBuf::new(), median_tex: PathBuf::new(), marked: false, markings: Vec::new(), hand: None }
+        RoadSpec { imported_sli: false, x_offset: 0.0, source_x_origin: 0.0, source_height_profile: Vec::new(), bay_paths: Vec::new(), bus_paths: Vec::new(), advanced: false, mode_error: None, strips: Vec::new(), deck: None, tunnel: None, wire_tex: PathBuf::new(), wire_pickup_tex: PathBuf::new(), season_textures: false, left_hand: None, name: String::new(), lanes_fwd: 1, lanes_back: 1, lane_width: 3.5, median: 0.0, median_raised: false, footway: 3.0, footway_right: None, kerb: 0.15, pocket: 0.0, roadway_tex: PathBuf::new(), footway_tex: PathBuf::new(), footway_right_tex: PathBuf::new(), median_tex: PathBuf::new(), marked: false, markings: Vec::new(), hand: None }
     }
 }
 
@@ -1064,7 +1068,7 @@ impl RoadSpec {
             .flat_map(|shell| [&shell.foot_tex, &shell.wall_tex, &shell.ceiling_tex, &shell.lamp_tex]);
         let deck_texture = self.deck.iter().map(|deck| &deck.tex);
         let track_textures = self.strips.iter().filter_map(Strip::track).map(|t| &t.rail_tex);
-        let wire_texture = std::iter::once(&self.wire_tex);
+        let wire_texture = [&self.wire_tex, &self.wire_pickup_tex];
         for t in [&self.roadway_tex, &self.footway_tex, &self.footway_right_tex, &self.median_tex]
             .into_iter().chain(strip_textures).chain(shell_textures).chain(deck_texture).chain(track_textures).chain(wire_texture).filter(|t| t.is_file())
         {
