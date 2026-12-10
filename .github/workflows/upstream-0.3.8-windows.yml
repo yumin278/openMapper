@@ -49,7 +49,7 @@ jobs:
 
       - name: Structured conflict report tests
         if: github.ref_name == 'feature/structured-conflict-report'
-        run: cargo test --release --locked ui_timetable:: -- --nocapture
+        run: 'cargo test --release --locked ui_timetable:: -- --nocapture'
 
       - name: Build portable Windows x64 ZIP
         shell: pwsh
