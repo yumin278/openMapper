@@ -67,6 +67,47 @@ use glam::DVec2;
 use omsi_geometry::SplineCurve;
 use omsi_map::MapSpline;
 
+/// Check the whole centreline, including a short excursion across a tile corner.
+/// Bounds are exact for each line or arc interval; ambiguous small intervals are
+/// rejected conservatively instead of silently accepting a missing tile.
+fn stays_on_map(doc: &Document, curve: &SplineCurve) -> bool {
+    let mut pending = vec![(0.0, curve.length)];
+    while let Some((a, b)) = pending.pop() {
+        let p = curve.point_at(a).truncate();
+        let q = curve.point_at(b).truncate();
+        let (mut lo, mut hi) = (p.min(q), p.max(q));
+        if curve.radius != 0.0 {
+            let ha = curve.heading_at(a);
+            let hb = curve.heading_at(b);
+            let (hmin, hmax) = (ha.min(hb), ha.max(hb));
+            let first = (hmin / 90.0).ceil() as i64;
+            let last = (hmax / 90.0).floor() as i64;
+            // A full turn is split before finding extrema, avoiding huge loops.
+            if last.saturating_sub(first) > 4 {
+                let middle = (a + b) / 2.0;
+                pending.extend([(a, middle), (middle, b)]);
+                continue;
+            }
+            for k in first..=last {
+                let at = a + (k as f64 * 90.0 - ha).to_radians() * curve.radius;
+                if at >= a && at <= b {
+                    let p = curve.point_at(at).truncate();
+                    lo = lo.min(p);
+                    hi = hi.max(p);
+                }
+            }
+        }
+        let low = tile_of(lo);
+        let high = tile_of(hi);
+        let all_present = (low.0..=high.0).all(|x| (low.1..=high.1).all(|y| doc.tiles.contains_key(&(x, y))));
+        if all_present { continue; }
+        if b - a <= 0.01 { return false; }
+        let middle = (a + b) / 2.0;
+        pending.extend([(a, middle), (middle, b)]);
+    }
+    true
+}
+
 #[derive(Clone, Copy)]
 pub struct SideOptions {
     pub right: bool,
@@ -114,6 +155,7 @@ pub fn place(doc: &mut Document, library: &Library, selection: &[(TileKey, i64)]
     if chains.is_empty() { return Err(fail()); }
     let asset = library.find(target).filter(|a| a.edge_placeable).ok_or_else(fail)?;
     let (lo, hi) = asset.profile_extent.ok_or_else(fail)?;
+    if !lo.is_finite() || !hi.is_finite() || lo > hi { return Err(fail()); }
     let target_extent = Extent { min: lo, max: hi };
     if !gap.is_finite() || gap < 0.0 || sides.is_empty() { return Err(fail()); }
     let mut groups: Vec<(Vec<(TileKey, MapSpline)>, bool)> = Vec::new();
@@ -124,6 +166,7 @@ pub fn place(doc: &mut Document, library: &Library, selection: &[(TileKey, i64)]
         for (key, id, forward) in chain {
             let source = doc.spline(*key, *id).ok_or_else(fail)?;
             let (lo, hi) = library.find(&source.file).and_then(|a| a.profile_extent).ok_or_else(fail)?;
+            if !lo.is_finite() || !hi.is_finite() || lo > hi || !source.heading.is_finite() || !source.radius.is_finite() || !source.length.is_finite() || source.pos.iter().any(|v| !v.is_finite()) || !source.grad_start.is_finite() || !source.grad_end.is_finite() { return Err(fail()); }
             let source_extent = Extent { min: lo, max: hi }.transformed(!forward, source.mirror);
             let (left, right) = source_extent.offsets(target_in_chain, gap);
             let off = if side.right { right } else { left } * if *forward { 1.0 } else { -1.0 };
@@ -145,11 +188,7 @@ pub fn place(doc: &mut Document, library: &Library, selection: &[(TileKey, i64)]
             piece.pos[0] = world.x - tile_origin(new_key).x;
             piece.pos[1] = world.y - tile_origin(new_key).y;
             let curve = SplineCurve::from_map(&piece, tile_origin(new_key));
-            let steps = (length / 10.0).ceil().max(1.0) as usize;
-            for i in 0..=steps {
-                let p = curve.point_at(length * i as f64 / steps as f64);
-                if !doc.tiles.contains_key(&tile_of(p.truncate())) { return Err(crate::i18n::tr("Edge placement leaves the map; add tiles first", "Укладка выходит за карту; сначала добавьте тайлы")); }
-            }
+            if !stays_on_map(doc, &curve) { return Err(crate::i18n::tr("Edge placement leaves the map; add tiles first", "Укладка выходит за карту; сначала добавьте тайлы")); }
             pieces.push((new_key, piece));
         }
         if side.reverse { pieces.reverse(); }
@@ -346,5 +385,15 @@ mod placement_tests {
         assert!((result.pos[0] - 105.0).abs() < 1e-6);
         assert_eq!((result.grad_start, result.grad_end, result.delta_h), (-4.0, -2.0, Some(-1.0)));
         assert!((result.pos[2] - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_short_excursion_into_a_missing_tile_is_rejected_atomically() {
+        let mut doc = flat_map(1);
+        add_spline(&mut doc, (0, 0), 1, 100.0, 44.99, 0.0, std::f64::consts::TAU * 50.0, 0, 0);
+        doc.tiles.get_mut(&(0, 0)).unwrap().tile.splines[0].radius = 50.0;
+        let before = doc.tiles[&(0, 0)].tile.splines.len();
+        assert!(place(&mut doc, &library(), &[((0, 0), 1)], "Splines\\edge.sli", 0.0, &[SideOptions {right:true,reverse:false,mirror:false}]).is_err());
+        assert_eq!(doc.tiles[&(0, 0)].tile.splines.len(), before);
     }
 }
