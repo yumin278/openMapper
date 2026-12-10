@@ -328,4 +328,23 @@ mod placement_tests {
         let result = doc.spline(made[0].0, made[0].1).unwrap();
         assert_eq!((result.prev_id, result.next_id), (result.id, result.id));
     }
+
+    #[test]
+    fn mirrored_asymmetric_source_and_reversed_slope_use_actual_geometry() {
+        let mut doc = flat_map(1);
+        add_spline(&mut doc, (0, 0), 1, 100.0, 100.0, 0.0, 30.0, 0, 0);
+        let s = &mut doc.tiles.get_mut(&(0, 0)).unwrap().tile.splines[0];
+        s.mirror = true;
+        s.grad_start = 2.0;
+        s.grad_end = 4.0;
+        s.is_h = true;
+        s.delta_h = Some(1.0);
+        let mut lib = library();
+        lib.assets[0].profile_extent = Some((-2.0, 5.0));
+        let made = place(&mut doc, &lib, &[((0, 0), 1)], "Splines\\edge.sli", 0.0, &[SideOptions {right:true,reverse:true,mirror:false}]).unwrap();
+        let result = doc.spline(made[0].0, made[0].1).unwrap();
+        assert!((result.pos[0] - 105.0).abs() < 1e-6);
+        assert_eq!((result.grad_start, result.grad_end, result.delta_h), (-4.0, -2.0, Some(-1.0)));
+        assert!((result.pos[2] - 1.0).abs() < 1e-6);
+    }
 }
