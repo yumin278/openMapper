@@ -127,6 +127,7 @@ pub enum Kind {
     HeavyTile,
     LinkLost,
     HeadUnlinked,
+    HeadLightMissing,
     DepotFile,
     RowBeforeSpline,
     LanesNowhere,
@@ -169,6 +170,7 @@ impl Kind {
             Kind::HeavyTile => tr("Tiles with very many objects", "Тайлы с очень большим числом объектов"),
             Kind::LinkLost => tr("Objects linked to one that is gone", "Объекты, связанные с исчезнувшим"),
             Kind::HeadUnlinked => tr("Signal heads linked to no crossing", "Светофоры без перекрёстка"),
+            Kind::HeadLightMissing => tr("Signal heads showing a light their crossing does not have", "Светофоры, показывающие сигнал, которого нет у их перекрёстка"),
             Kind::DepotFile => tr("Depot files (destinations)", "Файлы депо (конечные)"),
             Kind::RowBeforeSpline => tr("Rows the game does not show", "Ряды, которые игра не показывает"),
             Kind::LanesNowhere => tr("Junction lanes leading nowhere", "Полосы перекрёстков, ведущие в никуда"),
@@ -207,6 +209,7 @@ impl Kind {
             Kind::LampsDark => tr("Street lamps stand on a tile the game does not light from its lamps ([variable_terrainlightmap] is off): at night the ground under them stays dark (unless the tile's light map file was made by OMSI 2's editor). \"Fix\" turns it on, as on nearly every tile of the stock maps.", "Фонари стоят на тайле, который игра не освещает от фонарей ([variable_terrainlightmap] выключен): ночью земля под ними тёмная (если файл карты освещения не сделан редактором OMSI 2). «Исправить» включит его, как почти на всех тайлах стоковых карт."),
             Kind::LinkLost => tr("An object takes its state ([varparent]) from an object no longer on the map: a signal head stays dark, a display blank. Link it to another in its properties (Linked objects), or \"Fix\" forgets the link.", "Объект берёт состояние ([varparent]) от объекта, которого больше нет на карте: светофор не горит, табло пустое. Свяжите его с другим в свойствах («Связанные объекты») или «Исправить» уберёт связь."),
             Kind::HeadUnlinked => tr("A traffic light's signal head takes its light from a crossing's program ([varparent]); this one is linked to none while others like it are, so it stays dark in the game. Select it and link it in its properties (Linked objects).", "Головка светофора берёт сигнал из программы перекрёстка ([varparent]); эта ни с чем не связана, хотя такие же связаны, и в игре она не горит. Выберите её и свяжите в свойствах («Связанные объекты»)."),
+            Kind::HeadLightMissing => tr("A signal head shows the light of its crossing's program whose number it keeps; this number is past the program's last light, so in openOMSI the head stays green. Select it and choose its light again in its properties (Linked objects).", "Светофор показывает сигнал программы своего перекрёстка с тем номером, который хранит; этот номер больше последнего сигнала программы, поэтому в openOMSI головка остаётся зелёной. Выберите её и снова укажите сигнал в свойствах («Связанные объекты»)."),
             Kind::DepotFile => tr("A depot file (.hof) gives the buses their destinations, the stop names on their displays and the routes their IBIS knows. Without one the signs stay empty and the IBIS knows no line. \"Fix\" makes it from the map's lines, or adds what the lines need to the map's own (Map > Depot files to see and change it).", "Файл депо (.hof) даёт автобусам конечные, имена остановок на табло и маршруты, которые знает IBIS. Без него указатели пусты, а IBIS не знает ни одной линии. «Исправить» создаст его по линиям карты или добавит в собственный файл карты то, чего не хватает линиям (Карта > Файлы депо, чтобы посмотреть и изменить)."),
             Kind::RowBeforeSpline => tr("A row of objects along a road (lamps, posts, parking bays) starts before the road it is laid on: its distance counts from the start of the road's chain, and this one is smaller than the length of the chain before its road. OMSI 2 and openOMSI show none of it, and neither does the editor. Lay the row again, or give it a larger start in its properties.", "Ряд объектов вдоль дороги (фонари, столбики, парковочные места) начинается раньше дороги, на которой лежит: его расстояние считается от начала цепочки дороги, а здесь оно меньше длины цепочки до этой дороги. OMSI 2 и openOMSI не показывают его совсем, редактор тоже. Положите ряд заново или увеличьте его начало в свойствах."),
             Kind::LanesNowhere => tr("The lanes through one of openMapper's junctions are chosen by hand, and a lane coming in leads on to no lane going out: the traffic on it stops dead at the junction. Select the junction and join the lane to a lane going out under \"Lanes through the junction\", or reset them to automatic.", "Полосы через перекрёсток openMapper выбраны вручную, и полоса въезда не ведёт ни к одной полосе выезда: движение по ней встаёт на перекрёстке. Выделите перекрёсток и соедините полосу с полосой выезда в разделе «Полосы через перекрёсток» или сбросьте их на автоматически."),
@@ -241,6 +244,9 @@ struct Snapshot {
     parents: HashSet<i64>,
     /// Objects that take their state from another (`[varparent]`): its IDCode.
     var_links: Vec<(TileKey, i64, DVec2, i64)>,
+    /// The same objects with their file and the number of the light they show (their first
+    /// label, 0 when it is not one): tile, IDCode, place, file, `[varparent]`, light.
+    var_lights: Vec<(TileKey, i64, DVec2, String, i64, usize)>,
     /// Every object's IDCode, the chrono scenarios' too.
     object_ids: HashSet<i64>,
     /// The map for the timetable's and the rails' checks (routes are found on it).
@@ -368,6 +374,16 @@ fn snapshot(doc: &Document, lib: &Library) -> Snapshot {
                 .chain(&t.tile.attach_objects)
                 .filter_map(move |o| o.var_parent.map(|p| (*k, o.id, org + DVec2::new(o.pos[0], o.pos[1]), p)))
                 .chain(t.tile.spline_attachments.iter().filter_map(move |a| a.var_parent.map(|p| (*k, a.id, org, p))))
+        }).collect(),
+        var_lights: doc.tiles.iter().flat_map(|(k, t)| {
+            let org = tile_origin(*k);
+            let light = |first: Option<&String>| first.and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(0);
+            t.tile
+                .objects
+                .iter()
+                .chain(&t.tile.attach_objects)
+                .filter_map(move |o| o.var_parent.map(|p| (*k, o.id, org + DVec2::new(o.pos[0], o.pos[1]), o.file.clone(), p, light(o.extra.first()))))
+                .chain(t.tile.spline_attachments.iter().filter_map(move |a| a.var_parent.map(|p| (*k, a.id, org, a.file.clone(), p, light(a.strings.first())))))
         }).collect(),
         object_ids: doc.tiles.values().flat_map(|t| t.tile.objects.iter().chain(&t.tile.attach_objects).map(|o| o.id).chain(t.tile.spline_attachments.iter().map(|a| a.id)).chain(t.chrono.iter().flat_map(|c| c.objects.iter().chain(&c.attach_objects).map(|o| o.id)))).collect(),
         stops: doc.tiles.iter().flat_map(|(k, t)| t.tile.objects.iter().filter(|o| o.flag == 7 && o.extra.len() >= 4).map(move |o| (*k, crate::stops::Found { id: o.id, name: o.extra[0].clone(), at: tile_origin(*k) + DVec2::new(o.pos[0], o.pos[1]) }))).collect(),
@@ -791,6 +807,21 @@ fn run(s: Snapshot, roots: Vec<PathBuf>) -> Vec<Issue> {
     let linked_kinds: HashSet<String> = s.objects.iter().filter(|o| linked.contains(&o.id)).map(|o| o.file.to_lowercase()).collect();
     for o in s.objects.iter().filter(|o| !o.attached && !linked.contains(&o.id) && linked_kinds.contains(&o.file.to_lowercase()) && s.kinds.get(&o.file.to_lowercase()).map(|k| k.light_head).unwrap_or(false)) {
         out.push(issue(Severity::Info, Kind::HeadUnlinked, short(&o.file), format!("IDCode {}", o.id), Some(o.world), Some(Sel::Object(o.tile, o.id)), None));
+    }
+    // signal heads showing a light their crossing's program does not have (the game shows
+    // green for it): the program is the parent's .sco, read once
+    {
+        let mut programs: HashMap<String, Option<usize>> = HashMap::new();
+        for (k, id, at, file, parent, light) in &s.var_lights {
+            if !s.kinds.get(&file.to_lowercase()).map(|k| k.light_head).unwrap_or(false) {
+                continue;
+            }
+            let Some(parent_file) = s.objects.iter().find(|o| o.id == *parent).map(|o| o.file.clone()) else { continue };
+            let count = *programs.entry(parent_file.to_lowercase()).or_insert_with(|| find_file(&parent_file, &roots).and_then(|p| omsi_scenery::SceneryObject::load(&p).ok()).map(|o| o.traffic_lights.len()));
+            if let Some(count) = count.filter(|c| *c > 0 && light >= c) {
+                out.push(issue(Severity::Warning, Kind::HeadLightMissing, short(file), format!("IDCode {} light {} / {}", id, light, count), Some(*at), Some(Sel::Object(*k, *id)), None));
+            }
+        }
     }
     // objects taking their state from one that is gone
     for (k, id, at, p) in s.var_links.iter().filter(|l| !s.object_ids.contains(&l.3)) {
@@ -1512,7 +1543,7 @@ mod tests {
     fn snap(splines: Vec<SplineRec>) -> Snapshot {
         let mut kinds = HashMap::new();
         kinds.insert("splines\\road.sli".to_string(), KindRec { cat: Category::Roads, half_width: 4.0, bus_stop: false, lanes: true, abs_height: false, lamp: false, light_head: false });
-        Snapshot { objects: Vec::new(), splines, chrono_lanes: Vec::new(), kinds, entries: Vec::new(), next_id: 100, listed_missing: Vec::new(), no_terrain: Vec::new(), unlit: HashSet::new(), ground: Vec::new(), map_dir: PathBuf::new(), tiles: HashSet::new(), parents: HashSet::new(), var_links: Vec::new(), object_ids: HashSet::new(), tt_doc: None, rail: false, stops: Vec::new(), refused_rows: Vec::new(), parking: Default::default() }
+        Snapshot { objects: Vec::new(), splines, chrono_lanes: Vec::new(), kinds, entries: Vec::new(), next_id: 100, listed_missing: Vec::new(), no_terrain: Vec::new(), unlit: HashSet::new(), ground: Vec::new(), map_dir: PathBuf::new(), tiles: HashSet::new(), parents: HashSet::new(), var_links: Vec::new(), var_lights: Vec::new(), object_ids: HashSet::new(), tt_doc: None, rail: false, stops: Vec::new(), refused_rows: Vec::new(), parking: Default::default() }
     }
 
     #[test]
@@ -1742,6 +1773,31 @@ mod tests {
         s.var_links = vec![((0, 0), 1, DVec2::ZERO, 9)];
         let heads: Vec<_> = run(s, Vec::new()).into_iter().filter(|i| i.kind == Kind::HeadUnlinked).map(|i| i.sel).collect();
         assert_eq!(heads, [Some(Sel::Object((0, 0), 2))]);
+    }
+
+    /// Heads showing the light of their crossing by its number: the one whose number is past
+    /// the crossing's last light is named (the game shows it green), the others and a
+    /// `[varparent]` that is not a signal head (a stop's display) are not.
+    #[test]
+    fn a_head_light_past_the_crossings_program_is_named() {
+        let dir = std::env::temp_dir().join(format!("openmapper-head-light-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Sceneryobjects")).unwrap();
+        std::fs::write(dir.join("Sceneryobjects").join("cross.sco"), "[traffic_light]\nBRT\n[phase]\n0\n10\n\n[traffic_light]\nSide\n[phase]\n6\n10\n").unwrap();
+        let mut s = snap(Vec::new());
+        let k = |head| KindRec { cat: Category::Objects, half_width: 0.0, bus_stop: false, lanes: false, abs_height: false, lamp: false, light_head: head };
+        s.kinds.insert("head.sco".into(), k(true));
+        s.kinds.insert("display.sco".into(), k(false));
+        let o = |id: i64, f: &str| ObjRec { file: f.into(), tile: (0, 0), id, world: DVec2::ZERO, rot: [0.0; 3], local: [0.0; 2], attached: false };
+        s.objects = vec![o(9, "Sceneryobjects\\cross.sco"), o(1, "Head.sco"), o(2, "Head.sco"), o(3, "Head.sco"), o(4, "display.sco")];
+        s.object_ids = [1, 2, 3, 4, 9].into_iter().collect();
+        let link = |id: i64, f: &str, light: usize| ((0, 0), id, DVec2::ZERO, f.to_string(), 9, light);
+        s.var_lights = vec![link(1, "Head.sco", 0), link(2, "Head.sco", 1), link(3, "Head.sco", 2), link(4, "display.sco", 5)];
+        let found: Vec<_> = run(s, vec![dir.clone()]).into_iter().filter(|i| i.kind == Kind::HeadLightMissing).collect();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(found.iter().map(|i| i.sel).collect::<Vec<_>>(), [Some(Sel::Object((0, 0), 3))]);
+        assert_eq!(found[0].severity, Severity::Warning);
+        assert!(found[0].detail.contains("light 2 / 2"), "{}", found[0].detail);
     }
 
     #[test]

@@ -5713,11 +5713,8 @@ Crossing from AI path splines…	由 AI 路徑曲線建立路口…
 Template	範本
 built-in	內建
 Load template	載入範本
-Replace this crossing's lights, cycle, stops and jumps by the template's (Ctrl+Z takes it back)	以範本取代此路口的燈組、週期、停止點和跳轉（Ctrl+Z 可還原）
 Loaded	已載入
-dropped	已移除
 path lights	條路徑的燈組
-signal heads	個燈頭
 Delete this template file	刪除此範本檔案
 Deleted	已刪除
 Template name	範本名稱
@@ -5734,3 +5731,10 @@ The spline types are still loading, try again in a moment	曲線類型還在載�
 not an AI path spline	不是 AI 路徑曲線
 The crossing was not made	路口未建立
 The map has no tile where the crossing would stand	路口所在位置在地圖上沒有圖塊
+Replace this crossing's lights, cycle, stops and jumps by the template's; every path's light and the signal head positions are cleared to be set again (Ctrl+Z takes it back)	以範本的燈組、週期、停止點和跳轉取代此路口的內容；每條路徑的燈組和燈頭位置會被清空，需要重新設定（Ctrl+Z 可還原）
+cleared	已清空
+signal head positions	個燈頭位置
+{n} signal heads on the map take their light from this crossing: set their light again in their properties (Linked objects)	地圖上有 {n} 個燈頭從此路口取得燈號：請在它們的屬性（連結物件）中重新選擇燈組
+no such light: shows green in the game	沒有此燈組：在遊戲中顯示綠燈
+Signal heads showing a light their crossing does not have	顯示路口沒有的燈組的燈頭
+A signal head shows the light of its crossing's program whose number it keeps; this number is past the program's last light, so in openOMSI the head stays green. Select it and choose its light again in its properties (Linked objects).	燈頭會顯示其路口燈號程式中與它所記序號對應的燈組；此序號超出程式的最後一個燈組，所以在 openOMSI 中燈頭會一直亮綠燈。請選取它，並在屬性（連結物件）中重新選擇燈組。

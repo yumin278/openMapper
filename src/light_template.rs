@@ -223,17 +223,19 @@ pub fn describe(lights: &[TrafficLight], cycle: Option<f32>, stops: &[[f32; 3]],
     out
 }
 
-/// What a load dropped, for the message and the log.
+/// What a load cleared, for the message and the log.
 #[derive(Debug, Default, PartialEq)]
 pub struct Dropped {
-    /// (path index, the light it named).
+    /// Each path that had a light: (path index, the light it named).
     pub paths: Vec<(usize, i32)>,
-    /// The signal heads removed: (index, light).
+    /// Each signal head position removed: (index, the light it showed).
     pub signals: Vec<(usize, usize)>,
 }
 
 /// Replace the crossing's light program by the template: lights, cycle, stops and jumps.
-/// The paths and the signal heads that name a light the template does not have lose it.
+/// What named a light by its number is cleared, whatever the number: the template's lights
+/// may be other lights in another order, so every path's light and every signal head position
+/// is set again.
 pub fn apply(crossing: &mut Crossing, t: &Template, origin: &Origin) -> Dropped {
     log::info!(
         "light template load: name={:?} from={}\nbefore: {}\nafter: {}",
@@ -242,33 +244,31 @@ pub fn apply(crossing: &mut Crossing, t: &Template, origin: &Origin) -> Dropped 
         describe(&crossing.lights, crossing.cycle, &crossing.stops, &crossing.jumps),
         describe(&t.lights, t.cycle, &t.stops, &t.jumps)
     );
-    let count = t.lights.len();
+    // (the old lights' names, before they are replaced)
+    let old_name = |l: i64| usize::try_from(l).ok().and_then(|i| crossing.lights.get(i)).map(|l| l.name.clone()).unwrap_or_else(|| "no such light".to_string());
+    let mut dropped = Dropped::default();
+    let mut said: Vec<String> = Vec::new();
+    for (i, p) in crossing.paths.iter().enumerate() {
+        if let Some(l) = p.light {
+            said.push(format!("light template load: path {i} light {l} ({}) cleared", old_name(l as i64)));
+            dropped.paths.push((i, l));
+        }
+    }
+    for (n, s) in crossing.signals.iter().enumerate() {
+        said.push(format!("light template load: signal head #{n} removed (light={} ({}) x={} fwd={} up={} heading={})", s.light, old_name(s.light as i64), s.x, s.fwd, s.up, s.heading));
+        dropped.signals.push((n, s.light));
+    }
+    for line in &said {
+        log::info!("{line}");
+    }
     crossing.lights = t.lights.clone();
     crossing.cycle = t.cycle;
     crossing.stops = t.stops.clone();
     crossing.jumps = t.jumps.clone();
-    let mut dropped = Dropped::default();
-    for (i, p) in crossing.paths.iter_mut().enumerate() {
-        if let Some(l) = p.light
-            && (l < 0 || l as usize >= count)
-        {
-            log::info!("light template load: path {i} lost its light {l} (the template has {count})");
-            dropped.paths.push((i, l));
-            p.light = None;
-        }
+    for p in &mut crossing.paths {
+        p.light = None;
     }
-    let mut n = 0;
-    crossing.signals.retain(|s| {
-        let at = n;
-        n += 1;
-        if s.light >= count {
-            log::info!("light template load: signal head #{at} removed (light={} x={} fwd={} up={} heading={})", s.light, s.x, s.fwd, s.up, s.heading);
-            dropped.signals.push((at, s.light));
-            false
-        } else {
-            true
-        }
-    });
+    crossing.signals.clear();
     dropped
 }
 
@@ -322,23 +322,39 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
-    fn light_template_load_drops_what_is_gone() {
+    fn bound_crossing() -> Crossing {
         let mut c = sample();
+        c.lights[0].name = "BRT".into();
+        c.lights[1].name = "Side".into();
         c.paths = vec![CPath { light: Some(0), ..CPath::default() }, CPath { light: Some(1), ..CPath::default() }, CPath::default()];
         c.signals = vec![SignalPoint { light: 0, ..Default::default() }, SignalPoint { light: 1, ..Default::default() }];
-        let t = Template { name: "One".into(), cycle: None, lights: vec![c.lights[0].clone()], stops: vec![], jumps: vec![] };
+        c
+    }
+
+    #[test]
+    fn light_template_load_clears_every_binding_even_for_the_same_count() {
+        let mut c = bound_crossing();
+        // (the same two lights, the other way round: a binding kept by number would swap)
+        let t = Template { name: "Swapped".into(), cycle: Some(30.0), lights: vec![c.lights[1].clone(), c.lights[0].clone()], stops: vec![], jumps: vec![] };
         let d = apply(&mut c, &t, &Origin::Builtin);
-        assert_eq!(c.lights.len(), 1);
-        assert_eq!(c.cycle, None);
-        assert!(c.stops.is_empty() && c.jumps.is_empty(), "the whole program is replaced");
-        assert_eq!(c.paths[0].light, Some(0));
-        assert_eq!(c.paths[1].light, None);
-        assert_eq!(c.paths[2].light, None);
-        assert_eq!(d.paths, vec![(1, 1)]);
-        assert_eq!(c.signals.len(), 1);
-        assert_eq!(c.signals[0].light, 0);
-        assert_eq!(d.signals, vec![(1, 1)]);
+        assert!(c.paths.iter().all(|p| p.light.is_none()));
+        assert!(c.signals.is_empty());
+        assert_eq!(d.paths, vec![(0, 0), (1, 1)]);
+        assert_eq!(d.signals, vec![(0, 0), (1, 1)]);
+        assert_eq!((c.lights.clone(), c.cycle, c.stops.clone(), c.jumps.clone()), (t.lights, t.cycle, t.stops, t.jumps));
+    }
+
+    #[test]
+    fn light_template_load_of_a_longer_or_shorter_program_clears_everything_too() {
+        for count in [1usize, 4] {
+            let mut c = bound_crossing();
+            let one = c.lights[0].clone();
+            let t = Template { name: "N".into(), cycle: None, lights: vec![one; count], stops: vec![], jumps: vec![] };
+            let d = apply(&mut c, &t, &Origin::Builtin);
+            assert!(c.paths.iter().all(|p| p.light.is_none()) && c.signals.is_empty(), "{count} lights");
+            assert_eq!((d.paths.len(), d.signals.len()), (2, 2));
+            assert_eq!(c.lights.len(), count);
+        }
     }
 
     #[test]

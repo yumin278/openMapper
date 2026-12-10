@@ -386,17 +386,25 @@ impl CrossingPaths {
                     }
                 }
             });
-            if ui.small_button(tr("Load template", "Загрузить шаблон")).on_hover_text(tr("Replace this crossing's lights, cycle, stops and jumps by the template's (Ctrl+Z takes it back)", "Заменить светофоры, цикл, остановки и переходы этого перекрёстка шаблоном (Ctrl+Z вернёт)")).clicked()
+            if ui.small_button(tr("Load template", "Загрузить шаблон")).on_hover_text(tr("Replace this crossing's lights, cycle, stops and jumps by the template's; every path's light and the signal head positions are cleared to be set again (Ctrl+Z takes it back)", "Заменить светофоры, цикл, остановки и переходы этого перекрёстка шаблонными; светофор каждого пути и положения головок сбрасываются, их нужно задать заново (Ctrl+Z вернёт)")).clicked()
                 && let Some(e) = entries.get(self.tmpl_pick)
             {
                 self.record_undo(sheet.crossing.clone());
                 let dropped = lt::apply(&mut sheet.crossing, &e.template, &e.origin);
                 self.light = if sheet.crossing.lights.is_empty() { None } else { Some(0) };
                 self.phase = Some(0);
-                let mut say = format!("{} \"{}\"", tr("Loaded", "Загружен"), e.template.name);
-                if !dropped.paths.is_empty() || !dropped.signals.is_empty() {
-                    say.push_str(&format!(" - {}: {} {}, {} {}", tr("dropped", "сброшено"), dropped.paths.len(), tr("path lights", "светофоров путей"), dropped.signals.len(), tr("signal heads", "головок")));
-                }
+                let say = format!(
+                    "{} \"{}\" - {}: {} {}, {} {}",
+                    tr("Loaded", "Загружен"),
+                    e.template.name,
+                    tr("cleared", "сброшено"),
+                    dropped.paths.len(),
+                    tr("path lights", "светофоров путей"),
+                    dropped.signals.len(),
+                    tr("signal head positions", "положений головок")
+                );
+                // (the map's own heads are listed once the window has the map: see `scan_heads`)
+                self.tmpl_scan = true;
                 self.tmpl_say = Some((say, false));
             }
             if let Some(e) = entries.get(self.tmpl_pick)
@@ -444,6 +452,18 @@ impl CrossingPaths {
             let c = if *bad { Color32::from_rgb(240, 120, 100) } else { pal().text_dim };
             ui.label(RichText::new(m.as_str()).small().color(c));
         }
+        if !self.tmpl_heads.is_empty() {
+            ui.label(RichText::new(tr("{n} signal heads on the map take their light from this crossing: set their light again in their properties (Linked objects)", "{n} светофоров на карте берут сигнал от этого перекрёстка: задайте им сигнал заново в свойствах («Связанные объекты»)").replace("{n}", &self.tmpl_heads.len().to_string())).small().color(pal().text_dim));
+            for h in &self.tmpl_heads {
+                let name = sheet.crossing.lights.get(h.light).map(|l| l.name.trim().to_string());
+                let line = match &name {
+                    Some(n) => format!("{}  #{}  {} -> {}", h.file, h.id, h.light, n),
+                    None => format!("{}  #{}  {} -> {}", h.file, h.id, h.light, tr("no such light: shows green in the game", "нет такого сигнала: в игре горит зелёным")),
+                };
+                let c = if name.is_some() { pal().text_dim } else { Color32::from_rgb(240, 120, 100) };
+                ui.label(RichText::new(line).small().monospace().color(c));
+            }
+        }
         if reload {
             self.tmpl_list = None;
         }
@@ -454,5 +474,40 @@ impl CrossingPaths {
             Ok(_) => (format!("{} \"{}\"", tr("Saved", "Сохранён"), t.name), false),
             Err(why) => (why, true),
         });
+    }
+}
+
+/// A signal head (or other object) on the map that takes its state from the crossing: where it
+/// is, and the number of the light it shows.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct LinkedHead {
+    pub tile: (i32, i32),
+    pub id: i64,
+    pub file: String,
+    pub light: usize,
+}
+
+impl CrossingPaths {
+    /// The map's objects, hung ones and rows laid along a road that take their state from the
+    /// crossing being edited (`[varparent]`), with the light number each keeps (its first label,
+    /// 0 when it has none). Taken once, when a template is loaded: not every frame.
+    pub(super) fn scan_heads(&mut self, ed: &Editor, count: usize) {
+        self.tmpl_heads.clear();
+        let (Some(Sel::Object(_, me)), Some(doc)) = (self.target, ed.doc.as_ref()) else { return };
+        let light = |first: Option<&String>| first.and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(0);
+        let short = |f: &str| f.rsplit(['\\', '/']).next().unwrap_or(f).to_string();
+        for (k, t) in &doc.tiles {
+            for o in t.tile.objects.iter().chain(&t.tile.attach_objects).filter(|o| o.var_parent == Some(me)) {
+                self.tmpl_heads.push(LinkedHead { tile: *k, id: o.id, file: short(&o.file), light: light(o.extra.first()) });
+            }
+            for a in t.tile.spline_attachments.iter().filter(|a| a.var_parent == Some(me)) {
+                self.tmpl_heads.push(LinkedHead { tile: *k, id: a.id, file: short(&a.file), light: light(a.strings.first()) });
+            }
+        }
+        self.tmpl_heads.sort_by(|a, b| (a.tile, a.id).cmp(&(b.tile, b.id)));
+        for h in &self.tmpl_heads {
+            log::info!("light template load: linked head tile={:?} id={} file={} light={} program lights={count} out_of_range={}", h.tile, h.id, h.file, h.light, h.light >= count);
+        }
+        log::info!("light template load: {} objects on the map take their state from crossing #{me}", self.tmpl_heads.len());
     }
 }

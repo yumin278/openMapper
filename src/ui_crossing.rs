@@ -122,6 +122,9 @@ pub struct CrossingPaths {
     tmpl_name: String,
     tmpl_overwrite: Option<crate::light_template::Template>,
     tmpl_say: Option<(String, bool)>,
+    /// A template was just loaded: the map's heads linked to this crossing are listed next.
+    tmpl_scan: bool,
+    tmpl_heads: Vec<lights_panel::LinkedHead>,
     from_rel: String,
     /// The `.sco` the map names, and where it is.
     rel: String,
@@ -302,6 +305,8 @@ impl Default for CrossingPaths {
             tmpl_name: String::new(),
             tmpl_overwrite: None,
             tmpl_say: None,
+            tmpl_scan: false,
+            tmpl_heads: Vec::new(),
             from_rel: String::new(),
             selected: None,
             multi: Vec::new(),
@@ -1518,6 +1523,8 @@ impl CrossingPaths {
                 self.tmpl_list = None;
                 self.tmpl_overwrite = None;
                 self.tmpl_say = None;
+                self.tmpl_scan = false;
+                self.tmpl_heads.clear();
                 self.from_rel = rel.clone();
                 self.rel = rel.clone();
                 self.abs = abs;
