@@ -60,3 +60,162 @@ mod tests {
         }
     }
 }
+
+use crate::doc::{Document, TileKey, tile_of, tile_origin};
+use crate::library::Library;
+use glam::DVec2;
+use omsi_geometry::SplineCurve;
+use omsi_map::MapSpline;
+
+#[derive(Clone, Copy)]
+pub struct SideOptions {
+    pub right: bool,
+    pub reverse: bool,
+    pub mirror: bool,
+}
+
+/// Prepare every piece before changing the document, including all requested sides.
+pub fn place(doc: &mut Document, library: &Library, selection: &[(TileKey, i64)], target: &str, gap: f64, sides: &[SideOptions]) -> Result<Vec<(TileKey, i64)>, &'static str> {
+    let fail = || crate::i18n::tr("Select one connected spline chain with valid profiles", "Выберите одну связанную цепочку сплайнов с профилями");
+    let chain = crate::reshape::chain_order(doc, selection).ok_or_else(fail)?;
+    let asset = library.find(target).filter(|a| a.edge_placeable).ok_or_else(fail)?;
+    let (lo, hi) = asset.profile_extent.ok_or_else(fail)?;
+    let target_extent = Extent { min: lo, max: hi };
+    if !gap.is_finite() || gap < 0.0 || sides.is_empty() { return Err(fail()); }
+    let mut groups: Vec<Vec<(TileKey, MapSpline)>> = Vec::new();
+    for side in sides {
+        let mut pieces = Vec::new();
+        let target_in_chain = target_extent.transformed(side.reverse, side.mirror);
+        for (key, id, forward) in &chain {
+            let source = doc.spline(*key, *id).ok_or_else(fail)?;
+            let (lo, hi) = library.find(&source.file).and_then(|a| a.profile_extent).ok_or_else(fail)?;
+            let source_extent = Extent { min: lo, max: hi }.transformed(!forward, source.mirror);
+            let (left, right) = source_extent.offsets(target_in_chain, gap);
+            let off = if side.right { right } else { left } * if *forward { 1.0 } else { -1.0 };
+            let h = source.heading.to_radians();
+            let start = tile_origin(*key) + DVec2::new(source.pos[0], source.pos[1]) + DVec2::new(h.cos(), -h.sin()) * off;
+            let (radius, length) = if source.radius == 0.0 { (0.0, source.length) } else {
+                let radius = source.radius - off;
+                if radius.abs() < 1e-6 || radius.signum() != source.radius.signum() { return Err(crate::i18n::tr("The bend is too tight for edge placement", "Поворот слишком крутой для укладки вдоль края")); }
+                (radius, source.length * radius / source.radius)
+            };
+            if !length.is_finite() || length <= 0.0 { return Err(fail()); }
+            let key = tile_of(start);
+            let origin = tile_origin(key);
+            let scale = source.length / length;
+            let mut piece = MapSpline { file: target.to_owned(), pos: [start.x - origin.x, start.y - origin.y, source.pos[2]], radius, length, grad_start: source.grad_start * scale, grad_end: source.grad_end * scale, mirror: side.mirror, prev_id: 0, next_id: 0, rules: Vec::new(), linked: false, terrain_align: None, terrain_align_flag: false, deleted: false, ..source.clone() };
+            if *forward == side.reverse { piece = crate::reshape::reversed(&piece, origin, 0.0); }
+            let world = tile_origin(key) + DVec2::new(piece.pos[0], piece.pos[1]);
+            let new_key = tile_of(world);
+            piece.pos[0] = world.x - tile_origin(new_key).x;
+            piece.pos[1] = world.y - tile_origin(new_key).y;
+            let curve = SplineCurve::from_map(&piece, tile_origin(new_key));
+            let steps = (length / 10.0).ceil().max(1.0) as usize;
+            for i in 0..=steps {
+                let p = curve.point_at(length * i as f64 / steps as f64);
+                if !doc.tiles.contains_key(&tile_of(p.truncate())) { return Err(crate::i18n::tr("Edge placement leaves the map; add tiles first", "Укладка выходит за карту; сначала добавьте тайлы")); }
+            }
+            pieces.push((new_key, piece));
+        }
+        if side.reverse { pieces.reverse(); }
+        for pair in pieces.windows(2) {
+            let a = SplineCurve::from_map(&pair[0].1, tile_origin(pair[0].0));
+            let b = SplineCurve::from_map(&pair[1].1, tile_origin(pair[1].0));
+            let turn = crate::roads::signed_deg(a.heading_at(a.length) - b.heading_at(0.0)).abs();
+            if (a.end_point() - b.point_at(0.0)).length() > 0.02 || turn > 0.1 {
+                return Err(crate::i18n::tr("The edge pieces do not meet; their cross sections or joins differ", "Края не соединяются: профили или стыки различаются"));
+            }
+        }
+        groups.push(pieces);
+    }
+    let mut out = Vec::new();
+    for mut pieces in groups {
+        let ids: Vec<i64> = (0..pieces.len()).map(|_| doc.new_id()).collect();
+        for (i, (key, mut piece)) in pieces.drain(..).enumerate() {
+            piece.id = ids[i];
+            piece.prev_id = i.checked_sub(1).map(|j| ids[j]).unwrap_or(0);
+            piece.next_id = ids.get(i + 1).copied().unwrap_or(0);
+            out.push((key, piece.id));
+            let tile = doc.tiles.get_mut(&key).unwrap();
+            tile.tile.splines.push(piece);
+            tile.touch_content();
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod placement_tests {
+    use super::*;
+    use crate::selection::tests::{flat_map, add_spline};
+    fn library() -> Library {
+        let mut lib = crate::library::roads_for_tests(&[("Splines\\road.sli", 5.0), ("Splines\\edge.sli", 3.0)]);
+        lib.assets[0].profile_extent = Some((-5.0, 5.0));
+        lib.assets[1].profile_extent = Some((0.0, 3.0));
+        lib.assets[1].edge_placeable = true;
+        lib
+    }
+    #[test]
+    fn opposite_directions_on_both_sides_fit_asymmetric_resource() {
+        let mut doc = flat_map(1);
+        add_spline(&mut doc, (0, 0), 1, 100.0, 100.0, 0.0, 30.0, 0, 0);
+        let result = place(&mut doc, &library(), &[((0, 0), 1)], "Splines\\edge.sli", 0.0, &[SideOptions {right:false,reverse:false,mirror:false}, SideOptions {right:true,reverse:true,mirror:false}]).unwrap();
+        let left = doc.spline(result[0].0, result[0].1).unwrap();
+        let right = doc.spline(result[1].0, result[1].1).unwrap();
+        assert!((left.pos[0] - 92.0).abs() < 1e-6);
+        assert!((right.pos[0] - 108.0).abs() < 1e-6);
+        assert!((right.heading - 180.0).abs() < 1e-6);
+    }
+    #[test]
+    fn failure_on_second_side_leaves_map_untouched() {
+        let mut doc = flat_map(1);
+        add_spline(&mut doc, (0, 0), 1, 100.0, 100.0, 0.0, 20.0, 0, 0);
+        doc.tiles.get_mut(&(0, 0)).unwrap().tile.splines[0].radius = 6.0;
+        let count = doc.tiles[&(0, 0)].tile.splines.len();
+        assert!(place(&mut doc, &library(), &[((0, 0), 1)], "Splines\\edge.sli", 0.0, &[SideOptions {right:false,reverse:false,mirror:false}, SideOptions {right:true,reverse:true,mirror:false}]).is_err());
+        assert_eq!(doc.tiles[&(0, 0)].tile.splines.len(), count);
+    }
+
+    #[test]
+    fn reversed_piece_in_chain_stays_on_same_side_and_connects() {
+        let mut doc = flat_map(1);
+        add_spline(&mut doc, (0, 0), 1, 100.0, 100.0, 0.0, 30.0, 0, 2);
+        add_spline(&mut doc, (0, 0), 2, 100.0, 160.0, 180.0, 30.0, 0, 1);
+        let made = place(&mut doc, &library(), &[((0, 0), 1), ((0, 0), 2)], "Splines\\edge.sli", 0.0, &[SideOptions {right:true,reverse:false,mirror:false}]).unwrap();
+        let a = doc.spline(made[0].0, made[0].1).unwrap();
+        let b = doc.spline(made[1].0, made[1].1).unwrap();
+        assert!((a.pos[0] - 105.0).abs() < 1e-6);
+        assert!((b.pos[0] - 105.0).abs() < 1e-6);
+        assert_eq!(a.next_id, b.id);
+        assert_eq!(b.prev_id, a.id);
+    }
+
+    #[test]
+    fn placement_is_one_undoable_operation() {
+        let mut doc = flat_map(1);
+        add_spline(&mut doc, (0, 0), 1, 100.0, 100.0, 0.0, 30.0, 0, 0);
+        let mut editor = crate::editor::Editor::default();
+        editor.open(doc);
+        editor.set_selection(vec![crate::selection::Sel::Spline((0, 0), 1)]);
+        editor.lay_along_edge(&library(), "Splines\\edge.sli", 0.0, &[SideOptions {right:true,reverse:false,mirror:false}]);
+        assert_eq!(editor.doc.as_ref().unwrap().tiles[&(0, 0)].tile.splines.len(), 2);
+        editor.undo();
+        assert_eq!(editor.doc.as_ref().unwrap().tiles[&(0, 0)].tile.splines.len(), 1);
+        editor.redo();
+        assert_eq!(editor.doc.as_ref().unwrap().tiles[&(0, 0)].tile.splines.len(), 2);
+    }
+
+    #[test]
+    fn curved_chain_can_cross_a_tile_boundary() {
+        let mut doc = flat_map(2);
+        let size = crate::doc::tile_size();
+        add_spline(&mut doc, (0, 0), 1, size - 25.0, 100.0, 90.0, 25.0, 0, 2);
+        add_spline(&mut doc, (1, 0), 2, 0.0, 100.0, 90.0, 25.0, 1, 0);
+        doc.tiles.get_mut(&(1, 0)).unwrap().tile.splines[0].radius = -80.0;
+        let made = place(&mut doc, &library(), &[((0, 0), 1), ((1, 0), 2)], "Splines\\edge.sli", 0.0, &[SideOptions {right:true,reverse:false,mirror:false}]).unwrap();
+        assert_eq!(made.len(), 2);
+        let a = SplineCurve::from_map(doc.spline(made[0].0, made[0].1).unwrap(), tile_origin(made[0].0));
+        let b = SplineCurve::from_map(doc.spline(made[1].0, made[1].1).unwrap(), tile_origin(made[1].0));
+        assert!((a.end_point() - b.point_at(0.0)).length() < 1e-6);
+    }
+}

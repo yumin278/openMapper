@@ -357,7 +357,7 @@ mod tests {
             light_program: false,
             helpers: Vec::new(),
             paths: 0,
-            half_width: 0.0, edge_placeable: false,
+            half_width: 0.0, edge_placeable: false, profile_extent: None,
             lanes: (0, 0, 0),
             spline_paths: Vec::new(),
         }

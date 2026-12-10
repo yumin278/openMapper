@@ -295,7 +295,7 @@ fn only_objects_with_paths_are_offered() {
         light_program: false,
         helpers: Vec::new(),
         paths,
-        half_width: 0.0, edge_placeable: false,
+        half_width: 0.0, edge_placeable: false, profile_extent: None,
         lanes: (0, 0, 0),
         spline_paths: Vec::new(),
     };

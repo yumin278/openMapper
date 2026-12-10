@@ -1561,6 +1561,9 @@ impl App {
                 }
             }
             Action::SplineSaved(path) => {
+                if let Some(roots) = &self.roots {
+                    self.lib.apply_changes(roots, &[(path.clone(), true)]);
+                }
                 self.reload_content();
                 let name = path.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
                 // (a road type of the content folder: its rows of objects follow it, and what

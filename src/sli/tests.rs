@@ -20,11 +20,11 @@ fn edge_resource_centre_and_marker_survive_editing() {
 }
 
 #[test]
-fn centre_refuses_opaque_rail_data_without_mutation() {
-    let mut s = Sli::parse("[profile]\n0\n[profilepnt]\n0\n0\n0\n1\n[profilepnt]\n3\n0\n1\n1\n[third_rail]\n0\n0\n0\n0\n0\n0\n");
-    let before = s.clone();
-    assert!(s.centre_for_edge_placement().is_err());
-    assert_eq!(s, before);
+fn centre_translates_third_rail_but_not_wave_parameters() {
+    let mut s = Sli::parse("[profile]\n0\n[profilepnt]\n0\n0\n0\n1\n[profilepnt]\n3\n0\n1\n1\n[third_rail]\n2\n0\n0\n750\n0\n0\n[rail_enh]\n10\n2\n3\n4\n5\n6\n7\n8\n");
+    s.centre_for_edge_placement().unwrap();
+    assert_eq!(s.rails[0].vals[0], 0.5);
+    assert_eq!(s.rails[1].vals, vec![10.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
 }
 
 /// A road as the stock files write one: a header, named parts, a texture's help text with

@@ -250,3 +250,30 @@ fn junction_views() {
         let _ = std::fs::remove_dir_all(&content);
     }
 }
+
+/// Render the real generated spline meshes for visual inspection.
+#[test]
+#[ignore]
+fn edge_placement_visual() {
+    let out = std::path::PathBuf::from(std::env::var("OPENMAPPER_EDGE_VIEW").expect("output PNG path"));
+    let root = std::env::temp_dir().join(format!("openmapper-edge-visual-{}", std::process::id()));
+    let dir = root.join("Splines");
+    std::fs::create_dir_all(dir.join("texture")).unwrap();
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([65, 65, 65, 255])).save(dir.join("texture/road.png")).unwrap();
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([220, 180, 80, 255])).save(dir.join("texture/edge.png")).unwrap();
+    let sli = |tex: &str, lo: f64, hi: f64| format!("[texture]\n{tex}.png\n[profile]\n0\n[profilepnt]\n{lo}\n0\n0\n1\n[profilepnt]\n{hi}\n0\n1\n1\n");
+    std::fs::write(dir.join("road.sli"), sli("road", -5.0, 5.0)).unwrap();
+    std::fs::write(dir.join("edge.sli"), format!("openMapper: edge-placement=1\n{}", sli("edge", 0.0, 3.0))).unwrap();
+    let mut lib = Library::default();
+    assert!(lib.add_file(&root, &dir.join("road.sli"), crate::library::Kind::Spline));
+    assert!(lib.add_file(&root, &dir.join("edge.sli"), crate::library::Kind::Spline));
+    let mut doc = crate::selection::tests::flat_map(1);
+    crate::selection::tests::add_spline(&mut doc, (0, 0), 1, 120.0, 60.0, 0.0, 100.0, 0, 0);
+    doc.tiles.get_mut(&(0, 0)).unwrap().tile.splines[0].radius = 130.0;
+    let side = |right, reverse| crate::edge_placement::SideOptions { right, reverse, mirror: false };
+    crate::edge_placement::place(&mut doc, &lib, &[((0, 0), 1)], "Splines\\edge.sli", 0.0, &[side(false, false), side(true, true)]).unwrap();
+    let mut assets = Assets::new(root.clone(), root.clone());
+    let mut view = TopView::new(DVec2::new(135.0, 105.0), 130.0, 1024);
+    view.draw(&doc, &mut assets);
+    view.save(&out);
+}

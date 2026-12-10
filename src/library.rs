@@ -113,6 +113,7 @@ pub struct Asset {
     pub half_width: f32,
     /// Explicitly marked for Lay Along Edge.
     pub edge_placeable: bool,
+    pub profile_extent: Option<(f64, f64)>,
     pub lanes: (u8, u8, u8),
     /// Each `[path]` in its order (what a path rule's number counts): its kind (0 cars, 1
     /// pedestrians, 2 rail) and the way it runs (0 along the spline, 1 against, 2 both).
@@ -585,7 +586,7 @@ pub fn roads_for_tests(list: &[(&str, f32)]) -> Library {
             helpers: Vec::new(),
             paths: 0,
             half_width: *half,
-            edge_placeable: false,
+            edge_placeable: false, profile_extent: None,
             lanes: (0, 0, 0),
             spline_paths: Vec::new(),
         };
@@ -619,7 +620,7 @@ fn describe(root: &Path, path: &Path, kind: Kind, from_content: bool) -> Option<
         helpers: Vec::new(),
         paths: 0,
         half_width: 0.0,
-        edge_placeable: false,
+        edge_placeable: false, profile_extent: None,
         lanes: (0, 0, 0),
         spline_paths: Vec::new(),
     };
@@ -681,6 +682,7 @@ fn describe(root: &Path, path: &Path, kind: Kind, from_content: bool) -> Option<
                 }
             }
             a.half_width = w;
+            a.profile_extent = sli.profiles.iter().filter(|p| p.points.len() >= 2).flat_map(|p| p.points.iter()).map(|p| p.x as f64).fold(None, |e: Option<(f64, f64)>, x| match e { None => Some((x, x)), Some((lo, hi)) => Some((lo.min(x), hi.max(x))) });
             let (mut st, mut sw, mut rl) = (0u8, 0u8, 0u8);
             for p in &sli.paths {
                 match p.kind {

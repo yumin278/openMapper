@@ -395,8 +395,10 @@ impl Sli {
     }
 
     /// Centre the visible profile and translate its associated lateral geometry.
-    /// Rail blocks are opaque to this editor, so refuse to move them without knowing
-    /// which of their values are positions.
+    /// `third_rail` starts with lateral position; `rail_enh` holds rail length,
+    /// joints and distortion wave parameters, rather than a lateral origin.
+    /// Field reference: O3DView O3DParse/OmsiStructs/OmsiComplMapObj.cs,
+    /// RailEnhCommand and ThirdRailCommand.
     pub fn centre_for_edge_placement(&mut self) -> Result<(), &'static str> {
         let mut xs = self.profiles.iter().filter(|p| p.pts.len() >= 2).flat_map(|p| p.pts.iter().map(|p| p.x));
         let first = xs.next().filter(|x| x.is_finite()).ok_or("No visible profile")?;
@@ -406,12 +408,12 @@ impl Sli {
             min = min.min(x);
             max = max.max(x);
         }
-        if !self.rails.is_empty() { return Err("Rail geometry cannot be centred yet"); }
         let dx = -(min + max) / 2.0;
         for p in &mut self.profiles { for point in &mut p.pts { point.x += dx; } }
         for p in &mut self.paths { p.x += dx; }
         for h in &mut self.heights { h.x0 += dx; h.x1 += dx; }
         for h in &mut self.holes { for point in &mut h.pts { point[0] += dx; } }
+        for r in &mut self.rails { if r.third && let Some(x) = r.vals.first_mut() { *x += dx; } }
         self.edge_placeable = true;
         Ok(())
     }
