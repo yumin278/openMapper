@@ -101,7 +101,7 @@ pub fn place(doc: &mut Document, library: &Library, selection: &[(TileKey, i64)]
       for chain in &chains {
         let mut pieces = Vec::new();
         let target_in_chain = target_extent.transformed(side.reverse, side.mirror);
-        for (key, id, forward) in &chain {
+        for (key, id, forward) in chain {
             let source = doc.spline(*key, *id).ok_or_else(fail)?;
             let (lo, hi) = library.find(&source.file).and_then(|a| a.profile_extent).ok_or_else(fail)?;
             let source_extent = Extent { min: lo, max: hi }.transformed(!forward, source.mirror);
