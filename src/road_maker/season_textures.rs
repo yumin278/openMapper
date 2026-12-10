@@ -9,7 +9,7 @@ const SEASONS: [&str; 6] = [
     "SummerDry",
 ];
 
-pub(super) fn copy_texture(source: &Path, dest: &Path, seasonal: bool) -> anyhow::Result<()> {
+pub(super) fn copy_texture(source: &Path, dest: &Path) -> anyhow::Result<()> {
     if source.parent() == Some(dest) {
         return Ok(());
     }
@@ -22,9 +22,6 @@ pub(super) fn copy_texture(source: &Path, dest: &Path, seasonal: bool) -> anyhow
             PathBuf::from(sidecar)
         };
         copy_if_exists(&appended(source), &appended(&target))?;
-        if seasonal {
-            copy_if_exists(&source.with_extension(ext), &target.with_extension(ext))?;
-        }
     }
     Ok(())
 }
@@ -39,7 +36,7 @@ pub(super) fn copy_variants(spec: &RoadSpec, source: &Path, dest: &Path) -> anyh
         }
         let folder = crate::doc::safe::own_path(dest, season);
         std::fs::create_dir_all(&folder)?;
-        copy_texture(&variant, &folder, true)?;
+        copy_texture(&variant, &folder)?;
         if spec.marked && source == spec.roadway_tex {
             paint(spec, &variant, &folder)?;
         }

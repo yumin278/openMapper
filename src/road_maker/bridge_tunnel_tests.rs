@@ -255,6 +255,20 @@ fn pixel_column(spec: &RoadSpec, image: &image::RgbaImage, x: f32) -> u32 {
     ((spec.roadway_u(x) * image.width() as f32) as u32).min(image.width() - 1)
 }
 
+fn assert_pixel(name: &str, x: f32, z: f32, actual: &[u8], expected: [u8; 3], tolerance: u8) {
+    assert!(
+        actual
+            .iter()
+            .zip(expected)
+            .all(|(&channel, target)| channel.abs_diff(target) <= tolerance),
+        "{name} x={x} z={z}: actual RGB {actual:?}, expected {expected:?} ±{tolerance}"
+    );
+}
+
+fn pixel_z(spec: &RoadSpec, image: &image::RgbaImage, y: u32) -> f32 {
+    (y as f32 + 0.5) * spec.mark_period() / image.height() as f32
+}
+
 #[test]
 fn road_maker_bridge_tunnel_markings() {
     let dir = temp("markings");
@@ -308,26 +322,35 @@ fn road_maker_bridge_tunnel_markings() {
             );
             let px = pixel_column(&spec, &image, x);
             for y in 0..image.height() {
-                let z = (y as f32 + 0.5) * spec.mark_period() / image.height() as f32;
-                let expected = if !dashed || z % 6.0 < 3.0 {
-                    LIGHT
+                let z = pixel_z(&spec, &image, y);
+                let (expected, tolerance) = if !dashed || z % 6.0 < 3.0 {
+                    (LIGHT, 8)
                 } else {
-                    [94; 3]
+                    ([94; 3], 2)
                 };
-                assert_eq!(
-                    image.get_pixel(px, y).0[..3],
+                assert_pixel(
+                    name,
+                    x,
+                    z,
+                    &image.get_pixel(px, y).0[..3],
                     expected,
-                    "{name} x={x} z={z}"
+                    tolerance,
                 );
             }
             for off in [x - 0.2, x + 0.2] {
                 let u = spec.roadway_u(off);
                 if u > 0.0 && u < 1.0 && (u - spec.roadway_u(x)).abs() > f32::EPSILON {
-                    let off = pixel_column(&spec, &image, off);
-                    assert!(
-                        (0..image.height()).all(|y| image.get_pixel(off, y).0[..3] == [94; 3]),
-                        "{name} pixel {off}"
-                    );
+                    let px = pixel_column(&spec, &image, off);
+                    for y in 0..image.height() {
+                        assert_pixel(
+                            name,
+                            off,
+                            pixel_z(&spec, &image, y),
+                            &image.get_pixel(px, y).0[..3],
+                            [94; 3],
+                            2,
+                        );
+                    }
                 }
             }
         }
@@ -376,7 +399,9 @@ fn road_maker_bridge_tunnel_seasonal_export() {
             ) {
                 let variant = source.join("WinterSnow").join(&filename);
                 texture(&variant, 161);
-                std::fs::write(variant.with_extension("surf"), "structure surface").unwrap();
+                std::fs::write(format!("{}.surf", variant.display()), "structure surface").unwrap();
+                // Supply both spellings so the test detects accidental copying of the other one.
+                std::fs::write(variant.with_extension("surf"), "unexpected sidecar").unwrap();
             }
         }
         if let Some(shell) = &mut spec.tunnel {
@@ -412,17 +437,18 @@ fn road_maker_bridge_tunnel_seasonal_export() {
             let painted = image::open(snow.join(spec.roadway_tex_name()))
                 .unwrap()
                 .to_rgba8();
-            assert_eq!(
-                painted.get_pixel(pixel_column(&spec, &painted, 1.0), 0).0[..3],
-                [161; 3],
-                "{name}"
-            );
-            let first = spec.markings[0].x;
-            assert_eq!(
-                painted.get_pixel(pixel_column(&spec, &painted, first), 0).0[..3],
-                LIGHT,
-                "{name}"
-            );
+            let z = pixel_z(&spec, &painted, 0);
+            for (x, expected, tolerance) in [(1.0, [161; 3], 2), (spec.markings[0].x, LIGHT, 8)] {
+                let px = pixel_column(&spec, &painted, x);
+                assert_pixel(
+                    name,
+                    x,
+                    z,
+                    &painted.get_pixel(px, 0).0[..3],
+                    expected,
+                    tolerance,
+                );
+            }
             assert_eq!(
                 std::fs::read(
                     snow.join(spec.roadway_tex.file_name().unwrap())
@@ -447,8 +473,14 @@ fn road_maker_bridge_tunnel_seasonal_export() {
                 .join(structural.file_name().unwrap());
             assert!(variant.is_file(), "{name}: {}", variant.display());
             assert_eq!(
-                std::fs::read(variant.with_extension("surf")).unwrap(),
+                std::fs::read(format!("{}.surf", variant.display())).unwrap(),
                 b"structure surface"
+            );
+            let unexpected = variant.with_extension("surf");
+            assert!(
+                !unexpected.exists(),
+                "{name}: unexpected sidecar {}",
+                unexpected.display()
             );
         }
     }

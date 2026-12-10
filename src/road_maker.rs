@@ -674,7 +674,6 @@ impl RoadSpec {
         let (w, h) = (1024usize, 512usize);
         let mut buf = image::imageops::resize(&src, w as u32, h as u32, image::imageops::FilterType::Triangle);
         let len = self.mark_period();
-        let opacity = if self.season_textures || self.strips.iter().any(Strip::is_structure) { 1.0 } else { 0.96 };
         for m in &self.markings {
             let period = self.dash_period(m);
             for (x, dashed) in m.lines_at() {
@@ -691,7 +690,7 @@ impl RoadSpec {
                         }
                         let p = buf.get_pixel_mut(px as u32, py as u32);
                         for c in 0..3 {
-                            p.0[c] = (p.0[c] as f32 + (m.color[c] as f32 - p.0[c] as f32) * cover * opacity) as u8;
+                            p.0[c] = (p.0[c] as f32 + (m.color[c] as f32 - p.0[c] as f32) * cover * 0.96) as u8;
                         }
                     }
                 }
@@ -1025,7 +1024,7 @@ impl RoadSpec {
                 // The independent bay file is managed exclusively by copy_bay_texture.
                 continue;
             }
-            season_textures::copy_texture(t, &tex_dir, false)?;
+            season_textures::copy_texture(t, &tex_dir)?;
             if self.season_textures && !self.full_tunnel() {
                 season_textures::copy_variants(self, t, &tex_dir)?;
             }
