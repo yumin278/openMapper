@@ -67,7 +67,7 @@ impl MarkCanvas {
         Arc::make_mut(spec.hand.get_or_insert_with(|| Arc::new(Hand::default())))
     }
 
-    pub fn window(&mut self, ctx: &egui::Context, spec: &mut RoadSpec) {
+    pub fn window(&mut self, ctx: &egui::Context, spec: &mut RoadSpec, map_dir: Option<&std::path::Path>) {
         if !self.open {
             return;
         }
@@ -94,7 +94,7 @@ impl MarkCanvas {
                                 self.color = c;
                             }
                         }
-                        ui.color_edit_button_srgb(&mut self.color);
+                        crate::ui_road_palette::color_button(ui, "pen colour", &mut self.color, map_dir);
                     });
                     ui.horizontal(|ui| {
                         ui.label(tr("Width", "Ширина"));

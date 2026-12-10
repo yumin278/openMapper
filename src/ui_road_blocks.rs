@@ -121,6 +121,7 @@ impl RoadBlocks {
         if !self.open { return; }
         let Some(roots) = roots else { return; };
         let left_hand = ed.doc.as_ref().is_some_and(|doc| doc.global.left_hand_traffic);
+        let map_dir = ed.doc.as_ref().map(|doc| doc.dir.clone());
         let mut open = self.open;
         egui::Window::new(icons::labelled(Icon::Road, tr("Road blocks", "Дорожные блоки"))).open(&mut open).default_size(Vec2::new(760.0, 520.0)).constrain(true).max_height((ctx.content_rect().height() - 48.0).max(0.0)).show(ctx, |ui| {
             if let Some(e) = &self.error { ui.colored_label(Color32::RED, e); }
@@ -188,7 +189,7 @@ impl RoadBlocks {
                             });
                         });
                         egui::ScrollArea::vertical().id_salt("road blocks editor").auto_shrink([false, false]).max_height(ui.available_height()).show(ui, |ui| {
-                            Self::maker_ui(ui, spec, &mut self.textures, &mut self.tex_search, roots, &mut self.pics, &mut self.canvas.open, left_hand, self.maker_target.as_ref());
+                            Self::maker_ui(ui, spec, &mut self.textures, &mut self.tex_search, roots, &mut self.pics, &mut self.canvas.open, left_hand, self.maker_target.as_ref(), map_dir.as_deref());
                         });
                     } else { ui.label(tr("Pick a road or make a new one.", "Выберите дорогу или создайте новую.")); }
                     if cancel { self.maker = None; self.maker_target = None; }
@@ -196,13 +197,13 @@ impl RoadBlocks {
             });
         });
         match &mut self.maker {
-            Some(spec) => self.canvas.window(ctx, spec),
+            Some(spec) => self.canvas.window(ctx, spec, map_dir.as_deref()),
             None => self.canvas.open = false,
         }
         self.open = open;
     }
 
-    fn maker_ui(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &mut Option<Vec<PathBuf>>, search: &mut [String; 4], roots: &Roots, tex: &mut TexCache, canvas: &mut bool, left_hand: bool, edit: Option<&MakerTarget>) {
+    fn maker_ui(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &mut Option<Vec<PathBuf>>, search: &mut [String; 4], roots: &Roots, tex: &mut TexCache, canvas: &mut bool, left_hand: bool, edit: Option<&MakerTarget>, map_dir: Option<&Path>) {
         ui.label(RichText::new(tr("Road maker", "Конструктор дороги")).strong().color(Color32::WHITE));
         let map_left_hand = left_hand;
         let left_hand = s.left_hand.unwrap_or(map_left_hand);
@@ -290,7 +291,7 @@ impl RoadBlocks {
                             ui.selectable_value(&mut m.style, st, label);
                         }
                     });
-                    ui.color_edit_button_srgb(&mut m.color);
+                    crate::ui_road_palette::color_button(ui, ("mark colour", i), &mut m.color, map_dir);
                     ui.add(egui::DragValue::new(&mut m.width).speed(0.01).range(0.05..=0.6).fixed_decimals(2).suffix(" m")).on_hover_text(tr("The line's width", "Ширина линии"));
                     if matches!(m.style, MarkStyle::Dashed | MarkStyle::SolidDashed) {
                         ui.add(egui::DragValue::new(&mut m.dash).speed(0.1).range(0.5..=12.0).fixed_decimals(1).suffix(" m")).on_hover_text(tr("Dash length", "Длина штриха"));

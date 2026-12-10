@@ -5745,3 +5745,7 @@ No texture (first texture)	无贴图（使用第一张贴图）
 Contains a tram track	包含电车路轨
 Strip {} has a tram track without a rail texture	第 {} 段有电车路轨但未选轨道贴图
 The matching overhead wire has no texture	配套架空线没有贴图
+Bookmark this colour	加入书签
+Already bookmarked	已在书签中
+Bookmarks are available with a map open	打开地图后可使用书签
+road_palette.json cannot be read: {}	road_palette.json 无法读取：{}

@@ -5777,3 +5777,7 @@ No texture (first texture)	無貼圖（使用第一張貼圖）
 Contains a tram track	包含電車路軌
 Strip {} has a tram track without a rail texture	第 {} 段有電車路軌但未選路軌貼圖
 The matching overhead wire has no texture	配套架空電纜沒有貼圖
+Bookmark this colour	加入書籤
+Already bookmarked	已在書籤中
+Bookmarks are available with a map open	開啟地圖後可使用書籤
+road_palette.json cannot be read: {}	road_palette.json 無法讀取：{}
