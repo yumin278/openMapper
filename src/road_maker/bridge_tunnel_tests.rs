@@ -616,11 +616,11 @@ fn road_maker_blocks_only_missing_required_inputs() -> anyhow::Result<()> {
 }
 
 #[test]
-fn road_maker_barrier_joins_face_the_neighbour() -> anyhow::Result<()> {
+fn road_maker_barrier_joins_face_the_lower_side() -> anyhow::Result<()> {
     for (strips, reference_text) in [
         (
             r#"[{"Barrier":{"kind":"A","tex":"rail.bmp"}},{"Footway":{"width":1,"tex":"foot.bmp","height":0.25}},{"Lane":{"dir":"Fwd","width":4,"bus_only":false}}]"#,
-            "profile rail.bmp: (-3, 0.25 | 2.60833, 0.167) -> (-3, 0.10 | 2.63333, 0.167)",
+            "profile rail.bmp: (-3, 0.10 | 2.63333, 0.167) -> (-3, 0.25 | 2.60833, 0.167)",
         ),
         (
             r#"[{"Lane":{"dir":"Fwd","width":4,"bus_only":false}},{"Median":{"width":1,"tex":"","raised":false}},{"Barrier":{"kind":"B","tex":"rail.bmp"}}]"#,
@@ -628,7 +628,7 @@ fn road_maker_barrier_joins_face_the_neighbour() -> anyhow::Result<()> {
         ),
         (
             r#"[{"Median":{"width":1,"tex":"foot.bmp","raised":false,"height":0.25}},{"CentreBarrier":{"tex":"rail.bmp"}},{"Median":{"width":1,"tex":"foot.bmp","raised":false,"height":0.25}}]"#,
-            "profile rail.bmp: (-2, 0.10 | 0.55, 0.167) -> (-2, 0.25 | 0.525, 0.167)\nprofile rail.bmp: (2, 0.25 | 0.525, 0.167) -> (2, 0.10 | 0.55, 0.167)",
+            "profile rail.bmp: (-2, 0.25 | 0.525, 0.167) -> (-2, 0.10 | 0.55, 0.167)\nprofile rail.bmp: (2, 0.10 | 0.55, 0.167) -> (2, 0.25 | 0.525, 0.167)",
         ),
         (
             r#"[{"Lane":{"dir":"Fwd","width":2,"bus_only":false}},{"Barrier":{"kind":"B","tex":"rail.bmp"}},{"Lane":{"dir":"Fwd","width":4,"bus_only":false}}]"#,

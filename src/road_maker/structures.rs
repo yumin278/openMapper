@@ -173,7 +173,7 @@ pub(super) fn air_path(spec: &RoadSpec, positions: &[(f32, f32)]) -> Option<(f32
     Some((midpoint(positions), shell.air_path?))
 }
 
-/// Join the foot to its neighbour, with the face looking toward the neighbour.
+/// Join the foot to its neighbour, with the visible face looking toward the lower side.
 fn join<'a>(
     faces: &mut Vec<Face<'a>>,
     tex: &'a Path,
@@ -190,7 +190,8 @@ fn join<'a>(
         (x, foot, u),
         (x, neighbour, u - (neighbour - foot).abs() / 6.0),
     ];
-    if (neighbour > foot) != neighbour_left {
+    // From the left strip to the right strip, rising faces look left and falling faces look right.
+    if neighbour_left {
         points.reverse();
     }
     profile(faces, tex, 0.167, &points);
