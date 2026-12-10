@@ -1,0 +1,6 @@
+# The compiler this repository builds with, here and in CI. Cargo.lock decides it:
+# parking_lot 0.13 (with parking_lot_core and lock_api) needs Rust 1.95.
+# When a merge from upstream raises a locked dependency's rust-version, raise
+# this and Cargo.toml's rust-version together.
+[toolchain]
+channel = "1.95"

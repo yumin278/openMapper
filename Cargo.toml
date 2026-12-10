@@ -2,7 +2,7 @@
 name = "openmapper"
 version = "0.3.11"
 edition = "2024"
-rust-version = "1.93"
+rust-version = "1.95"
 license = "AGPL-3.0-only"
 description = "openMapper: a simple map editor for openOMSI"
 repository = "https://github.com/turbo-devv/openMapper"
