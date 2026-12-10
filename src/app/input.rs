@@ -158,6 +158,9 @@ impl App {
         if let Key::Named(NamedKey::Escape) = logical {
             if self.ui.view_menu.take().is_some() {
                 // (only the view's menu closes)
+            } else if std::mem::take(&mut self.ed.crossing_from_splines) {
+                // (only the mode that makes a crossing of AI path splines is left)
+                log::info!("crossing from splines: mode off (Esc)");
             } else if self.ed.vertex_snap.is_some() {
                 self.ed.cancel_vertex_snap();
             } else if self.ed.edge_snap.is_some() {
@@ -638,7 +641,8 @@ impl App {
         let local = m.inverse().transform_point3((at - world).as_vec3()).as_dvec3();
         // (what is under the point: the object's own mesh, else the road or the ground. The
         // crossing window knows the object; the map knows the rest)
-        let hint = self.crossing.deck_at(&mut self.ed, self.assets.as_mut(), local.truncate());
+        // (an object with no mesh has no deck: the end keeps its height, nothing is asked)
+        let hint = if self.crossing.has_surface() { self.crossing.deck_at(&mut self.ed, self.assets.as_mut(), local.truncate()) } else { None };
         self.crossing.drag_map_end(local, joint, hint);
     }
 

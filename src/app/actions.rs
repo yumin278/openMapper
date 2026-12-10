@@ -1592,6 +1592,9 @@ impl App {
                 }
             }
             Action::ComplexJunctions => self.cj.toggle(),
+            Action::CrossingFromSplines => self.crossing_from_splines_begin(),
+            Action::CrossingFromSplinesCreate => self.crossing_from_splines_create(),
+            Action::CrossingFromSplinesCancel => self.crossing_from_splines_cancel(),
             Action::CrossingPaths | Action::CrossingLights => {
                 let lights = matches!(a, Action::CrossingLights);
                 // (its copy of the object would be on this disk only, and the map's others would get a path they lack)

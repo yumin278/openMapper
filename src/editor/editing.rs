@@ -1098,8 +1098,22 @@ impl Editor {
             return;
         }
         let (vx, vy, w, h) = view;
-        let extras = FrameExtras { show_technical: self.show_technical || self.tool == Tool::Logic, hide: self.hide, ..Default::default() };
-        let found = selection::in_box(doc, cam, (a.0 - vx, a.1 - vy), (b.0 - vx, b.1 - vy), w, h, |f| assets.object(f).map(|m| m.technical && !extras.show_technical || crate::render::hidden_layer(&m, &extras)).unwrap_or(false), !self.hide[2]);
+        let extras = FrameExtras { show_technical: self.show_technical || self.tool == Tool::Logic || self.crossing_from_splines, hide: self.hide, ..Default::default() };
+        let by_splines = self.crossing_from_splines;
+        // (making a crossing from AI path splines: objects are skipped, and splines are kept
+        // only when they are ones a crossing can be made of)
+        let found = selection::in_box(doc, cam, (a.0 - vx, a.1 - vy), (b.0 - vx, b.1 - vy), w, h, |f| by_splines || assets.object(f).map(|m| m.technical && !extras.show_technical || crate::render::hidden_layer(&m, &extras)).unwrap_or(false), !self.hide[2]);
+        let found: Vec<Sel> = if by_splines {
+            found
+                .into_iter()
+                .filter(|s| match s {
+                    Sel::Spline(k, id) => doc.spline(*k, *id).and_then(|sp| assets.spline(&sp.file)).is_some_and(|m| crate::crossing_from_splines::is_candidate(&m.def)),
+                    _ => false,
+                })
+                .collect()
+        } else {
+            found
+        };
         let mut v = if add { self.selection() } else { Vec::new() };
         for s in found.into_iter().filter(|s| !self.passes_by(*s)) {
             if !v.contains(&s) {

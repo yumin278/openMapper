@@ -5707,3 +5707,34 @@ Place buildings and trees with Objects	用「物件」放置建築與樹木
 Add a start point and bus stops with Game logic	用「遊戲邏輯」加入起點與巴士站
 Drive it in openOMSI with Test drive	用「試駕」在 openOMSI 中駕駛
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	建造的內容會跟隨地面：道路、路徑和軌道採用地面高度（關閉：從起點起保持水平）
+Crossing from AI path splines	由 AI 路徑曲線建立路口
+Create crossing from selection	由所選建立路口
+Crossing from AI path splines…	由 AI 路徑曲線建立路口…
+Template	範本
+built-in	內建
+Load template	載入範本
+Loaded	已載入
+path lights	條路徑的燈組
+Delete this template file	刪除此範本檔案
+Deleted	已刪除
+Template name	範本名稱
+Save as template	另存為範本
+Keep this program in the map's openMapper\light_templates folder	將此燈號程式存入地圖的 openMapper\light_templates 資料夾
+That name is the built-in's	此名稱已是內建範本的名稱
+Overwrite?	要覆寫嗎？
+Overwrite	覆寫
+Pick the AI path splines (Shift adds, drag a box), then Create crossing from selection	選取 AI 路徑曲線（Shift 加選、拖動框選），然後按「由所選建立路口」
+Crossing made from {n} splines: {m} paths	已由 {n} 條曲線建立路口：{m} 條路徑
+Select the splines first	請先選取曲線
+a selected spline is gone	所選的曲線已不存在
+The spline types are still loading, try again in a moment	曲線類型還在載入，稍後再試
+not an AI path spline	不是 AI 路徑曲線
+The crossing was not made	路口未建立
+The map has no tile where the crossing would stand	路口所在位置在地圖上沒有圖塊
+Replace this crossing's lights, cycle, stops and jumps by the template's; every path's light and the signal head positions are cleared to be set again (Ctrl+Z takes it back)	以範本的燈組、週期、停止點和跳轉取代此路口的內容；每條路徑的燈組和燈頭位置會被清空，需要重新設定（Ctrl+Z 可還原）
+cleared	已清空
+signal head positions	個燈頭位置
+{n} signal heads on the map take their light from this crossing: set their light again in their properties (Linked objects)	地圖上有 {n} 個燈頭從此路口取得燈號：請在它們的屬性（連結物件）中重新選擇燈組
+no such light: shows green in the game	沒有此燈組：在遊戲中顯示綠燈
+Signal heads showing a light their crossing does not have	顯示路口沒有的燈組的燈頭
+A signal head shows the light of its crossing's program whose number it keeps; this number is past the program's last light, so in openOMSI the head stays green. Select it and choose its light again in its properties (Linked objects).	燈頭會顯示其路口燈號程式中與它所記序號對應的燈組；此序號超出程式的最後一個燈組，所以在 openOMSI 中燈頭會一直亮綠燈。請選取它，並在屬性（連結物件）中重新選擇燈組。

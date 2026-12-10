@@ -59,7 +59,7 @@ impl Editor {
         let ov = glam::Vec3::ZERO;
         let dv = d.as_vec3();
         let limit = ground.map(|g| (g - o).length()).unwrap_or(f64::MAX) + 2.0;
-        let extras = FrameExtras { show_technical: self.show_technical || self.tool == Tool::Logic, hide: self.hide, ..Default::default() };
+        let extras = FrameExtras { show_technical: self.show_technical || self.tool == Tool::Logic || self.crossing_from_splines, hide: self.hide, ..Default::default() };
         let mut best: Option<(f64, DVec3)> = None;
         for (k, t) in doc.tiles.iter() {
             if !Self::ray_meets_tile(*k, Self::tile_overhang(t), o, d, limit) {
@@ -294,13 +294,16 @@ impl Editor {
         let dv = d.as_vec3();
         let gdist = ground.map(|g| (g - o).length()).unwrap_or(f64::MAX);
         let paths_only = self.editing_paths();
+        // (making a crossing from AI path splines: only those can be picked, no object)
+        let by_splines = self.crossing_from_splines;
+        let no_objects = paths_only || by_splines;
         let t_pick = Instant::now();
         let mut n_obj = 0usize;
         let mut n_swept = 0usize;
         // (what is not drawn is not picked)
-        let extras = FrameExtras { show_technical: self.show_technical || self.tool == Tool::Logic, hide: self.hide, ..Default::default() };
+        let extras = FrameExtras { show_technical: self.show_technical || self.tool == Tool::Logic || self.crossing_from_splines, hide: self.hide, ..Default::default() };
         let unseen = |m: &crate::assets::ObjectModel| m.technical && !extras.show_technical || crate::render::hidden_layer(m, &extras);
-        for (k, t) in doc.tiles.iter().filter(|_| !paths_only) {
+        for (k, t) in doc.tiles.iter().filter(|_| !no_objects) {
             if !Self::ray_meets_tile(*k, Self::tile_overhang(t), o, d, gdist + 2.0) {
                 continue;
             }
@@ -355,7 +358,7 @@ impl Editor {
         let t_obj = t_pick.elapsed().as_secs_f64() * 1000.0;
         let near = |k: &TileKey| ground.map(|g| (tile_origin(*k) + DVec2::splat(tile_size() * 0.5) - g.truncate()).length() < tile_size() * 1.5).unwrap_or(false);
         let mut rows: Option<std::sync::Arc<omsi_world::map_index::MapIndex>> = None;
-        for (k, t) in doc.tiles.iter().filter(|_| !paths_only) {
+        for (k, t) in doc.tiles.iter().filter(|_| !no_objects) {
             if t.tile.attach_objects.is_empty() || !near(k) {
                 continue;
             }
@@ -406,7 +409,7 @@ impl Editor {
         // the lamps, posts and bays that stand along a spline (`[splineAtt]` rows): each record
         // is a thing of its own (its copies are one object), so a click on one of its copies
         // picks that record and its properties.
-        if !paths_only && (!self.hide[0] || !self.hide[1]) {
+        if !no_objects && (!self.hide[0] || !self.hide[1]) {
             for (k, t) in doc.tiles.iter() {
                 if t.tile.spline_attachments.is_empty() || !near(k) {
                     continue;
@@ -469,8 +472,13 @@ impl Editor {
                 if paths_only && !ai {
                     continue;
                 }
+                // (and of the splines only the ones a crossing can be made of: not seen, with
+                // a [path]; a type still loading cannot be told, so it is passed by)
+                if by_splines && !model.as_ref().is_some_and(|m| crate::crossing_from_splines::is_candidate(&m.def)) {
+                    continue;
+                }
                 // (an AI path is seen only as lines, with the lanes shown: otherwise not picked)
-                if ai && !paths_only && !(self.show_lanes || self.show_technical) {
+                if ai && !paths_only && !(self.show_lanes || self.show_technical || by_splines) {
                     continue;
                 }
                 // (the drawn surface, not the centre line: a kerb sits beside its line, a road

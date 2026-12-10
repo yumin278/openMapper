@@ -888,6 +888,9 @@ pub struct Editor {
     parking_start: Option<DVec3>,
     /// Things the game does not show are drawn in the view.
     pub show_technical: bool,
+    /// The "crossing from AI path splines" mode is on: only splines that are not seen and carry
+    /// `[path]`s can be picked, and the things the game does not show are drawn.
+    pub crossing_from_splines: bool,
     /// Layers hidden in the view, and so not picked either: trees, other objects, splines.
     pub hide: [bool; 3],
     /// Things the right-click menu hid or locked for the session (`ctx_menu`).
@@ -1127,6 +1130,7 @@ impl Default for Editor {
             parking_step: 5.5,
             parking_start: None,
             show_technical: true,
+            crossing_from_splines: false,
             hide: [false; 3],
             view_marks: Default::default(),
             hammer: Default::default(),
@@ -1632,6 +1636,9 @@ impl Editor {
                 self.cutting = false;
             }
             self.tool = t;
+            if t != Tool::Select && std::mem::take(&mut self.crossing_from_splines) {
+                log::info!("crossing from splines: mode off (tool changed to {:?})", t);
+            }
             self.sync_path_type();
             self.leave_selection_for_paths();
         }

@@ -224,6 +224,7 @@ fn menus() -> Vec<Command> {
         cmd!(Icon::Road, "Road types and junctions…", "Типы дорог и перекрёстки…", "road types spline editor preview junctions сплайн редактор просмотр", "", |_, _, a| a.push(Action::RoadTypes)),
         cmd!(Icon::Profile, "Spline editor…", "Редактор сплайнов…", "sli profile road type cross section профиль тип дороги поперечное сечение", "", |_, _, a| a.push(Action::SplineEditor(None))),
         cmd!(Icon::Crossing, "Crossing editor…", "Редактор перекрёстков…", "crossing paths lights blocks object перекрёсток пути светофор блокировки объект", "", |_, _, a| a.push(Action::CrossingPaths)),
+        cmd!(Icon::Crossing, "Crossing from AI path splines…", "Перекрёсток из сплайнов путей ИИ…", "crossing paths ai splines invisible technical onlyeditor object перекрёсток пути сплайны ИИ объект", "", |_, _, a| a.push(Action::CrossingFromSplines)),
         cmd!(Icon::Junction, "Complex junction editor…", "Редактор сложных перекрёстков…", "custom junction top view splines markings кастомный перекрёсток вид сверху разметка", "", |_, _, a| a.push(Action::ComplexJunctions)),
         cmd!(Icon::Texture, "PBR maps for a picture…", "PBR-карты для картинки…", "normal roughness нормали", "", |_, _, a| a.push(Action::PbrMaker)),
         cmd!(Icon::Cut, "Knife: cut roads", "Нож: разрезать дороги", "cut split knife road spline разрезать разделить дорогу сплайн", "K", |_, ed, _| ed.toggle_cutting()),

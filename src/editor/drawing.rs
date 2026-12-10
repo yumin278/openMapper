@@ -48,8 +48,8 @@ impl Editor {
         let w = (cam.distance * 0.004).clamp(0.08, 6.0) as f32;
         // (the dots that mark places on the ground are small: they are there to be seen, not to cover)
         let dw = w * 0.4;
-        x.show_technical = self.show_technical || self.tool == Tool::Logic;
-        x.lanes_drawn = self.tool == Tool::Logic || self.show_lanes;
+        x.show_technical = self.show_technical || self.tool == Tool::Logic || self.crossing_from_splines;
+        x.lanes_drawn = self.tool == Tool::Logic || self.show_lanes || self.crossing_from_splines;
         x.hide = self.hide;
         self.preset_extras(&mut x, cam, assets);
         self.align_extras(&mut x);
@@ -57,7 +57,7 @@ impl Editor {
         let draft = self.crossing_draft.as_ref().map(|d| (d.0, d.1));
         // the AI's lanes: arrows the way traffic goes, ends green where joined, red where not
         // (thin and small: a lane is a line on the road, not a road of its own)
-        if self.tool == Tool::Logic || self.show_lanes {
+        if self.tool == Tool::Logic || self.show_lanes || self.crossing_from_splines {
             let r = (cam.distance * 2.5).clamp(100.0, 3500.0);
             let (lanes, ends) = crate::lanes::near(doc, assets, cam.target.truncate(), r);
             let lw = (cam.distance * 0.00048).clamp(0.012, 0.42) as f32;

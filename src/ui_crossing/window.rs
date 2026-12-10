@@ -440,7 +440,7 @@ impl CrossingPaths {
 
     /// The light page: the program on the left, its timeline on the right - the crossing
     /// editor's traffic light window.
-    fn lights_body(&mut self, ui: &mut egui::Ui, _ed: &mut Editor, sheet: &mut Sheet, body: Vec2) {
+    fn lights_body(&mut self, ui: &mut egui::Ui, ed: &mut Editor, sheet: &mut Sheet, body: Vec2) {
         let (left, rest) = (352.0f32, (body.x - 366.0).max(400.0));
         let side = left - 20.0;
         ui.horizontal_top(|ui| {
@@ -457,6 +457,10 @@ impl CrossingPaths {
                 self.timeline_ui(ui, sheet);
             });
         });
+        // (a template was loaded this frame: the map's heads on this crossing, taken once)
+        if std::mem::take(&mut self.tmpl_scan) {
+            self.scan_heads(ed, sheet.crossing.lights.len());
+        }
     }
 
     fn no_target(&mut self, ui: &mut egui::Ui, ed: &mut Editor, roots: Option<&Roots>, lib: &Library) {

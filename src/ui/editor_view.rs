@@ -68,6 +68,25 @@ pub fn editor(root: &mut egui::Ui, st: &mut UiState, u: EditorUi, actions: &mut 
             }
         });
     }
+    // the mode that makes a crossing of AI path splines: what is picked, and its two buttons
+    if ed.crossing_from_splines && view.0.is_positive() {
+        let picked = ed.selection().iter().filter(|s| matches!(s, Sel::Spline(..))).count();
+        let at = egui::Pos2::new(view.0.center().x, view.0.top() + 12.0);
+        egui::Area::new(Id::new("crossing from splines")).pivot(egui::Align2::CENTER_TOP).fixed_pos(at).order(egui::Order::Middle).show(&ctx, |ui| {
+            Frame::popup(ui.style()).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(tr("Crossing from AI path splines", "Перекрёсток из сплайнов путей ИИ")).strong());
+                    ui.label(format!("{}: {picked}", tr("Picked", "Выбрано")));
+                    if ui.add_enabled(picked > 0, egui::Button::new(tr("Create crossing from selection", "Создать перекрёсток из выделенного"))).clicked() {
+                        actions.push(Action::CrossingFromSplinesCreate);
+                    }
+                    if ui.button(tr("Cancel", "Отмена")).clicked() {
+                        actions.push(Action::CrossingFromSplinesCancel);
+                    }
+                });
+            });
+        });
+    }
     texture_picker(&ctx, st, texture_files, swatches, wanted_swatches, actions);
     controls(&ctx, st, prefs, lib, actions);
     about(&ctx, st);
@@ -427,6 +446,9 @@ pub(super) fn menu_bar(root: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, c
                 }
                 if menu_item(ui, Icon::Crossing, tr("Paths through a junction object…", "Пути через объект перекрёстка…"), "", true) {
                     actions.push(Action::CrossingPaths);
+                }
+                if menu_item(ui, Icon::Crossing, tr("Crossing from AI path splines…", "Перекрёсток из сплайнов путей ИИ…"), "", ed.doc.is_some()) {
+                    actions.push(Action::CrossingFromSplines);
                 }
                 if menu_item(ui, Icon::Texture, tr("PBR maps for a picture…", "PBR-карты для картинки…"), "", true) {
                     actions.push(Action::PbrMaker);

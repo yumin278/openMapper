@@ -465,8 +465,14 @@ impl CrossingPaths {
                             // mesh, or the road or ground of the map - so its height, and the
                             // rise between the two ends, are the deck's)
                             let tris = std::sync::Arc::clone(&self.surface);
-                            let hint = self.deck_at(ed, assets, q);
-                            move_end_on_surface(&mut sheet.crossing, i, at_end, q, &tris, hint);
+                            if tris.is_empty() {
+                                // (an object with no mesh has no deck: the end keeps its
+                                // height, and the map's roads and ground are not asked)
+                                move_end(&mut sheet.crossing, i, at_end, q);
+                            } else {
+                                let hint = self.deck_at(ed, assets, q);
+                                move_end_on_surface(&mut sheet.crossing, i, at_end, q, &tris, hint);
+                            }
                         }
                     }
                 }
