@@ -22,6 +22,12 @@ use serde::{Deserialize, Serialize};
 mod strips;
 mod migration;
 mod free_layout;
+mod structures;
+mod season_textures;
+#[cfg(test)]
+mod bridge_tunnel_reference;
+#[cfg(test)]
+mod bridge_tunnel_tests;
 pub(crate) mod sli_import;
 mod filename;
 #[cfg(test)]
@@ -30,7 +36,8 @@ mod x_offset_tests;
 mod texture_tests;
 pub use filename::MakerTarget;
 pub mod bus_rules;
-pub use strips::{Direction, Strip};
+pub use strips::{BarrierKind, Direction, Strip, StripUv, WallFoot};
+pub use structures::{AirPath, Deck, Lamp, TunnelMode, TunnelShell};
 #[cfg(test)]
 #[allow(dead_code)]
 mod legacy_reference;
@@ -262,6 +269,12 @@ pub struct RoadSpec {
     pub source_height_profile: Vec<HeightSpan>,
     /// Canonical cross section, in physical left-to-right order.
     pub strips: Vec<Strip>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deck: Option<Deck>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tunnel: Option<TunnelShell>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub season_textures: bool,
     /// Derived at export; never trusted from an edited sidecar.
     pub bus_paths: Vec<usize>,
     pub bay_paths: Vec<usize>,
@@ -311,7 +324,7 @@ pub struct RoadSpec {
 
 impl Default for RoadSpec {
     fn default() -> Self {
-        RoadSpec { imported_sli: false, x_offset: 0.0, source_x_origin: 0.0, source_height_profile: Vec::new(), bay_paths: Vec::new(), bus_paths: Vec::new(), advanced: false, mode_error: None, strips: Vec::new(), left_hand: None, name: String::new(), lanes_fwd: 1, lanes_back: 1, lane_width: 3.5, median: 0.0, median_raised: false, footway: 3.0, footway_right: None, kerb: 0.15, pocket: 0.0, roadway_tex: PathBuf::new(), footway_tex: PathBuf::new(), footway_right_tex: PathBuf::new(), median_tex: PathBuf::new(), marked: false, markings: Vec::new(), hand: None }
+        RoadSpec { imported_sli: false, x_offset: 0.0, source_x_origin: 0.0, source_height_profile: Vec::new(), bay_paths: Vec::new(), bus_paths: Vec::new(), advanced: false, mode_error: None, strips: Vec::new(), deck: None, tunnel: None, season_textures: false, left_hand: None, name: String::new(), lanes_fwd: 1, lanes_back: 1, lane_width: 3.5, median: 0.0, median_raised: false, footway: 3.0, footway_right: None, kerb: 0.15, pocket: 0.0, roadway_tex: PathBuf::new(), footway_tex: PathBuf::new(), footway_right_tex: PathBuf::new(), median_tex: PathBuf::new(), marked: false, markings: Vec::new(), hand: None }
     }
 }
 
@@ -406,6 +419,7 @@ impl RoadSpec {
                     }
                 }
                 Strip::BusBay { width } => s.pocket = *width,
+                _ => {}
             }
         }
         // (the right footway keeps no texture of its own when it is the left one's: "like the left one")
@@ -450,6 +464,9 @@ impl RoadSpec {
         let mut issues = Vec::new();
         if let Err(error) = self.validate() { issues.push(error); }
         let strips = self.effective_strips();
+        if self.deck.is_some() || self.tunnel.is_some() || strips.iter().any(|strip| strip.is_structure() || strip.uv().is_some()) {
+            issues.push(crate::i18n::tr("Contains bridge, tunnel or custom UV geometry", "Есть геометрия моста, тоннеля или особые UV").into());
+        }
         let lanes: Vec<_> = strips.iter().filter_map(|s| if let Strip::Lane { width, .. } = s { Some(*width) } else { None }).collect();
         if lanes.windows(2).any(|p| p[0] != p[1]) { issues.push(crate::i18n::tr("Lane widths differ", "Разная ширина полос").into()); }
         if strips.iter().any(|s| matches!(s, Strip::Lane { bus_only: true, .. })) { issues.push(crate::i18n::tr("Contains bus-only lanes", "Есть полосы только для автобусов").into()); }
@@ -504,7 +521,9 @@ impl RoadSpec {
         if crate::pocket::is_bay_spline(&self.file_stem()) {
             return Err(crate::i18n::tr("Names must not contain _bay_ (reserved for the bus bay tool)", "Имя не должно содержать _bay_ (зарезервировано для инструмента автобусных карманов)").into());
         }
-        strips::validate(&self.effective_strips(), self.left_hand.unwrap_or(false), self.kerb)
+        let strips = self.effective_strips();
+        strips::validate(&strips, self.left_hand.unwrap_or(false), self.kerb)?;
+        structures::validate(self, &strips)
     }
 
     /// Things worth saying that do not stop the road being written: an outermost footway level
@@ -646,11 +665,16 @@ impl RoadSpec {
     /// across the roadway as it is laid (u across, v along `mark_period` metres), lines drawn
     /// with soft edges.
     pub fn painted_roadway(&self) -> Option<image::RgbaImage> {
-        let img = omsi_texture::decode_file(&self.roadway_tex).ok()?;
+        self.paint_roadway_from(&self.roadway_tex)
+    }
+
+    fn paint_roadway_from(&self, source: &Path) -> Option<image::RgbaImage> {
+        let img = omsi_texture::decode_file(source).ok()?;
         let src = image::RgbaImage::from_raw(img.width as u32, img.height as u32, img.rgba.clone())?;
         let (w, h) = (1024usize, 512usize);
         let mut buf = image::imageops::resize(&src, w as u32, h as u32, image::imageops::FilterType::Triangle);
         let len = self.mark_period();
+        let opacity = if self.season_textures || self.strips.iter().any(Strip::is_structure) { 1.0 } else { 0.96 };
         for m in &self.markings {
             let period = self.dash_period(m);
             for (x, dashed) in m.lines_at() {
@@ -667,7 +691,7 @@ impl RoadSpec {
                         }
                         let p = buf.get_pixel_mut(px as u32, py as u32);
                         for c in 0..3 {
-                            p.0[c] = (p.0[c] as f32 + (m.color[c] as f32 - p.0[c] as f32) * cover * 0.96) as u8;
+                            p.0[c] = (p.0[c] as f32 + (m.color[c] as f32 - p.0[c] as f32) * cover * opacity) as u8;
                         }
                     }
                 }
@@ -692,6 +716,12 @@ impl RoadSpec {
             let projected = s.projection();
             projected.compatible_sli(projected.left_hand.unwrap())
         } else { free_layout::emit(&s) }
+    }
+
+    pub(crate) fn structure_outline(&self) -> Vec<([f32; 2], [f32; 2])> {
+        let positions = strips::positions(&self.strips);
+        structures::faces(self, &self.strips, &positions).into_iter()
+            .map(|(_, a, b)| ([a.0, a.1], [b.0, b.1])).collect()
     }
 
     /// Translate only emitted coordinates, after computing widths and UVs.
@@ -818,7 +848,7 @@ impl RoadSpec {
                 Strip::Lane { dir, .. } => (0, dir.path_direction(), 0.9),
                 Strip::BusBay { .. } => (0, u8::from(left_hand), 0.9),
                 Strip::Footway { .. } => (1, 2, 0.4),
-                Strip::Median { .. } => continue,
+                _ => continue,
             };
             let _ = write!(s, "[path]\n{kind}\n{}\n{}\n{}\n{direction}\n\n",
                 num(self.strip_path_x(strip, lo, hi)), num(strip.height(self.kerb)), num(strip.width() * scale));
@@ -974,42 +1004,35 @@ impl RoadSpec {
         Ok(())
     }
 
+    pub(crate) fn full_tunnel(&self) -> bool {
+        self.tunnel.as_ref().is_some_and(|shell| shell.mode == TunnelMode::Full)
+    }
+
     fn write_normalised(&self, path: &Path) -> anyhow::Result<()> {
         let left_hand = self.left_hand.unwrap();
         anyhow::ensure!(self.roadway_tex.is_file(), crate::i18n::tr("The roadway texture is missing", "Отсутствует текстура проезжей части"));
         let dir = path.parent().unwrap();
         let tex_dir = crate::doc::safe::own_path(dir, "texture");
         std::fs::create_dir_all(&tex_dir)?;
-        let strip_textures = self.strips.iter().filter_map(|strip| match strip {
-            Strip::Footway { tex, .. } | Strip::Median { tex, .. } => Some(tex), _ => None,
-        });
-        for t in [&self.roadway_tex, &self.footway_tex, &self.footway_right_tex, &self.median_tex].into_iter().chain(strip_textures).filter(|t| t.is_file()) {
+        let strip_textures = self.strips.iter().filter_map(Strip::texture);
+        let shell_textures = self.tunnel.as_ref().into_iter()
+            .flat_map(|shell| [&shell.wall_tex, &shell.ceiling_tex, &shell.lamp_tex]);
+        for t in [&self.roadway_tex, &self.footway_tex, &self.footway_right_tex, &self.median_tex]
+            .into_iter().chain(strip_textures).chain(shell_textures).filter(|t| t.is_file())
+        {
             let name = t.file_name().unwrap();
             if self.strips.iter().any(|s| matches!(s, Strip::BusBay { .. })) && name == std::ffi::OsStr::new(&self.bay_tex_name()) {
                 // The independent bay file is managed exclusively by copy_bay_texture.
                 continue;
             }
-            if t.parent() != Some(tex_dir.as_path()) {
-                let target = tex_dir.join(name);
-                std::fs::copy(t, &target)?;
-                log::info!("road maker: copied {} -> {}", t.display(), target.display());
-                // (its settings and surface sound go with it)
-                for ext in ["cfg", "surf"] {
-                    let side = PathBuf::from(format!("{}.{ext}", t.display()));
-                    if side.is_file() {
-                        let target = tex_dir.join(format!("{}.{ext}", name.to_string_lossy()));
-                        std::fs::copy(&side, &target)?;
-                        log::info!("road maker: copied {} -> {}", side.display(), target.display());
-                    }
-                }
+            season_textures::copy_texture(t, &tex_dir, false)?;
+            if self.season_textures && !self.full_tunnel() {
+                season_textures::copy_variants(self, t, &tex_dir)?;
             }
         }
         self.copy_bay_texture(dir, false)?;
         if self.marked {
-            let img = self.painted_roadway().ok_or_else(|| anyhow::anyhow!(crate::i18n::tr("The roadway texture could not be read", "Не удалось прочитать текстуру проезжей части")))?;
-            let target = tex_dir.join(self.roadway_tex_name());
-            image::DynamicImage::ImageRgba8(img).to_rgb8().save(&target)?;
-            log::info!("road maker: wrote {}", target.display());
+            season_textures::paint(self, &self.roadway_tex, &tex_dir)?;
         }
         crate::doc::safe::write_atomic(path, &omsi_cfg::encode_text(&self.sli(left_hand).replace('\n', "\r\n")))?;
         log::info!("road maker: wrote {}", path.display());

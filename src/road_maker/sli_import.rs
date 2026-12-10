@@ -278,7 +278,7 @@ fn infer_section(
             }
         }
     };
-    let shoulder = |width| Strip::Median { width, raised: false, tex: PathBuf::new(), height: None };
+    let shoulder = |width| Strip::Median { uv: None, width, raised: false, tex: PathBuf::new(), height: None };
     let road_band = |i: usize| bands[i].covered && bands[i].flat && (bands[i].h - super::ROAD_H).abs() <= EPS && ped_counts[i] == 0;
     let mut strips = Vec::new();
     let mut i = 0;
@@ -298,7 +298,7 @@ fn infer_section(
                 if (b.h-p.start[2]).abs() > EPS {
                     log::info!("road maker: footway path x={:.3} source height {:.3}, output {:.3}", p.start[0], p.start[2], b.h);
                 }
-                strips.push(Strip::Footway { width, tex: material(b.texture), path: true, height: Some(b.h), path_offset: p.start[0]-(lo+hi)/2.0 });
+                strips.push(Strip::Footway { uv: None, width, tex: material(b.texture), path: true, height: Some(b.h), path_offset: p.start[0]-(lo+hi)/2.0 });
                 lo = hi;
             }
             i += 1;
@@ -343,7 +343,7 @@ fn infer_section(
                 continue;
             }
         }
-        strips.push(Strip::Median { width: b.hi-b.lo, raised: b.covered && b.h > super::ROAD_H + EPS, tex: material(b.texture), height: Some(b.h) });
+        strips.push(Strip::Median { uv: None, width: b.hi-b.lo, raised: b.covered && b.h > super::ROAD_H + EPS, tex: material(b.texture), height: Some(b.h) });
         i += 1;
     }
     let first = vehicles[0];

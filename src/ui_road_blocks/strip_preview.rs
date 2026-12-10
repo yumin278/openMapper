@@ -43,15 +43,18 @@ fn draw_origin(painter: &egui::Painter, x: f32, top: f32, bottom: f32) {
 }
 
 pub(super) fn draw(ui: &mut egui::Ui, s: &RoadSpec, tex: &mut TexCache, top: bool) {
+    let outline = if top { Vec::new() } else { s.structure_outline() };
+    let structural = !outline.is_empty();
     let (rect, _) = ui.allocate_exact_size(
-        Vec2::new(ui.available_width(), if top { 170.0 } else { 100.0 }),
+        Vec2::new(ui.available_width(), if top || structural { 170.0 } else { 100.0 }),
         Sense::hover(),
     );
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 3.0, Color32::from_rgb(28, 30, 33));
     let positions = s.strip_positions();
-    let lo = positions.first().map_or(0.0, |p| p.0);
-    let hi = positions.last().map_or(1.0, |p| p.1);
+    let points = || outline.iter().flat_map(|&(a, b)| [a, b]);
+    let lo = points().map(|p| p[0]).fold(positions.first().map_or(0.0, |p| p.0), f32::min);
+    let hi = points().map(|p| p[0]).fold(positions.last().map_or(1.0, |p| p.1), f32::max);
     let axis = PreviewAxis::new(rect, s.output_x(lo), s.output_x(hi));
     let scale = axis.scale;
     let x = |m| axis.pixel(s.output_x(m));
@@ -81,7 +84,21 @@ pub(super) fn draw(ui: &mut egui::Ui, s: &RoadSpec, tex: &mut TexCache, top: boo
     let panel_painter = ui.painter_at(panel);
     panel_painter.rect_filled(panel, 3.0, Color32::from_rgb(28, 30, 33));
     let bottom = rect.bottom() - 24.0;
+    let grade = crate::road_maker::ROAD_H;
+    let low = points().map(|p| p[1]).fold(grade, f32::min);
+    let high = points().map(|p| p[1]).chain(s.strips.iter().map(|strip| strip.height(s.kerb))).fold(grade, f32::max);
+    let height_scale = scale.min((bottom - rect.top() - 22.0) / (high - low).max(0.01));
+    let side_y = |h: f32| {
+        if structural {
+            bottom - 9.0 - (h - low) * height_scale
+        } else {
+            bottom - 9.0 - ((h - grade) * scale * 4.0).min(18.0)
+        }
+    };
     for (i, (strip, &(a, b))) in s.strips.iter().zip(&positions).enumerate() {
+        if structural && strip.is_structure() {
+            continue;
+        }
         let bus = matches!(
             strip,
             Strip::Lane { bus_only: true, .. } | Strip::BusBay { .. }
@@ -104,12 +121,14 @@ pub(super) fn draw(ui: &mut egui::Ui, s: &RoadSpec, tex: &mut TexCache, top: boo
                 },
             ),
             Strip::Median { tex, .. } => (Color32::from_rgb(100, 145, 90), tex),
+            Strip::Barrier { tex, .. } | Strip::CentreBarrier { tex } | Strip::TunnelWall { tex, .. } =>
+                (Color32::from_gray(156), tex),
         };
         let pic = tex.get(ui.ctx(), path);
         let y = if top {
             rect.top() + 8.0
         } else {
-            bottom - 9.0 - ((strip.height(s.kerb) - crate::road_maker::ROAD_H) * scale * 4.0).min(18.0)
+            side_y(strip.height(s.kerb))
         };
         let (u0, u1) = if matches!(strip, Strip::Lane { .. }) {
             (s.roadway_u(a), s.roadway_u(b))
@@ -180,17 +199,25 @@ pub(super) fn draw(ui: &mut egui::Ui, s: &RoadSpec, tex: &mut TexCache, top: boo
             let cy = if top { (y + bottom) / 2.0 } else { y - 11.0 };
             painter.circle_filled(Pos2::new(middle, cy), 4.0, Color32::WHITE);
         }
-        if i + 1 < s.strips.len() && strip.height(s.kerb) != s.strips[i + 1].height(s.kerb) {
+        if i + 1 < s.strips.len() && !s.strips[i + 1].is_structure()
+            && strip.height(s.kerb) != s.strips[i + 1].height(s.kerb)
+        {
             let end = if top {
                 y
             } else {
-                bottom - 9.0 - ((s.strips[i + 1].height(s.kerb) - crate::road_maker::ROAD_H) * scale * 4.0).min(18.0)
+                side_y(s.strips[i + 1].height(s.kerb))
             };
             painter.line_segment(
                 [Pos2::new(x(b), end), Pos2::new(x(b), bottom)],
                 Stroke::new(2.0, Color32::LIGHT_GRAY),
             );
         }
+    }
+    for (a, b) in outline {
+        painter.line_segment(
+            [Pos2::new(x(a[0]), side_y(a[1])), Pos2::new(x(b[0]), side_y(b[1]))],
+            Stroke::new(2.0, Color32::LIGHT_GRAY),
+        );
     }
     if top {
         let markings = if s.marked {
@@ -335,7 +362,7 @@ mod tests {
     /// A footway, a bus bay, two lanes either side of a median and a footway: only the bay and
     /// the lanes get an arrow, so only they get a label.
     fn road_maker_strip_preview_sample() -> RoadSpec {
-        let foot = |path| Strip::Footway {
+        let foot = |path| Strip::Footway { uv: None,
             width: 2.0,
             tex: PathBuf::new(),
             path,
@@ -354,7 +381,7 @@ mod tests {
                     bus_only: false,
                     path_offset: 0.0,
                 },
-                Strip::Median {
+                Strip::Median { uv: None,
                     width: 2.0,
                     raised: true,
                     tex: PathBuf::new(),

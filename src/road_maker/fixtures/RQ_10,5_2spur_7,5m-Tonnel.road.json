@@ -1,0 +1,104 @@
+{
+  "name": "RQ_10,5_2spur_7,5m-Tonnel",
+  "advanced": true,
+  "left_hand": false,
+  "marked": true,
+  "roadway_tex": "str_asphdrk.bmp",
+  "season_textures": false,
+  "strips": [
+    {
+      "TunnelWall": {
+        "kind": "Ramp",
+        "tex": "beton_tonnel.bmp"
+      }
+    },
+    {
+      "Median": {
+        "width": 0.4,
+        "raised": false,
+        "tex": ""
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Back",
+        "width": 3.75,
+        "bus_only": false
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Fwd",
+        "width": 3.75,
+        "bus_only": false
+      }
+    },
+    {
+      "Median": {
+        "width": 0.4,
+        "raised": false,
+        "tex": ""
+      }
+    },
+    {
+      "TunnelWall": {
+        "kind": "Ramp",
+        "tex": "beton_tonnel.bmp"
+      }
+    }
+  ],
+  "markings": [
+    {
+      "x": -3.85,
+      "style": "Solid",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.1,
+      "dash": 3,
+      "gap": 3
+    },
+    {
+      "x": 3.85,
+      "style": "Solid",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.1,
+      "dash": 3,
+      "gap": 3
+    },
+    {
+      "x": 0,
+      "style": "Dashed",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.17,
+      "dash": 3,
+      "gap": 3
+    }
+  ],
+  "tunnel": {
+    "mode": "Full",
+    "ceiling": 5.1,
+    "chamfer": 0.1,
+    "wall_tex": "Tonnel_stena.bmp",
+    "ceiling_tex": "Tonnel_potolok.bmp",
+    "lamp_tex": "Tonnel_svet.bmp",
+    "lamp": {
+      "width": 0.4,
+      "drop": 0.2
+    },
+    "air_path": {
+      "z": 6.9,
+      "width": 1
+    }
+  }
+}

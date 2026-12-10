@@ -1,0 +1,117 @@
+{
+  "name": "RQ_10,5_2spur_7,5m_Bridge",
+  "advanced": true,
+  "left_hand": false,
+  "marked": true,
+  "roadway_tex": "str_asphdrk.bmp",
+  "season_textures": true,
+  "strips": [
+    {
+      "Barrier": {
+        "kind": "B",
+        "tex": "str_betonplatten.bmp"
+      }
+    },
+    {
+      "Median": {
+        "width": 0.4,
+        "raised": false,
+        "tex": "str_betonplatten.bmp",
+        "height": 0.25,
+        "uv": {
+          "v": 0.167,
+          "inner_bottom": 0.741666,
+          "inner_top": 0.766666,
+          "outer_top": 0.80833
+        }
+      }
+    },
+    {
+      "Median": {
+        "width": 0.3,
+        "raised": false,
+        "tex": ""
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Back",
+        "width": 3.75,
+        "bus_only": false
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Fwd",
+        "width": 3.75,
+        "bus_only": false
+      }
+    },
+    {
+      "Median": {
+        "width": 0.3,
+        "raised": false,
+        "tex": ""
+      }
+    },
+    {
+      "Median": {
+        "width": 0.4,
+        "raised": false,
+        "tex": "str_betonplatten.bmp",
+        "height": 0.25,
+        "uv": {
+          "v": 0.167,
+          "inner_bottom": 0.741666,
+          "inner_top": 0.766666,
+          "outer_top": 0.80833
+        }
+      }
+    },
+    {
+      "Barrier": {
+        "kind": "B",
+        "tex": "str_betonplatten.bmp"
+      }
+    }
+  ],
+  "markings": [
+    {
+      "x": -3.85,
+      "style": "Solid",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.1,
+      "dash": 3,
+      "gap": 3
+    },
+    {
+      "x": 3.85,
+      "style": "Solid",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.1,
+      "dash": 3,
+      "gap": 3
+    },
+    {
+      "x": 0,
+      "style": "Dashed",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.17,
+      "dash": 3,
+      "gap": 3
+    }
+  ],
+  "deck": {}
+}

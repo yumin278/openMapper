@@ -12,7 +12,7 @@ fn spec() -> RoadSpec {
     RoadSpec {
         left_hand: Some(false),
         strips: vec![
-            Strip::Footway { path_offset: 0.0,
+            Strip::Footway { uv: None, path_offset: 0.0,
                 width: 2.0,
                 tex: PathBuf::new(),
                 path: true,
@@ -20,7 +20,7 @@ fn spec() -> RoadSpec {
             },
             Strip::BusBay { width: 3.0 },
             lane(Direction::Back, 3.0, true),
-            Strip::Median {
+            Strip::Median { uv: None,
                 width: 2.0,
                 raised: true,
                 tex: PathBuf::new(),
@@ -29,7 +29,7 @@ fn spec() -> RoadSpec {
             lane(Direction::Fwd, 4.0, false),
             lane(Direction::Fwd, 3.5, true),
             Strip::BusBay { width: 2.5 },
-            Strip::Footway { path_offset: 0.0,
+            Strip::Footway { uv: None, path_offset: 0.0,
                 width: 1.0,
                 tex: PathBuf::new(),
                 path: true,

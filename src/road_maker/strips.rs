@@ -36,6 +36,8 @@ pub enum Strip {
         /// The strip's height (m) above the ground; `None` derives it from `raised`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         height: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        uv: Option<StripUv>,
     },
     Footway {
         width: f32,
@@ -48,10 +50,68 @@ pub enum Strip {
         /// The footway's height (m) above the ground; `None` derives it from the kerb.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         height: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        uv: Option<StripUv>,
+    },
+    Barrier {
+        #[serde(default, skip_serializing_if = "BarrierKind::is_default")]
+        kind: BarrierKind,
+        #[serde(default, skip_serializing_if = "texture_is_empty")]
+        tex: PathBuf,
+    },
+    CentreBarrier {
+        #[serde(default, skip_serializing_if = "texture_is_empty")]
+        tex: PathBuf,
+    },
+    TunnelWall {
+        #[serde(default, skip_serializing_if = "WallFoot::is_default")]
+        kind: WallFoot,
+        #[serde(default, skip_serializing_if = "texture_is_empty")]
+        tex: PathBuf,
     },
     BusBay {
         width: f32,
     },
+}
+
+fn texture_is_empty(path: &std::path::Path) -> bool {
+    path.as_os_str().is_empty()
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BarrierKind {
+    #[default]
+    A,
+    B,
+}
+
+impl BarrierKind {
+    fn is_default(&self) -> bool { *self == Self::default() }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WallFoot {
+    #[default]
+    Ramp,
+    Step,
+}
+
+impl WallFoot {
+    fn is_default(&self) -> bool { *self == Self::default() }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct StripUv {
+    #[serde(default, skip_serializing_if = "super::zero_offset")]
+    pub v: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inner_bottom: Option<f32>,
+    #[serde(default, skip_serializing_if = "super::zero_offset")]
+    pub inner_top: f32,
+    #[serde(default, skip_serializing_if = "super::zero_offset")]
+    pub outer_top: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outer_bottom: Option<f32>,
 }
 
 fn path_default() -> bool {
@@ -63,6 +123,30 @@ fn path_is_default(path: &bool) -> bool {
 }
 
 impl Strip {
+    pub(crate) fn is_structure(&self) -> bool {
+        matches!(self, Self::Barrier { .. } | Self::CentreBarrier { .. } | Self::TunnelWall { .. })
+    }
+
+    pub(super) fn uv(&self) -> Option<&StripUv> {
+        match self {
+            Self::Median { uv, .. } | Self::Footway { uv, .. } => uv.as_ref(),
+            _ => None,
+        }
+    }
+
+    pub(super) fn texture(&self) -> Option<&PathBuf> {
+        match self {
+            Self::Median { tex, .. } | Self::Footway { tex, .. } | Self::Barrier { tex, .. }
+            | Self::CentreBarrier { tex } | Self::TunnelWall { tex, .. } => Some(tex),
+            _ => None,
+        }
+    }
+
+    fn cuts_canvas(&self) -> bool {
+        matches!(self, Self::CentreBarrier { .. })
+            || matches!(self, Self::Median { tex, .. } if !tex.as_os_str().is_empty())
+    }
+
     pub(super) fn path_offset(&self) -> f32 {
         match self {
             Self::Lane { path_offset, .. } | Self::Footway { path_offset, .. } => *path_offset,
@@ -76,6 +160,11 @@ impl Strip {
             | Self::Median { width, .. }
             | Self::Footway { width, .. }
             | Self::BusBay { width } => *width,
+            Self::Barrier { kind: BarrierKind::A, .. } => 0.75,
+            Self::Barrier { kind: BarrierKind::B, .. } => 0.5,
+            Self::CentreBarrier { .. } => 4.0,
+            Self::TunnelWall { kind: WallFoot::Ramp, .. } => 0.95,
+            Self::TunnelWall { kind: WallFoot::Step, .. } => 0.2,
         }
     }
 
@@ -91,14 +180,14 @@ impl Strip {
     /// footway whose AI path is turned off.
     pub fn has_ai_path(&self) -> bool {
         match self {
-            Self::Median { .. } => false,
+            Self::Median { .. } | Self::Barrier { .. } | Self::CentreBarrier { .. } | Self::TunnelWall { .. } => false,
             Self::Footway { path, .. } => *path,
             _ => true,
         }
     }
 
     pub fn is_roadway(&self) -> bool {
-        matches!(self, Self::Lane { .. } | Self::Median { .. })
+        matches!(self, Self::Lane { .. } | Self::Median { .. } | Self::CentreBarrier { .. })
     }
 }
 
@@ -157,10 +246,8 @@ pub fn canvas_width(strips: &[Strip]) -> f32 {
     strips
         .iter()
         .filter(|s| s.is_roadway())
-        .map(|s| match s {
-            Strip::Median { tex, .. } if !tex.as_os_str().is_empty() => 0.0,
-            _ => s.width(),
-        })
+        .filter(|s| !s.cuts_canvas())
+        .map(Strip::width)
         .sum::<f32>()
         .max(0.5)
 }
@@ -169,11 +256,10 @@ pub fn roadway_u(strips: &[Strip], x: f32) -> f32 {
     let mut used = x + roadway_width(strips) / 2.0;
     let mut removed = 0.0;
     for (strip, (lo, _)) in strips.iter().zip(positions(strips)) {
-        if let Strip::Median { width, tex, .. } = strip {
-            if !tex.as_os_str().is_empty() {
-                used -= (x - lo).clamp(0.0, *width);
-                removed += width;
-            }
+        if strip.cuts_canvas() {
+            let width = strip.width();
+            used -= (x - lo).clamp(0.0, width);
+            removed += width;
         }
     }
     used / (roadway_width(strips) - removed).max(0.1)
@@ -217,7 +303,7 @@ mod tests {
     #[test]
     fn widths_and_origin_exclude_bays_and_footways() {
         let strips = vec![
-            Strip::Footway { path_offset: 0.0,
+            Strip::Footway { uv: None, path_offset: 0.0,
                 width: 2.0,
                 tex: "side.png".into(),
                 path: true,
@@ -225,7 +311,7 @@ mod tests {
             },
             Strip::BusBay { width: 3.0 },
             lane(Direction::Back, 3.0),
-            Strip::Median {
+            Strip::Median { uv: None,
                 width: 2.0,
                 raised: true,
                 tex: "grass.png".into(),
@@ -257,23 +343,23 @@ mod tests {
 
     #[test]
     fn accepts_arbitrary_order_and_rejects_invalid_values() {
-        let foot = Strip::Footway { width: 2.0, tex: PathBuf::new(), path: true, height: Some(-0.1), path_offset: 0.5 };
-        let median = Strip::Median { width: 2.0, raised: true, tex: PathBuf::new(), height: None };
+        let foot = Strip::Footway { uv: None, width: 2.0, tex: PathBuf::new(), path: true, height: Some(-0.1), path_offset: 0.5 };
+        let median = Strip::Median { uv: None, width: 2.0, raised: true, tex: PathBuf::new(), height: None };
         assert!(validate(&[foot.clone(), median, lane(Direction::Fwd, 3.0), foot, Strip::BusBay { width: 3.0 }, lane(Direction::Back, 3.0)], false, 0.15).is_ok());
-        for strips in [vec![], vec![lane(Direction::Fwd, f32::NAN)], vec![lane(Direction::Fwd, -1.0)], vec![Strip::Lane { dir: Direction::Fwd, width: 3.0, bus_only: false, path_offset: 2.0 }], vec![lane(Direction::Fwd, 3.0), Strip::Footway { width: 2.0, tex: PathBuf::new(), path: true, height: None, path_offset: 1.1 }]] {
+        for strips in [vec![], vec![lane(Direction::Fwd, f32::NAN)], vec![lane(Direction::Fwd, -1.0)], vec![Strip::Lane { dir: Direction::Fwd, width: 3.0, bus_only: false, path_offset: 2.0 }], vec![lane(Direction::Fwd, 3.0), Strip::Footway { uv: None, width: 2.0, tex: PathBuf::new(), path: true, height: None, path_offset: 1.1 }]] {
             assert!(validate(&strips, false, 0.15).is_err(), "{strips:?}");
         }
     }
 
     #[test]
     fn a_specified_height_overrides_raised_and_the_kerb() {
-        let foot = Strip::Footway { path_offset: 0.0,
+        let foot = Strip::Footway { uv: None, path_offset: 0.0,
             width: 2.0,
             tex: PathBuf::new(),
             path: true,
             height: Some(0.30),
         };
-        let raised = Strip::Median {
+        let raised = Strip::Median { uv: None,
             width: 2.0,
             raised: true,
             tex: PathBuf::new(),
@@ -282,7 +368,7 @@ mod tests {
         assert_eq!(foot.height(0.15), 0.30);
         assert_eq!(raised.height(0.15), 0.25);
         // `raised` is ignored once a height is set.
-        let level = Strip::Median {
+        let level = Strip::Median { uv: None,
             width: 2.0,
             raised: false,
             tex: PathBuf::new(),
@@ -290,7 +376,7 @@ mod tests {
         };
         assert_eq!(level.height(0.15), 0.25);
         // Without a height the old behaviour holds.
-        let plain = Strip::Median {
+        let plain = Strip::Median { uv: None,
             width: 2.0,
             raised: false,
             tex: PathBuf::new(),

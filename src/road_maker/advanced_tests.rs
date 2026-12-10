@@ -73,7 +73,7 @@ fn raised_spec(name: &str, left_path: bool, median_height: Option<f32>) -> RoadS
         name: name.into(),
         left_hand: Some(false),
         strips: vec![
-            Strip::Footway { path_offset: 0.0,
+            Strip::Footway { uv: None, path_offset: 0.0,
                 width: 2.0,
                 tex: PathBuf::new(),
                 path: left_path,
@@ -97,7 +97,7 @@ fn raised_spec(name: &str, left_path: bool, median_height: Option<f32>) -> RoadS
                 bus_only: false,
                 path_offset: 0.0,
             },
-            Strip::Footway { path_offset: 0.0,
+            Strip::Footway { uv: None, path_offset: 0.0,
                 width: 2.0,
                 tex: PathBuf::new(),
                 path: true,
@@ -115,7 +115,7 @@ fn footway_without_an_ai_path_omits_its_path_and_renumbers_bus_and_bay_paths() {
     std::fs::create_dir_all(&dir).unwrap();
     let asphalt = tex(&dir, "asph.png", 80);
     let side = tex(&dir, "side.png", 150);
-    let foot = |p: bool| Strip::Footway { path_offset: 0.0,
+    let foot = |p: bool| Strip::Footway { uv: None, path_offset: 0.0,
         width: 2.0,
         tex: PathBuf::new(),
         path: p,
@@ -133,7 +133,7 @@ fn footway_without_an_ai_path_omits_its_path_and_renumbers_bus_and_bay_paths() {
                 bus_only: true,
                 path_offset: 0.0,
             },
-            Strip::Median {
+            Strip::Median { uv: None,
                 width: 2.0,
                 raised: true,
                 tex: PathBuf::new(),
@@ -265,7 +265,7 @@ fn a_strip_below_the_roadway_is_allowed_and_a_level_footway_warns() {
     std::fs::create_dir_all(&dir).unwrap();
     let asphalt = tex(&dir, "asph.png", 80);
     let side = tex(&dir, "side.png", 150);
-    let foot = |h: f32| Strip::Footway { path_offset: 0.0,
+    let foot = |h: f32| Strip::Footway { uv: None, path_offset: 0.0,
         width: 2.0,
         tex: PathBuf::new(),
         path: true,

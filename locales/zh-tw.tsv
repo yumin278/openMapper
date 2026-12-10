@@ -5738,3 +5738,34 @@ signal head positions	個燈頭位置
 no such light: shows green in the game	沒有此燈組：在遊戲中顯示綠燈
 Signal heads showing a light their crossing does not have	顯示路口沒有的燈組的燈頭
 A signal head shows the light of its crossing's program whose number it keeps; this number is past the program's last light, so in openOMSI the head stays green. Select it and choose its light again in its properties (Linked objects).	燈頭會顯示其路口燈號程式中與它所記序號對應的燈組；此序號超出程式的最後一個燈組，所以在 openOMSI 中燈頭會一直亮綠燈。請選取它，並在屬性（連結物件）中重新選擇燈組。
+Barrier	護欄
+Centre barrier	中央護欄
+Tunnel wall	隧道牆腳
+Bridge deck	橋面板
+Tunnel shell	隧道殼
+Ceiling height	天花板高度
+Lamp strip	燈帶
+Air path	空中路徑
+Seasonal textures (winter snow)	季節貼圖（冬季積雪）
+Full	完整隧道
+End cap	洞口平頂寬度
+Chamfer	倒角
+Wall texture	牆身貼圖
+Ceiling texture	天花板貼圖
+Lamp texture	燈帶貼圖
+Lamp drop	燈帶下凸高度
+Full tunnels use the same textures in every season	完整隧道全年使用相同貼圖
+Advanced UV	進階 UV
+Custom UV	自訂 UV
+Inner top U	內側頂部 U
+Outer top U	外側頂部 U
+Inner bottom U	內側底部 U
+Outer bottom U	外側底部 U
+Strip UV values must be finite	積木的 UV 數值必須為有限值
+Barriers and tunnel walls require an outside edge and a surface beside them	護欄及隧道牆腳必須放在最外側並與路面相接
+Barrier A needs a 0.10 m neighbour and B needs a 0.25 m neighbour	A 型護欄需要 0.10 m 高的相鄰積木，B 型則需要 0.25 m
+A centre barrier needs a 0.10 m surface on both sides	中央護欄兩側須接 0.10 m 高的路面
+A bridge deck needs a barrier at each edge	橋面板兩側均需要護欄
+A tunnel shell needs a tunnel wall at each edge	隧道殼兩側均需要隧道牆腳
+The tunnel dimensions are invalid	隧道尺寸無效
+Contains bridge, tunnel or custom UV geometry	包含橋梁、隧道或自訂 UV 斷面

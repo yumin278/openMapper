@@ -2,7 +2,7 @@
 use super::*;
 
 // A strip is an editing unit, not necessarily a separate SLI surface.
-type Point = (f32, f32, f32, f32);
+use super::structures::Point;
 type Profile = (usize, Point, Point);
 
 /// Join consecutive flat faces only when their geometry and UV mapping agree.
@@ -34,6 +34,7 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
     );
     if spec.source_height_profile.is_empty() {
         for (strip, (lo, hi)) in strips.iter().zip(&positions) {
+            if strip.is_structure() { continue; }
             let h = strip.height(spec.kerb);
             let _ = write!(
                 text,
@@ -88,6 +89,9 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
             _ => 0,
         });
     }
+    let structures = structures::faces(spec, strips, &positions).into_iter()
+        .map(|(tex, a, b)| (texture_index(tex), a, b))
+        .collect::<Vec<_>>();
     let bay_index = textures.len();
     if strips.iter().any(|s| matches!(s, Strip::BusBay { .. })) {
         textures.push(spec.bay_tex_name());
@@ -96,9 +100,16 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
         let _ = write!(text, "[texture]\n{name}\n\n");
     }
     let mut profiles = Vec::new();
+    let on_left = |i: usize| positions[i].0 + positions[i].1 < 0.0;
     for (i, (strip, (lo, hi))) in strips.iter().zip(&positions).enumerate() {
         let h = strip.height(spec.kerb);
+        if strip.is_structure() { continue; }
         let (index, u0, u1, v) = match strip {
+            _ if strip.uv().is_some() => {
+                let uv = strip.uv().unwrap();
+                let (u0, u1) = if on_left(i) { (uv.outer_top, uv.inner_top) } else { (uv.inner_top, uv.outer_top) };
+                (indices[i], u0, u1, uv.v)
+            }
             Strip::Lane { .. } => (
                 0,
                 spec.roadway_u(*lo),
@@ -106,7 +117,9 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
                 spec.roadway_v(),
             ),
             Strip::BusBay { .. } => (bay_index, 0.0, 1.0, spec.roadway_v()),
-            Strip::Footway { .. } if i == 0 => (indices[i], 0.187, 0.953, 0.2),
+            Strip::Footway { .. } if i == 0 || (i == 1 && strips[0].is_structure()) => {
+                (indices[i], 0.187, 0.953, 0.2)
+            }
             Strip::Footway { .. } => (indices[i], 0.953, 0.187, 0.2),
             Strip::Median { width, tex, .. } if !tex.as_os_str().is_empty() => {
                 (indices[i], 0.0, 1.0, *width)
@@ -120,6 +133,7 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
                 spec.roadway_u(*hi),
                 spec.roadway_v(),
             ),
+            _ => unreachable!("structural strips have their own profiles"),
         };
         let footway_has_texture = |i: usize| match &strips[i] {
             Strip::Footway { tex, .. } => {
@@ -132,7 +146,20 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
         }
         if let Some(next) = strips.get(i + 1) {
             let next_h = next.height(spec.kerb);
-            if h != next_h {
+            if h != next_h && !next.is_structure() {
+                let higher = if h > next_h { i } else { i + 1 };
+                if let Some(uv) = strips[higher].uv() {
+                    let on_right_edge = higher == i;
+                    let inner = on_right_edge == on_left(higher);
+                    let (bottom, top) = if inner {
+                        (uv.inner_bottom.unwrap_or(uv.inner_top), uv.inner_top)
+                    } else {
+                        (uv.outer_bottom.unwrap_or(uv.outer_top), uv.outer_top)
+                    };
+                    let (u0, u1) = if h < next_h { (bottom, top) } else { (top, bottom) };
+                    push_profile(&mut profiles, indices[higher], (*hi, h, u0, uv.v), (*hi, next_h, u1, uv.v));
+                    continue;
+                }
                 let index = if matches!(strip, Strip::Footway { .. }) {
                     indices[i]
                 } else if matches!(next, Strip::Footway { .. }) {
@@ -159,7 +186,7 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
         }
     }
     // Write the consolidated surface only after the entire cross-section is built.
-    for (index, a, b) in profiles {
+    for (index, a, b) in profiles.into_iter().chain(structures) {
         let _ = write!(text, "[profile]\n{index}\n\n");
         for (x, h, u, v) in [a, b] {
             let _ = write!(
@@ -169,7 +196,7 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
             );
         }
     }
-    for (i, (strip, (lo, hi))) in strips.iter().zip(&positions).enumerate() {
+    for (strip, (lo, hi)) in strips.iter().zip(&positions) {
         if !strip.has_ai_path() {
             continue;
         }
@@ -185,7 +212,7 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
                 }).min_by(|a, b| a.0.total_cmp(&b.0));
                 (0, adjacent.expect("validated lane").1.path_direction(), 0.9)
             }
-            Strip::Median { .. } => continue,
+            _ => continue,
         };
         let _ = write!(
             text,
@@ -194,6 +221,10 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
             num(strip.height(spec.kerb)),
             num(strip.width() * scale)
         );
+    }
+    if let Some((x, path)) = structures::air_path(spec, &positions) {
+        let _ = write!(text, "[path]\n3\n{}\n{}\n{}\n2\n\n",
+            num(spec.output_x(x)), num(path.z), num(path.width));
     }
     text
 }
@@ -205,7 +236,8 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
 /// The source's heights are kept where they cover the cross section; a strip that has been
 /// raised above them keeps its own height.
 fn collision_profile(spec: &RoadSpec, strips: &[Strip], positions: &[(f32, f32)]) -> Vec<HeightSpan> {
-    let bounds: Vec<(f32, f32)> = strips.iter().zip(positions).map(|(_, (a, b))| (*a, *b)).collect();
+    let bounds: Vec<_> = strips.iter().zip(positions)
+        .filter(|(strip, _)| !strip.is_structure()).map(|(_, &bounds)| bounds).collect();
     if bounds.is_empty() {
         return Vec::new();
     }
@@ -230,9 +262,12 @@ fn collision_profile(spec: &RoadSpec, strips: &[Strip], positions: &[(f32, f32)]
         let mid = (a + b) / 2.0;
         let strip_height = strips
             .iter()
-            .zip(&bounds)
-            .find(|(_, (s0, s1))| mid > *s0 && mid < *s1)
+            .zip(positions)
+            .find(|(s, (s0, s1))| !s.is_structure() && mid > *s0 && mid < *s1)
             .map(|(s, _)| s.height(spec.kerb));
+        if strips.iter().zip(positions).any(|(s, &(lo, hi))| s.is_structure() && mid > lo && mid < hi) {
+            continue;
+        }
         let source_height = source.iter().find(|s| mid > s.x0 && mid < s.x1).map(|s| s.z);
         let z = match (strip_height, source_height) {
             (Some(h), Some(src)) => h.max(src),

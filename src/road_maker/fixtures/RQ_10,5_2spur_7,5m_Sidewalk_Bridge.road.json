@@ -1,0 +1,119 @@
+{
+  "name": "RQ_10,5_2spur_7,5m_Sidewalk_Bridge",
+  "advanced": true,
+  "left_hand": false,
+  "marked": true,
+  "roadway_tex": "str_asphdrk.bmp",
+  "season_textures": true,
+  "strips": [
+    {
+      "Barrier": {
+        "kind": "B",
+        "tex": "str_betonplatten.bmp"
+      }
+    },
+    {
+      "Footway": {
+        "width": 2,
+        "tex": "str_gehweg02.bmp",
+        "height": 0.25,
+        "path": true,
+        "path_offset": 0.335,
+        "uv": {
+          "v": 0.2,
+          "inner_bottom": 0.995,
+          "inner_top": 0.973,
+          "outer_top": 0.667
+        }
+      }
+    },
+    {
+      "Median": {
+        "width": 0.4,
+        "raised": false,
+        "tex": ""
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Back",
+        "width": 3.75,
+        "bus_only": false
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Fwd",
+        "width": 3.75,
+        "bus_only": false
+      }
+    },
+    {
+      "Median": {
+        "width": 0.4,
+        "raised": false,
+        "tex": ""
+      }
+    },
+    {
+      "Footway": {
+        "width": 2,
+        "tex": "str_gehweg02.bmp",
+        "height": 0.25,
+        "path": true,
+        "path_offset": -0.335,
+        "uv": {
+          "v": 0.2,
+          "inner_bottom": 0.995,
+          "inner_top": 0.973,
+          "outer_top": 0.667
+        }
+      }
+    },
+    {
+      "Barrier": {
+        "kind": "B",
+        "tex": "str_betonplatten.bmp"
+      }
+    }
+  ],
+  "markings": [
+    {
+      "x": -3.85,
+      "style": "Solid",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.1,
+      "dash": 3,
+      "gap": 3
+    },
+    {
+      "x": 3.85,
+      "style": "Solid",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.1,
+      "dash": 3,
+      "gap": 3
+    },
+    {
+      "x": 0,
+      "style": "Dashed",
+      "color": [
+        196,
+        197,
+        198
+      ],
+      "width": 0.17,
+      "dash": 3,
+      "gap": 3
+    }
+  ],
+  "deck": {}
+}
