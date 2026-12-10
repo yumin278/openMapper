@@ -94,7 +94,7 @@ fn the_counts_come_from_the_settings_beside_the_sco() {
         light_program: true,
         helpers: Vec::new(),
         paths: 2,
-        half_width: 0.0,
+        half_width: 0.0, edge_placeable: false,
         lanes: (0, 0, 0),
         spline_paths: Vec::new(),
     });

@@ -33,6 +33,7 @@ mod crossing_insert;
 mod editable;
 mod ed_lean;
 mod editor;
+mod edge_placement;
 mod end_snap;
 mod gpu;
 mod heightmap;
