@@ -397,6 +397,12 @@ pub(super) fn faces<'a>(
             _ => {}
         }
     }
+    for (x, z, track) in tram::tracks(spec, strips, positions) {
+        for rail in [&tram::LEFT_RAIL, &tram::RIGHT_RAIL] {
+            let points: Vec<_> = rail.iter().map(|&(dx, dy, u)| (x + dx, z + dy, u)).collect();
+            profile(&mut faces, &track.rail_tex, tram::RAIL_V, &points);
+        }
+    }
     if let Some(shell) = spec
         .tunnel
         .as_ref()

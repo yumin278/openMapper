@@ -765,8 +765,9 @@ impl Editor {
         for (k, id) in &splines {
             let Some(s) = doc.spline(*k, *id).cloned() else { continue };
             self.history.touch_tile(doc, *k);
-            // (a wire cuts no hole in the ground under it)
-            let w = MapSpline { file: wire.to_string(), id: ids[id], prev_id: link(s.prev_id), next_id: link(s.next_id), mirror: false, terrain_align: None, ..s };
+            // (a wire cuts no hole in the ground under it; it is mirrored as the track is, for
+            // a road type laid mirrored on a left-hand map carries its wire to the other side too)
+            let w = MapSpline { file: wire.to_string(), id: ids[id], prev_id: link(s.prev_id), next_id: link(s.next_id), mirror: s.mirror, terrain_align: None, ..s };
             let t = doc.tiles.get_mut(k).unwrap();
             t.tile.splines.push(w);
             t.touch_content();

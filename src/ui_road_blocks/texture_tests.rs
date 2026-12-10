@@ -20,7 +20,7 @@ fn draw(label: &str, textures: Vec<PathBuf>, roadway: Option<PathBuf>) -> (RoadS
     let screen = egui::Rect::from_min_size(Pos2::ZERO, Vec2::new(1400.0, 3000.0));
     let output = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |root| {
         egui::CentralPanel::default().show(root, |ui| {
-            RoadBlocks::maker_ui(ui, &mut spec, &mut list, &mut search, &roots, &mut pics, &mut canvas, false, None);
+            RoadBlocks::maker_ui(ui, &mut spec, &mut list, &mut search, &roots, &mut pics, &mut canvas, false, None, None);
         });
     });
     let text = output

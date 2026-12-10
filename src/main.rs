@@ -190,6 +190,7 @@ mod ui_gtfs;
 mod ui_outliner;
 mod ui_path_rules;
 mod ui_palette;
+mod ui_road_palette;
 mod ui_profile;
 mod ui_uv;
 mod ui_views;

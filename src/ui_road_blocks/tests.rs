@@ -1,8 +1,8 @@
 use super::*;
 use crate::road_maker::{Direction, Strip};
-fn lane(dir: Direction) -> Strip { Strip::Lane { dir, width: 3.0, bus_only: false, path_offset: 0.0 } }
+fn lane(dir: Direction) -> Strip { Strip::Lane { dir, width: 3.0, bus_only: false, path_offset: 0.0, track: None } }
 fn foot(offset: f32) -> Strip { Strip::Footway { uv: None, width: 2.0, tex: PathBuf::new(), path: true, height: Some(0.25), path_offset: offset } }
-fn median() -> Strip { Strip::Median { outer_height: None, uv: None, width: 1.0, raised: true, tex: PathBuf::new(), height: Some(0.3) } }
+fn median() -> Strip { Strip::Median { outer_height: None, uv: None, width: 1.0, raised: true, tex: PathBuf::new(), height: Some(0.3), track: None } }
 #[test]
 fn new_and_legacy_drafts_are_blocks() {
     let mut blocks = RoadBlocks::default();
@@ -51,4 +51,34 @@ fn old_footway_json_defaults_to_zero_offset() {
     let strip: Strip = serde_json::from_str(old).unwrap();
     assert!(matches!(strip, Strip::Footway { path_offset: 0.0, .. }));
     assert!(!serde_json::to_string(&strip).unwrap().contains("path_offset"));
+}
+
+#[test]
+fn a_new_tram_track_takes_the_stock_pictures_when_installed() {
+    use crate::road_maker::Track;
+    let textures = vec![PathBuf::from("x/TUNNELSCHWARZ.tga"), PathBuf::from("x/ol_trans.TGA"), PathBuf::from("x/RELS.bmp")];
+    let (mut track, mut wire, mut pickup): (Option<Track>, PathBuf, PathBuf) = (None, PathBuf::new(), PathBuf::new());
+    strip_panel::set_track(&mut track, &mut wire, &mut pickup, true, false, &textures);
+    assert_eq!(track, Some(Track { rail_tex: "x/RELS.bmp".into() }));
+    assert_eq!(wire, PathBuf::from("x/TUNNELSCHWARZ.tga"));
+    assert_eq!(pickup, PathBuf::from("x/ol_trans.TGA"));
+    // (pictures already chosen are kept; only the empty one is filled)
+    let (mut second, mut chosen, mut empty) = (None, PathBuf::from("mine.tga"), PathBuf::new());
+    strip_panel::set_track(&mut second, &mut chosen, &mut empty, true, false, &textures);
+    assert_eq!(chosen, PathBuf::from("mine.tga"));
+    assert_eq!(empty, PathBuf::from("x/ol_trans.TGA"));
+    let (mut chosen, mut kept) = (PathBuf::from("a.tga"), PathBuf::from("b.tga"));
+    strip_panel::set_track(&mut second, &mut chosen, &mut kept, true, false, &textures);
+    assert_eq!((chosen, kept), (PathBuf::from("a.tga"), PathBuf::from("b.tga")));
+    // (not the first track: nothing is filled)
+    let (mut w, mut p) = (PathBuf::new(), PathBuf::new());
+    strip_panel::set_track(&mut second, &mut w, &mut p, true, true, &textures);
+    assert!(w.as_os_str().is_empty() && p.as_os_str().is_empty());
+    // (nothing installed: empty values, no panic)
+    let (mut bare, mut bare_wire, mut bare_pickup) = (None, PathBuf::new(), PathBuf::new());
+    strip_panel::set_track(&mut bare, &mut bare_wire, &mut bare_pickup, true, false, &[]);
+    assert_eq!(bare, Some(Track::default()));
+    assert!(bare_wire.as_os_str().is_empty() && bare_pickup.as_os_str().is_empty());
+    strip_panel::set_track(&mut bare, &mut bare_wire, &mut bare_pickup, false, true, &[]);
+    assert!(bare.is_none());
 }

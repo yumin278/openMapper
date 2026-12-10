@@ -19,6 +19,14 @@ impl Direction {
     }
 }
 
+/// A tram track: two rails and a kind 2 path, laid as `rail_ks.sli` lays them.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Track {
+    /// The rails' texture (empty: texture 0, with a warning).
+    pub rail_tex: PathBuf,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Strip {
     Lane {
@@ -28,10 +36,16 @@ pub enum Strip {
         /// Imported path position relative to the lane centre, in metres.
         #[serde(default, skip_serializing_if = "super::zero_offset")]
         path_offset: f32,
+        /// A tram track laid in the lane.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        track: Option<Track>,
     },
     Median {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         outer_height: Option<f32>,
+        /// A tram track laid in the strip.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        track: Option<Track>,
         width: f32,
         raised: bool,
         tex: PathBuf,
@@ -136,6 +150,27 @@ impl Strip {
             || matches!(self, Self::Median { tex, .. } if !tex.as_os_str().is_empty())
     }
 
+    pub fn track(&self) -> Option<&Track> {
+        match self {
+            Self::Lane { track, .. } | Self::Median { track, .. } => track.as_ref(),
+            _ => None,
+        }
+    }
+
+    /// Where a track's centre and path lie across the section (layout x) and how high.
+    /// A sloped median is interpolated at the centre.
+    pub(crate) fn track_origin(&self, bounds: (f32, f32), kerb: f32, section_centre: f32) -> Option<(f32, f32)> {
+        self.track()?;
+        let (lo, hi) = bounds;
+        let x = match self {
+            Self::Lane { .. } => super::RoadSpec::strip_path_center(self, lo, hi),
+            _ => (lo + hi) / 2.0,
+        };
+        let (a, b) = self.edge_heights(bounds, kerb, section_centre);
+        let z = if hi - lo > 1e-6 { a + (b - a) * ((x - lo) / (hi - lo)) } else { a };
+        Some((x, z))
+    }
+
     pub(super) fn path_offset(&self) -> f32 {
         match self {
             Self::Lane { path_offset, .. } | Self::Footway { path_offset, .. } => *path_offset,
@@ -225,6 +260,9 @@ pub(super) fn warnings(strips: &[Strip], kerb: f32) -> Vec<String> {
         }
         if !strip.path_offset().is_finite() || strip.path_offset().abs() > w / 2.0 {
             warnings.push(super::sli_import::invalid_paths().into());
+        }
+        if strip.track().is_some_and(|t| t.rail_tex.as_os_str().is_empty()) {
+            warnings.push(tr("Strip {} has a tram track without a rail texture", "У полосы {} путь трамвая без текстуры рельсов").replace("{}", &number));
         }
         if let Some(uv) = strip.uv() {
             if ![Some(uv.v), Some(uv.inner_top), Some(uv.outer_top), uv.inner_bottom, uv.outer_bottom]
@@ -322,7 +360,7 @@ mod tests {
             dir,
             width,
             bus_only: false,
-            path_offset: 0.0,
+            path_offset: 0.0, track: None,
         }
     }
 
@@ -341,7 +379,7 @@ mod tests {
                 width: 2.0,
                 raised: true,
                 tex: "grass.png".into(),
-                height: None,
+                height: None, track: None,
             },
             lane(Direction::Fwd, 4.0),
             Strip::BusBay { width: 2.5 },
@@ -369,9 +407,9 @@ mod tests {
     #[test]
     fn accepts_arbitrary_order_and_warns_about_invalid_values() {
         let foot = Strip::Footway { uv: None, width: 2.0, tex: PathBuf::new(), path: true, height: Some(-0.1), path_offset: 0.5 };
-        let median = Strip::Median { outer_height: None, uv: None, width: 2.0, raised: true, tex: PathBuf::new(), height: None };
+        let median = Strip::Median { outer_height: None, uv: None, width: 2.0, raised: true, tex: PathBuf::new(), height: None, track: None };
         assert!(warnings(&[foot.clone(), median, lane(Direction::Fwd, 3.0), foot, Strip::BusBay { width: 3.0 }, lane(Direction::Back, 3.0)], 0.15).is_empty());
-        for strips in [vec![], vec![lane(Direction::Fwd, f32::NAN)], vec![lane(Direction::Fwd, -1.0)], vec![Strip::Lane { dir: Direction::Fwd, width: 3.0, bus_only: false, path_offset: 2.0 }], vec![lane(Direction::Fwd, 3.0), Strip::Footway { uv: None, width: 2.0, tex: PathBuf::new(), path: true, height: None, path_offset: 1.1 }]] {
+        for strips in [vec![], vec![lane(Direction::Fwd, f32::NAN)], vec![lane(Direction::Fwd, -1.0)], vec![Strip::Lane { dir: Direction::Fwd, width: 3.0, bus_only: false, path_offset: 2.0, track: None }], vec![lane(Direction::Fwd, 3.0), Strip::Footway { uv: None, width: 2.0, tex: PathBuf::new(), path: true, height: None, path_offset: 1.1 }]] {
             let spec = super::super::RoadSpec { strips, left_hand: Some(false), ..Default::default() };
             assert!(!spec.warnings().is_empty());
             assert_eq!(spec.sli(false).is_empty(), spec.strips.is_empty());
@@ -390,7 +428,7 @@ mod tests {
             width: 2.0,
             raised: true,
             tex: PathBuf::new(),
-            height: Some(0.25),
+            height: Some(0.25), track: None,
         };
         assert_eq!(foot.height(0.15), 0.30);
         assert_eq!(raised.height(0.15), 0.25);
@@ -399,7 +437,7 @@ mod tests {
             width: 2.0,
             raised: false,
             tex: PathBuf::new(),
-            height: Some(0.25),
+            height: Some(0.25), track: None,
         };
         assert_eq!(level.height(0.15), 0.25);
         // Without a height the old behaviour holds.
@@ -407,7 +445,7 @@ mod tests {
             width: 2.0,
             raised: false,
             tex: PathBuf::new(),
-            height: None,
+            height: None, track: None,
         };
         assert_eq!(plain.height(0.15), 0.10);
     }

@@ -217,8 +217,8 @@ fn road_blocks_bus_lanes_keep_their_rules_on_widened_approaches() {
     std::fs::create_dir_all(&dir).unwrap();
     // This fixture's model lists the forward lane first, the backward (incoming) lane second.
     let spec = RoadSpec { name:"road".into(),advanced:true,left_hand:Some(false),strips:vec![
-        Strip::Lane { dir:Direction::Fwd,width:3.0,bus_only:false,path_offset:0.0 },
-        Strip::Lane { dir:Direction::Back,width:3.0,bus_only:true,path_offset:0.0 },
+        Strip::Lane { dir:Direction::Fwd,width:3.0,bus_only:false,path_offset:0.0, track: None },
+        Strip::Lane { dir:Direction::Back,width:3.0,bus_only:true,path_offset:0.0, track: None },
     ],..Default::default() }.normalised(false);
     std::fs::write(dir.join("road.sli"),spec.sli(false)).unwrap();
     std::fs::write(dir.join("road.road.json"),serde_json::to_vec_pretty(&spec).unwrap()).unwrap();
