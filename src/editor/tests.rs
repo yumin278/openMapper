@@ -5863,3 +5863,30 @@ fn a_plant_stroke_is_one_step_and_a_line_sets_its_rows_out() {
     // include!("../junction_placement_tests.rs");
     // include!("../junction_rebuild_tests.rs");
 
+
+/// Making a crossing of AI path splines: an unseen spline with a `[path]` is picked by a click
+/// even with the technical things and the lanes switched off, as the mode shows them; outside
+/// the mode it is still passed by.
+#[test]
+fn a_candidate_spline_is_picked_in_the_crossing_from_splines_mode_only() {
+    let mut doc = flat_map(1);
+    add_spline(&mut doc, (0, 0), 1, 100.0, 100.0, 0.0, 60.0, 0, 0);
+    let mut ed = Editor::default();
+    ed.open(doc);
+    ed.set_tool(Tool::Select);
+    ed.show_technical = false;
+    ed.show_lanes = false;
+    let mut assets = Assets::new(std::env::temp_dir().join("openmapper-no-omsi"), std::env::temp_dir().join("openmapper-no-content"));
+    let lane = crate::assets::SplineModel {
+        def: omsi_scenery::Spline { paths: vec![omsi_scenery::PathDef { kind: 0, start: [0.0, 0.0, 0.0], width: 3.5, direction: 0, ..Default::default() }], ..Default::default() },
+        materials: Vec::new(),
+        half_width: 3.0,
+    };
+    assert!(crate::crossing_from_splines::is_candidate(&lane.def));
+    assets.splines.insert("splines\\road.sli".into(), crate::assets::Slot::Ready(std::sync::Arc::new(lane)));
+    let aim = |ed: &Editor, assets: &mut Assets| ed.pick(assets, DVec3::new(100.0, 130.0, 20.0), -DVec3::Z, Some(DVec3::new(100.0, 130.0, 0.0)));
+    ed.crossing_from_splines = true;
+    assert_eq!(aim(&ed, &mut assets), Some(Sel::Spline((0, 0), 1)), "picked in the mode");
+    ed.crossing_from_splines = false;
+    assert_eq!(aim(&ed, &mut assets), None, "not picked outside it");
+}

@@ -478,7 +478,7 @@ impl Editor {
                     continue;
                 }
                 // (an AI path is seen only as lines, with the lanes shown: otherwise not picked)
-                if ai && !paths_only && !(self.show_lanes || self.show_technical) {
+                if ai && !paths_only && !(self.show_lanes || self.show_technical || by_splines) {
                     continue;
                 }
                 // (the drawn surface, not the centre line: a kerb sits beside its line, a road

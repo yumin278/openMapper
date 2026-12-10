@@ -1636,6 +1636,9 @@ impl Editor {
                 self.cutting = false;
             }
             self.tool = t;
+            if t != Tool::Select && std::mem::take(&mut self.crossing_from_splines) {
+                log::info!("crossing from splines: mode off (tool changed to {:?})", t);
+            }
             self.sync_path_type();
             self.leave_selection_for_paths();
         }
