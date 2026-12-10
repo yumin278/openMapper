@@ -36,7 +36,7 @@ fn road_maker_x_offset_is_output_only_in_both_writers() {
             name: "Test Road".into(),
             imported_sli,
             lane_width: 3.278,
-            roadway_tex: "road.bmp".into(),
+            roadway_tex: Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/icons/app/openmapper-256.png"),
             footway_tex: "side.bmp".into(),
             ..Default::default()
         }
