@@ -74,6 +74,26 @@ pub struct SideOptions {
     pub mirror: bool,
 }
 
+/// Order either an open chain or a closed loop, carrying the direction of each piece.
+fn ordered_chain(doc: &Document, component: &[(TileKey, i64)]) -> Option<(Vec<(TileKey, i64, bool)>, bool)> {
+    if let Some(open) = crate::reshape::chain_order(doc, component) { return Some((open, false)); }
+    let &(key, first) = component.first()?;
+    let wanted: std::collections::HashSet<i64> = component.iter().map(|(_, id)| *id).collect();
+    let mut order = vec![(key, first, true)];
+    loop {
+        let (k, id, forward) = *order.last()?;
+        let s = doc.spline(k, id)?;
+        let next = if forward { s.next_id } else { s.prev_id };
+        if next == first {
+            return (order.len() == wanted.len() && doc.spline(key, first)?.prev_id == id).then_some((order, true));
+        }
+        if !wanted.contains(&next) || order.iter().any(|(_, id, _)| *id == next) { return None; }
+        let (nk, neighbour) = doc.find_spline(next)?;
+        let forward = if neighbour.prev_id == id { true } else if neighbour.next_id == id { false } else { return None };
+        order.push((nk, next, forward));
+    }
+}
+
 /// Prepare every piece before changing the document, including all requested sides.
 pub fn place(doc: &mut Document, library: &Library, selection: &[(TileKey, i64)], target: &str, gap: f64, sides: &[SideOptions]) -> Result<Vec<(TileKey, i64)>, &'static str> {
     let fail = || crate::i18n::tr("Select one connected spline chain with valid profiles", "Выберите одну связанную цепочку сплайнов с профилями");
@@ -89,16 +109,16 @@ pub fn place(doc: &mut Document, library: &Library, selection: &[(TileKey, i64)]
             component.push((key, id));
             todo.extend([source.prev_id, source.next_id].into_iter().filter(|id| remaining.contains_key(id)));
         }
-        chains.push(crate::reshape::chain_order(doc, &component).ok_or_else(fail)?);
+        chains.push(ordered_chain(doc, &component).ok_or_else(fail)?);
     }
     if chains.is_empty() { return Err(fail()); }
     let asset = library.find(target).filter(|a| a.edge_placeable).ok_or_else(fail)?;
     let (lo, hi) = asset.profile_extent.ok_or_else(fail)?;
     let target_extent = Extent { min: lo, max: hi };
     if !gap.is_finite() || gap < 0.0 || sides.is_empty() { return Err(fail()); }
-    let mut groups: Vec<Vec<(TileKey, MapSpline)>> = Vec::new();
+    let mut groups: Vec<(Vec<(TileKey, MapSpline)>, bool)> = Vec::new();
     for side in sides {
-      for chain in &chains {
+      for (chain, closed) in &chains {
         let mut pieces = Vec::new();
         let target_in_chain = target_extent.transformed(side.reverse, side.mirror);
         for (key, id, forward) in chain {
@@ -139,24 +159,24 @@ pub fn place(doc: &mut Document, library: &Library, selection: &[(TileKey, i64)]
             piece.map_chain_offset = Some(along);
             along += piece.length;
         }
-        for pair in pieces.windows(2) {
-            let a = SplineCurve::from_map(&pair[0].1, tile_origin(pair[0].0));
-            let b = SplineCurve::from_map(&pair[1].1, tile_origin(pair[1].0));
+        for (first, second) in pieces.iter().zip(pieces.iter().cycle().skip(1)).take(pieces.len() - usize::from(!closed)) {
+            let a = SplineCurve::from_map(&first.1, tile_origin(first.0));
+            let b = SplineCurve::from_map(&second.1, tile_origin(second.0));
             let turn = crate::roads::signed_deg(a.heading_at(a.length) - b.heading_at(0.0)).abs();
             if (a.end_point() - b.point_at(0.0)).length() > 0.02 || turn > 0.1 {
                 return Err(crate::i18n::tr("The edge pieces do not meet; their cross sections or joins differ", "Края не соединяются: профили или стыки различаются"));
             }
         }
-        groups.push(pieces);
+        groups.push((pieces, *closed));
       }
     }
     let mut out = Vec::new();
-    for mut pieces in groups {
+    for (mut pieces, closed) in groups {
         let ids: Vec<i64> = (0..pieces.len()).map(|_| doc.new_id()).collect();
         for (i, (key, mut piece)) in pieces.drain(..).enumerate() {
             piece.id = ids[i];
-            piece.prev_id = i.checked_sub(1).map(|j| ids[j]).unwrap_or(0);
-            piece.next_id = ids.get(i + 1).copied().unwrap_or(0);
+            piece.prev_id = i.checked_sub(1).map(|j| ids[j]).unwrap_or_else(|| if closed { *ids.last().unwrap() } else { 0 });
+            piece.next_id = ids.get(i + 1).copied().unwrap_or(if closed { ids[0] } else { 0 });
             out.push((key, piece.id));
             let tile = doc.tiles.get_mut(&key).unwrap();
             tile.tile.splines.push(piece);
@@ -297,5 +317,15 @@ mod placement_tests {
             let s = doc.spline(made[0].0, made[0].1).unwrap();
             assert!((s.radius - (radius - 5.0)).abs() < 1e-6);
         }
+    }
+
+    #[test]
+    fn closed_spline_loop_keeps_its_connection() {
+        let mut doc = flat_map(1);
+        add_spline(&mut doc, (0, 0), 1, 100.0, 100.0, 0.0, std::f64::consts::TAU * 50.0, 1, 1);
+        doc.tiles.get_mut(&(0, 0)).unwrap().tile.splines[0].radius = 50.0;
+        let made = place(&mut doc, &library(), &[((0, 0), 1)], "Splines\\edge.sli", 0.0, &[SideOptions {right:true,reverse:false,mirror:false}]).unwrap();
+        let result = doc.spline(made[0].0, made[0].1).unwrap();
+        assert_eq!((result.prev_id, result.next_id), (result.id, result.id));
     }
 }
