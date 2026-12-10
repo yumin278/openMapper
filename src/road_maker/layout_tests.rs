@@ -20,7 +20,7 @@ fn spec() -> RoadSpec {
             },
             Strip::BusBay { width: 3.0 },
             lane(Direction::Back, 3.0, true),
-            Strip::Median { uv: None,
+            Strip::Median { outer_height: None, uv: None,
                 width: 2.0,
                 raised: true,
                 tex: PathBuf::new(),
@@ -106,7 +106,12 @@ fn switching_to_simple_mode_rejects_lossy_settings_and_projects_representable_ro
     assert!(reasons.iter().any(|r| r == crate::i18n::tr("Contains a left BusBay", "Есть левый автобусный карман")));
     assert_eq!(road.strips, before);
     assert!(road.advanced);
+    let root = std::env::temp_dir().join(format!("om-simple-projection-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let roadway_tex = root.join("road.bmp");
+    image::RgbImage::from_pixel(2, 2, image::Rgb([80; 3])).save(&roadway_tex).unwrap();
     let mut road = RoadSpec {
+        roadway_tex,
         lanes_back: 2,
         lanes_fwd: 1,
         pocket: 3.0,
@@ -120,6 +125,7 @@ fn switching_to_simple_mode_rejects_lossy_settings_and_projects_representable_ro
     assert_eq!(road.lanes_fwd, 1);
     assert_eq!(road.pocket, 3.0);
     assert!(!road.advanced);
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

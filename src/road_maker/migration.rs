@@ -33,7 +33,7 @@ pub fn from_legacy(spec: &RoadSpec, left_hand: bool) -> Vec<Strip> {
         path_offset: 0.0,
     }));
     if spec.lanes_back > 0 && spec.lanes_fwd > 0 && spec.median > 0.0 {
-        strips.push(Strip::Median { uv: None,
+        strips.push(Strip::Median { outer_height: None, uv: None,
             width: spec.median,
             raised: spec.median_raised,
             tex: spec.median_tex.clone(),

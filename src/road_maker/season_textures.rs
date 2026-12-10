@@ -38,7 +38,14 @@ pub(super) fn copy_variants(spec: &RoadSpec, source: &Path, dest: &Path) -> anyh
         std::fs::create_dir_all(&folder)?;
         copy_texture(&variant, &folder)?;
         if spec.marked && source == spec.roadway_tex {
-            paint(spec, &variant, &folder)?;
+            if let Some(img) = spec.paint_roadway_from(&variant) {
+                save_painted(spec, img, &variant, &folder)?;
+            } else {
+                log::warn!(
+                    "road maker: unreadable optional seasonal roadway texture {}",
+                    variant.display()
+                );
+            }
         }
     }
     Ok(())
@@ -51,6 +58,15 @@ pub(super) fn paint(spec: &RoadSpec, source: &Path, dest: &Path) -> anyhow::Resu
             "Не удалось прочитать текстуру проезжей части"
         ))
     })?;
+    save_painted(spec, img, source, dest)
+}
+
+fn save_painted(
+    spec: &RoadSpec,
+    img: image::RgbaImage,
+    source: &Path,
+    dest: &Path,
+) -> anyhow::Result<()> {
     let target = dest.join(spec.roadway_tex_name());
     image::DynamicImage::ImageRgba8(img)
         .to_rgb8()

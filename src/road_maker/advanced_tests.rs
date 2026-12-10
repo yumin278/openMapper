@@ -86,7 +86,7 @@ fn raised_spec(name: &str, left_path: bool, median_height: Option<f32>) -> RoadS
                 path_offset: 0.0,
             },
             Strip::Median {
-                width: 2.0,
+                outer_height: None, width: 2.0,
                 raised: true,
                 tex: PathBuf::new(),
                 height: median_height,
@@ -134,7 +134,7 @@ fn footway_without_an_ai_path_omits_its_path_and_renumbers_bus_and_bay_paths() {
                 bus_only: true,
                 path_offset: 0.0,
             },
-            Strip::Median { uv: None,
+            Strip::Median { outer_height: None, uv: None,
                 width: 2.0,
                 raised: true,
                 tex: PathBuf::new(),
@@ -552,9 +552,13 @@ fn path_x_lines(text: &str) -> Vec<String> {
 /// positive, and the zero of a one-way road centred on the spline.
 #[test]
 fn road_maker_writers_take_every_path_x_from_the_shared_calculation() {
+    let dir = std::env::temp_dir().join(format!("om-writer-path-x-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let roadway_tex = tex(&dir, "asphalt.png", 80);
     let simple = |name: &str, lanes_fwd: u8, lanes_back: u8, footway: f32| {
         RoadSpec {
             name: name.into(),
+            roadway_tex: roadway_tex.clone(),
             lanes_fwd,
             lanes_back,
             lane_width: 3.5,
@@ -590,23 +594,32 @@ fn road_maker_writers_take_every_path_x_from_the_shared_calculation() {
     assert_eq!(path_x_lines(&centered.sli(false)), vec!["0.000".to_string()]);
     assert!(path_x_lines(&two_way.sli(false)).contains(&"-1.750".to_string()));
     assert!(path_x_lines(&two_way.sli(false)).contains(&"1.750".to_string()));
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 /// A road kept in advanced mode is written from its strips even when the simple mode could
 /// show it, so the simple mode's writer (which follows upstream) never changes it.
 #[test]
 fn an_advanced_road_is_always_written_from_its_strips() {
+    let dir = std::env::temp_dir().join(format!("om-writer-selection-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let roadway_tex = tex(&dir, "asphalt.png", 80);
+    let mut compared = 0;
     for left in [false, true] {
         for (name, preset) in super::presets() {
             let mut simple = preset.clone();
             simple.advanced = false;
+            simple.roadway_tex = roadway_tex.clone();
             let simple = simple.normalised(left);
             if !simple.simple_mode_issues().is_empty() { continue; }
+            compared += 1;
             let advanced = RoadSpec { advanced: true, ..simple.clone() };
             assert_eq!(advanced.sli(left), super::free_layout::emit(&advanced), "{name}, left hand {left}: advanced");
             assert_eq!(simple.sli(left), simple.projection().compatible_sli(left), "{name}, left hand {left}: simple");
         }
     }
+    assert!(compared > 0);
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 /// Advanced mode is saved in the road.json: a road the simple mode could show, kept in advanced

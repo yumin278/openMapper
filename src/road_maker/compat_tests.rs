@@ -40,6 +40,10 @@ fn assert_compatible(old: &str, new: &str, bay_name: Option<&str>) {
 
 #[test]
 fn all_presets_match_the_frozen_integration_writer_in_both_traffic_sides() {
+    let root = std::env::temp_dir().join(format!("om-writer-compat-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let asphalt = root.join("asphalt.png");
+    image::RgbImage::from_pixel(2, 2, image::Rgb([80; 3])).save(&asphalt).unwrap();
     let mut cases: Vec<_> = presets().into_iter().map(|(_, s)| s).collect();
     cases.extend([
         RoadSpec {
@@ -84,7 +88,7 @@ fn all_presets_match_the_frozen_integration_writer_in_both_traffic_sides() {
     for (i, mut spec) in cases.into_iter().enumerate() {
         spec.name = format!("case_{i}");
         for textured in [false, true] {
-            spec.roadway_tex = "asphalt.png".into();
+            spec.roadway_tex = asphalt.clone();
             spec.footway_tex = if textured {
                 "side.png".into()
             } else {
@@ -111,6 +115,7 @@ fn all_presets_match_the_frozen_integration_writer_in_both_traffic_sides() {
             }
         }
     }
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

@@ -278,7 +278,7 @@ fn infer_section(
             }
         }
     };
-    let shoulder = |width| Strip::Median { uv: None, width, raised: false, tex: PathBuf::new(), height: None };
+    let shoulder = |width| Strip::Median { outer_height: None, uv: None, width, raised: false, tex: PathBuf::new(), height: None };
     let road_band = |i: usize| bands[i].covered && bands[i].flat && (bands[i].h - super::ROAD_H).abs() <= EPS && ped_counts[i] == 0;
     let mut strips = Vec::new();
     let mut i = 0;
@@ -343,7 +343,7 @@ fn infer_section(
                 continue;
             }
         }
-        strips.push(Strip::Median { uv: None, width: b.hi-b.lo, raised: b.covered && b.h > super::ROAD_H + EPS, tex: material(b.texture), height: Some(b.h) });
+        strips.push(Strip::Median { outer_height: None, uv: None, width: b.hi-b.lo, raised: b.covered && b.h > super::ROAD_H + EPS, tex: material(b.texture), height: Some(b.h) });
         i += 1;
     }
     let first = vehicles[0];
@@ -352,7 +352,7 @@ fn infer_section(
     let mut spec = RoadSpec { imported_sli: true, source_x_origin, advanced: true, left_hand: Some(left_hand), name, strips, ..Default::default() };
     // The strip coordinate system is centred on its roadway, not its full section.
     let positions = spec.strip_positions();
-    let layout_centre = (positions.first().unwrap().0 + positions.last().unwrap().1) / 2.0;
+    let layout_centre = super::structures::midpoint(&positions);
     let shift = layout_centre - source_x_origin;
     for h in &mut source_height_profile { h.x0 += shift; h.x1 += shift; }
     spec.source_height_profile = source_height_profile;

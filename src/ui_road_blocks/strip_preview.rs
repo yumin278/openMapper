@@ -44,7 +44,7 @@ fn draw_origin(painter: &egui::Painter, x: f32, top: f32, bottom: f32) {
 
 pub(super) fn draw(ui: &mut egui::Ui, s: &RoadSpec, tex: &mut TexCache, top: bool) {
     let outline = if top { Vec::new() } else { s.structure_outline() };
-    let structural = !outline.is_empty();
+    let structural = !top && (!outline.is_empty() || s.strips.iter().any(|strip| strip.outer_height().is_some()));
     let (rect, _) = ui.allocate_exact_size(
         Vec2::new(ui.available_width(), if top || structural { 170.0 } else { 100.0 }),
         Sense::hover(),
@@ -52,16 +52,18 @@ pub(super) fn draw(ui: &mut egui::Ui, s: &RoadSpec, tex: &mut TexCache, top: boo
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 3.0, Color32::from_rgb(28, 30, 33));
     let positions = s.strip_positions();
+    let edge_heights = s.strip_edge_heights(&positions);
+    let surface_heights = || edge_heights.iter().flat_map(|&(a, b)| [a, b]);
     let points = || outline.iter().flat_map(|&(a, b)| [a, b]);
     let lo = points().map(|p| p[0]).fold(positions.first().map_or(0.0, |p| p.0), f32::min);
     let hi = points().map(|p| p[0]).fold(positions.last().map_or(1.0, |p| p.1), f32::max);
     let mut axis = PreviewAxis::new(rect, s.output_x(lo), s.output_x(hi));
     let bottom = rect.bottom() - 24.0;
     let grade = crate::road_maker::ROAD_H;
-    let low = points().map(|p| p[1]).fold(grade, f32::min);
+    let low = points().map(|p| p[1]).chain(surface_heights()).fold(grade, f32::min);
     if structural {
         let high = points().map(|p| p[1])
-            .chain(s.strips.iter().map(|strip| strip.height(s.kerb)))
+            .chain(surface_heights())
             .fold(grade, f32::max);
         let scale = axis.scale.min((bottom - rect.top() - 22.0) / (high - low).max(0.01));
         let span = s.output_x(hi).max(0.0) - axis.min_x;
@@ -102,7 +104,7 @@ pub(super) fn draw(ui: &mut egui::Ui, s: &RoadSpec, tex: &mut TexCache, top: boo
             bottom - 9.0 - ((h - grade) * scale * 4.0).min(18.0)
         }
     };
-    for (i, (strip, &(a, b))) in s.strips.iter().zip(&positions).enumerate() {
+    for (i, ((strip, &(a, b)), &(left_height, right_height))) in s.strips.iter().zip(&positions).zip(&edge_heights).enumerate() {
         if structural && strip.is_structure() {
             continue;
         }
@@ -128,15 +130,16 @@ pub(super) fn draw(ui: &mut egui::Ui, s: &RoadSpec, tex: &mut TexCache, top: boo
                 },
             ),
             Strip::Median { tex, .. } => (Color32::from_rgb(100, 145, 90), tex),
-            Strip::Barrier { tex, .. } | Strip::CentreBarrier { tex } | Strip::TunnelWall { tex, .. } =>
+            Strip::Barrier { tex, .. } | Strip::CentreBarrier { tex } =>
                 (Color32::from_gray(156), tex),
         };
         let pic = tex.get(ui.ctx(), path);
         let y = if top {
             rect.top() + 8.0
         } else {
-            side_y(strip.height(s.kerb))
+            side_y(left_height)
         };
+        let right_y = if top { y } else { side_y(right_height) };
         let (u0, u1) = if matches!(strip, Strip::Lane { .. }) {
             (s.roadway_u(a), s.roadway_u(b))
         } else {
@@ -147,7 +150,7 @@ pub(super) fn draw(ui: &mut egui::Ui, s: &RoadSpec, tex: &mut TexCache, top: boo
             pic,
             [
                 Pos2::new(x(a), y),
-                Pos2::new(x(b), y),
+                Pos2::new(x(b), right_y),
                 Pos2::new(x(b), bottom),
                 Pos2::new(x(a), bottom),
             ],
@@ -172,7 +175,7 @@ pub(super) fn draw(ui: &mut egui::Ui, s: &RoadSpec, tex: &mut TexCache, top: boo
                 let centre = (a + b) / 2.0;
                 s.strips.iter().zip(&positions).filter_map(|(p, (lo, hi))| {
                     if let Strip::Lane { dir, .. } = p {
-                        Some(((centre - centre.clamp(*lo, *hi)).abs(), *dir))
+                        Some((crate::road_maker::Strip::distance_to_span(centre, (*lo, *hi)), *dir))
                     } else { None }
                 }).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, dir)| dir)
             }
@@ -206,18 +209,14 @@ pub(super) fn draw(ui: &mut egui::Ui, s: &RoadSpec, tex: &mut TexCache, top: boo
             let cy = if top { (y + bottom) / 2.0 } else { y - 11.0 };
             painter.circle_filled(Pos2::new(middle, cy), 4.0, Color32::WHITE);
         }
-        if i + 1 < s.strips.len() && !s.strips[i + 1].is_structure()
-            && strip.height(s.kerb) != s.strips[i + 1].height(s.kerb)
-        {
-            let end = if top {
-                y
-            } else {
-                side_y(s.strips[i + 1].height(s.kerb))
-            };
-            painter.line_segment(
-                [Pos2::new(x(b), end), Pos2::new(x(b), bottom)],
-                Stroke::new(2.0, Color32::LIGHT_GRAY),
-            );
+        if let Some((next, &(next_h, _))) = s.strips.get(i + 1).zip(edge_heights.get(i + 1)) {
+            if !strip.is_structure() && !next.is_structure() && right_height != next_h {
+                let end = if top { y } else { side_y(next_h) };
+                painter.line_segment(
+                    [Pos2::new(x(b), end), Pos2::new(x(b), bottom)],
+                    Stroke::new(2.0, Color32::LIGHT_GRAY),
+                );
+            }
         }
     }
     for (a, b) in outline {
@@ -388,7 +387,7 @@ mod tests {
                     bus_only: false,
                     path_offset: 0.0,
                 },
-                Strip::Median { uv: None,
+                Strip::Median { outer_height: None, uv: None,
                     width: 2.0,
                     raised: true,
                     tex: PathBuf::new(),

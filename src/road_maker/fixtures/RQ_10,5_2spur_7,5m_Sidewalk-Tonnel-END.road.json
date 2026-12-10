@@ -7,12 +7,6 @@
   "season_textures": true,
   "strips": [
     {
-      "TunnelWall": {
-        "kind": "Step",
-        "tex": "beton_tonnel.bmp"
-      }
-    },
-    {
       "Footway": {
         "width": 1.85,
         "tex": "str_gehweg022.bmp",
@@ -83,12 +77,6 @@
           "outer_top": 0.667
         }
       }
-    },
-    {
-      "TunnelWall": {
-        "kind": "Step",
-        "tex": "beton_tonnel.bmp"
-      }
     }
   ],
   "markings": [
@@ -107,6 +95,7 @@
   ],
   "tunnel": {
     "mode": "End",
-    "end_cap": 0.5
+    "end_cap": 0.5,
+    "foot_tex": "beton_tonnel.bmp"
   }
 }

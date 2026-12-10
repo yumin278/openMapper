@@ -36,7 +36,7 @@ mod x_offset_tests;
 mod texture_tests;
 pub use filename::MakerTarget;
 pub mod bus_rules;
-pub use strips::{BarrierKind, Direction, Strip, StripUv, WallFoot};
+pub use strips::{BarrierKind, Direction, Strip, StripUv};
 pub use structures::{AirPath, Deck, Lamp, TunnelMode, TunnelShell};
 #[cfg(test)]
 #[allow(dead_code)]
@@ -251,6 +251,13 @@ pub struct HeightSpan {
     pub z: f32,
 }
 
+impl HeightSpan {
+    fn is_usable(&self) -> bool {
+        self.x0.is_finite() && self.x1.is_finite() && self.z.is_finite() && self.x1 > self.x0
+    }
+}
+
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RoadSpec {
@@ -364,7 +371,7 @@ impl RoadSpec {
 
     /// Only the old-parameter import boundary may synthesize strips.
     fn effective_strips(&self) -> std::borrow::Cow<'_, [Strip]> {
-        if self.left_hand.is_none() && self.strips.is_empty() {
+        if !self.advanced && self.left_hand.is_none() && self.strips.is_empty() {
             std::borrow::Cow::Owned(migration::from_legacy(self, false))
         } else { std::borrow::Cow::Borrowed(&self.strips) }
     }
@@ -376,7 +383,7 @@ impl RoadSpec {
 
     pub fn normalised(&self, fallback: bool) -> Self {
         let mut s = self.clone();
-        if s.left_hand.is_none() && s.strips.is_empty() { s.rebuild_strips(fallback); }
+        if !s.advanced && s.left_hand.is_none() && s.strips.is_empty() { s.rebuild_strips(fallback); }
         s.left_hand = Some(s.left_hand.unwrap_or(fallback));
         s.bus_paths = s.bus_path_indices();
         s.bay_paths = s.bay_path_indices();
@@ -461,10 +468,10 @@ impl RoadSpec {
     }
 
     pub fn simple_mode_issues(&self) -> Vec<String> {
-        let mut issues = Vec::new();
-        if let Err(error) = self.validate() { issues.push(error); }
+        let mut issues = self.blocking_errors();
+        issues.extend(self.warnings());
         let strips = self.effective_strips();
-        if self.deck.is_some() || self.tunnel.is_some() || strips.iter().any(|strip| strip.is_structure() || strip.uv().is_some()) {
+        if self.deck.is_some() || self.tunnel.is_some() || strips.iter().any(|strip| strip.is_structure() || strip.uv().is_some() || strip.outer_height().is_some()) {
             issues.push(crate::i18n::tr("Contains bridge, tunnel or custom UV geometry", "Есть геометрия моста, тоннеля или особые UV").into());
         }
         let lanes: Vec<_> = strips.iter().filter_map(|s| if let Strip::Lane { width, .. } = s { Some(*width) } else { None }).collect();
@@ -506,43 +513,56 @@ impl RoadSpec {
         widths.windows(2).any(|p| p[0] != p[1])
     }
 
-    pub fn validate(&self) -> Result<(), String> {
-        if !self.x_offset.is_finite() {
-            return Err(crate::i18n::tr("The X offset must be finite", "Смещение по X должно быть конечным числом").into());
-        }
-        if !self.source_x_origin.is_finite() {
-            return Err(sli_import::invalid_paths().into());
-        }
-        for span in &self.source_height_profile {
-            if !span.x0.is_finite() || !span.x1.is_finite() || !span.z.is_finite() || span.x1 <= span.x0 {
-                return Err(crate::i18n::tr("The imported height profile is not usable", "Импортированный профиль высот непригоден").into());
-            }
-        }
-        if crate::pocket::is_bay_spline(&self.file_stem()) {
-            return Err(crate::i18n::tr("Names must not contain _bay_ (reserved for the bus bay tool)", "Имя не должно содержать _bay_ (зарезервировано для инструмента автобусных карманов)").into());
-        }
+    pub fn blocking_errors(&self) -> Vec<String> {
+        use crate::i18n::tr;
         let strips = self.effective_strips();
-        strips::validate(&strips, self.left_hand.unwrap_or(false), self.kerb)?;
-        structures::validate(self, &strips)
+        let mut errors = Vec::new();
+        if strips.is_empty() {
+            errors.push(tr("A road needs at least one strip", "Дороге нужна хотя бы одна полоса").into());
+        }
+        if strips.iter().any(|s| matches!(s, Strip::BusBay { .. }))
+            && !strips.iter().any(|s| matches!(s, Strip::Lane { .. }))
+        {
+            errors.push(tr("A BusBay needs a Lane for its direction", "Автобусному карману нужна полоса движения для определения направления").into());
+        }
+        if self.marked && omsi_texture::decode_file(&self.roadway_tex).is_err() {
+            errors.push(tr("The roadway texture could not be read", "Не удалось прочитать текстуру проезжей части").into());
+        }
+        errors
     }
 
-    /// Things worth saying that do not stop the road being written: an outermost footway level
-    /// with the roadway looks right but the bus bay tool would open its bay outside it.
+    pub fn validate(&self) -> Result<(), String> {
+        self.blocking_errors().into_iter().next().map_or(Ok(()), Err)
+    }
+
     pub fn warnings(&self) -> Vec<String> {
+        use crate::i18n::tr;
         let strips = self.effective_strips();
-        let mut outer = [strips.first(), strips.last()].into_iter().flatten();
-        let level = outer.any(|s| {
+        let mut warnings = strips::warnings(&strips, self.kerb);
+        if !self.marked && !self.roadway_tex.is_file() {
+            warnings.push(tr("The roadway texture is missing", "Отсутствует текстура проезжей части").into());
+        }
+        if !self.x_offset.is_finite() {
+            warnings.push(tr("The X offset must be finite", "Смещение по X должно быть конечным числом").into());
+        }
+        if !self.source_x_origin.is_finite() {
+            warnings.push(sli_import::invalid_paths().into());
+        }
+        if self.source_height_profile.iter().any(|s| !s.is_usable()) {
+            warnings.push(tr("The imported height profile is not usable", "Импортированный профиль высот непригоден").into());
+        }
+        if crate::pocket::is_bay_spline(&self.file_stem()) {
+            warnings.push(tr("Names must not contain _bay_ (reserved for the bus bay tool)", "Имя не должно содержать _bay_ (зарезервировано для инструмента автобусных карманов)").into());
+        }
+        if [strips.first(), strips.last()].into_iter().flatten().any(|s| {
             matches!(s, Strip::Footway { .. }) && (s.height(self.kerb) - ROAD_H).abs() < 1e-4
-        });
-        if level {
-            vec![crate::i18n::tr(
+        }) {
+            warnings.push(tr(
                 "This footway is level with the roadway: the bus bay tool opens the bay outside it",
                 "Этот тротуар на одном уровне с проезжей частью: инструмент автобусного кармана сделает карман снаружи него",
-            )
-            .into()]
-        } else {
-            Vec::new()
+            ).into());
         }
+        warnings
     }
 
     /// Give a road that has no roadway picture the stock asphalt among `textures`. A picture
@@ -709,12 +729,24 @@ impl RoadSpec {
     pub fn sli(&self, left_hand: bool) -> String {
         let s = self.normalised(left_hand);
         if s.validate().is_err() { return String::new(); }
+        s.emit_sli(left_hand)
+    }
+
+    fn emit_sli(&self, left_hand: bool) -> String {
+        let s = self;
         // (a road kept in advanced mode is always written from its strips, so the simple
         // mode's writer, which follows upstream, never changes it)
         if !s.advanced && !s.imported_sli && s.simple_mode_issues().is_empty() {
             let projected = s.projection();
-            projected.compatible_sli(projected.left_hand.unwrap())
-        } else { free_layout::emit(&s) }
+            projected.compatible_sli(projected.left_hand.unwrap_or(left_hand))
+        } else { free_layout::emit(s) }
+    }
+
+    pub(crate) fn strip_edge_heights(&self, positions: &[(f32, f32)]) -> Vec<(f32, f32)> {
+        let centre = structures::midpoint(positions);
+        self.strips.iter().zip(positions).map(|(strip, &bounds)| {
+            strip.edge_heights(bounds, self.kerb, centre)
+        }).collect()
     }
 
     pub(crate) fn structure_outline(&self) -> Vec<([f32; 2], [f32; 2])> {
@@ -994,7 +1026,7 @@ impl RoadSpec {
             }
             Ok(())
         };
-        anyhow::ensure!(self.roadway_tex.is_file(), crate::i18n::tr("The roadway texture is missing", "Отсутствует текстура проезжей части"));
+        if !self.roadway_tex.is_file() { return Ok(()); }
         copy(&self.roadway_tex, &destination)?;
         for ext in ["cfg", "surf"] {
             copy(&PathBuf::from(format!("{}.{ext}", self.roadway_tex.display())), &PathBuf::from(format!("{}.{ext}", destination.display())))?;
@@ -1008,16 +1040,16 @@ impl RoadSpec {
     }
 
     fn write_normalised(&self, path: &Path) -> anyhow::Result<()> {
-        let left_hand = self.left_hand.unwrap();
-        anyhow::ensure!(self.roadway_tex.is_file(), crate::i18n::tr("The roadway texture is missing", "Отсутствует текстура проезжей части"));
-        let dir = path.parent().unwrap();
+        let left_hand = self.left_hand.unwrap_or_default();
+        let dir = path.parent().unwrap_or_else(|| Path::new("."));
         let tex_dir = crate::doc::safe::own_path(dir, "texture");
         std::fs::create_dir_all(&tex_dir)?;
         let strip_textures = self.strips.iter().filter_map(Strip::texture);
         let shell_textures = self.tunnel.as_ref().into_iter()
-            .flat_map(|shell| [&shell.wall_tex, &shell.ceiling_tex, &shell.lamp_tex]);
+            .flat_map(|shell| [&shell.foot_tex, &shell.wall_tex, &shell.ceiling_tex, &shell.lamp_tex]);
+        let deck_texture = self.deck.iter().map(|deck| &deck.tex);
         for t in [&self.roadway_tex, &self.footway_tex, &self.footway_right_tex, &self.median_tex]
-            .into_iter().chain(strip_textures).chain(shell_textures).filter(|t| t.is_file())
+            .into_iter().chain(strip_textures).chain(shell_textures).chain(deck_texture).filter(|t| t.is_file())
         {
             let name = t.file_name().unwrap();
             if self.strips.iter().any(|s| matches!(s, Strip::BusBay { .. })) && name == std::ffi::OsStr::new(&self.bay_tex_name()) {
@@ -1033,7 +1065,7 @@ impl RoadSpec {
         if self.marked {
             season_textures::paint(self, &self.roadway_tex, &tex_dir)?;
         }
-        crate::doc::safe::write_atomic(path, &omsi_cfg::encode_text(&self.sli(left_hand).replace('\n', "\r\n")))?;
+        crate::doc::safe::write_atomic(path, &omsi_cfg::encode_text(&self.emit_sli(left_hand).replace('\n', "\r\n")))?;
         log::info!("road maker: wrote {}", path.display());
         // (the spec beside it, so the road can be opened in the maker again)
         let mut saved = serde_json::to_value(self)?;

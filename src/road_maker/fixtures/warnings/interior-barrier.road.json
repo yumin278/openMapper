@@ -1,0 +1,27 @@
+{
+  "name": "interior-barrier",
+  "advanced": true,
+  "left_hand": false,
+  "roadway_tex": "missing.bmp",
+  "strips": [
+    {
+      "Lane": {
+        "dir": "Fwd",
+        "width": 3.5,
+        "bus_only": false
+      }
+    },
+    {
+      "Barrier": {
+        "tex": "rail.bmp"
+      }
+    },
+    {
+      "Lane": {
+        "dir": "Fwd",
+        "width": 3.5,
+        "bus_only": false
+      }
+    }
+  ]
+}

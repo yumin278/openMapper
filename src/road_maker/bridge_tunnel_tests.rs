@@ -187,11 +187,15 @@ fn routes_match(expected: &[Route], actual: &[Route]) -> bool {
 
 fn verify_reference(index: usize) {
     let (name, json, source) = CASES[index];
-    let spec: RoadSpec = serde_json::from_str(json).unwrap();
+    let mut spec: RoadSpec = serde_json::from_str(json).unwrap();
+    let dir = temp(&format!("reference-{index}"));
+    spec.roadway_tex = dir.join(&spec.roadway_tex);
+    texture(&spec.roadway_tex, 94);
     assert_eq!(spec.validate(), Ok(()), "{name}");
     let mut expected = reference(source);
     reference_exceptions(index, &mut expected.faces);
     let sli = spec.sli(false);
+    std::fs::remove_dir_all(dir).unwrap();
     let actual = generated(&sli);
     let road = spec.roadway_tex_name();
     let missing = uncovered(&expected.faces, &actual.faces, &road, true);
@@ -383,8 +387,7 @@ fn road_maker_bridge_tunnel_seasonal_export() {
                 Strip::Median { tex, .. }
                 | Strip::Footway { tex, .. }
                 | Strip::Barrier { tex, .. }
-                | Strip::CentreBarrier { tex }
-                | Strip::TunnelWall { tex, .. } => tex,
+                | Strip::CentreBarrier { tex } => tex,
                 _ => continue,
             };
             if tex.as_os_str().is_empty() {
@@ -405,6 +408,13 @@ fn road_maker_bridge_tunnel_seasonal_export() {
             }
         }
         if let Some(shell) = &mut spec.tunnel {
+            let filename = shell.foot_tex.clone();
+            shell.foot_tex = source.join(&filename);
+            texture(&shell.foot_tex, 115);
+            let variant = source.join("WinterSnow").join(filename);
+            texture(&variant, 161);
+            std::fs::write(format!("{}.surf", variant.display()), "structure surface").unwrap();
+            std::fs::write(variant.with_extension("surf"), "unexpected sidecar").unwrap();
             if shell.mode == TunnelMode::Full {
                 for tex in [
                     &mut shell.wall_tex,
@@ -462,11 +472,15 @@ fn road_maker_bridge_tunnel_seasonal_export() {
                 "{name}"
             );
             let structural = spec
-                .strips
-                .iter()
-                .find(|s| s.is_structure())
-                .unwrap()
-                .texture()
+                .tunnel
+                .as_ref()
+                .map(|shell| &shell.foot_tex)
+                .or_else(|| {
+                    spec.strips
+                        .iter()
+                        .find(|s| s.is_structure())
+                        .and_then(Strip::texture)
+                })
                 .unwrap();
             let variant = textures
                 .join("WinterSnow")
@@ -514,4 +528,171 @@ fn road_maker_old_sidecar_emits_identical_sli() {
     for field in ["deck", "tunnel", "season_textures"] {
         assert!(saved.get(field).is_none(), "{field}: {saved}");
     }
+}
+
+#[test]
+fn road_maker_warnings_allow_sli_generation() -> anyhow::Result<()> {
+    let dir = temp("warn-layouts");
+    let asphalt = dir.join("road.bmp");
+    texture(&asphalt, 94);
+    for (name, json) in [
+        (
+            "nan-width",
+            include_str!("fixtures/warnings/nan-width.road.json"),
+        ),
+        (
+            "reserved-bay-name",
+            include_str!("fixtures/warnings/reserved-bay-name.road.json"),
+        ),
+        (
+            "interior-barrier",
+            include_str!("fixtures/warnings/interior-barrier.road.json"),
+        ),
+        (
+            "deck-without-barriers",
+            include_str!("fixtures/warnings/deck-without-barriers.road.json"),
+        ),
+        (
+            "low-ceiling",
+            include_str!("fixtures/warnings/low-ceiling.road.json"),
+        ),
+    ] {
+        let mut spec: RoadSpec = serde_json::from_str(json)?;
+        // JSON cannot represent NaN. Inject it after reading the fixture.
+        if name == "nan-width" {
+            let Some(Strip::Lane { width, .. }) = spec.strips.first_mut() else {
+                anyhow::bail!("The NaN fixture needs a lane");
+            };
+            *width = f32::NAN;
+        }
+        assert_eq!(spec.validate(), Ok(()), "{name}");
+        assert!(!spec.sli(false).is_empty(), "{name}");
+        assert!(!spec.warnings().is_empty(), "{name}");
+        let rel = spec.write_in_maker(&dir, false, None)?;
+        assert!(dir.join(rel.replace('\\', "/")).is_file(), "{name}");
+
+        spec.roadway_tex = asphalt.clone();
+        match name {
+            "nan-width" => assert!(spec.warnings().iter().any(|w| w.contains("invalid width"))),
+            "reserved-bay-name" => assert!(spec.warnings().iter().any(|w| w.contains("_bay_"))),
+            _ => assert!(spec.warnings().is_empty(), "{name}: {:?}", spec.warnings()),
+        }
+    }
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}
+
+#[test]
+fn road_maker_blocks_only_missing_required_inputs() -> anyhow::Result<()> {
+    let dir = temp("block-layouts");
+    for (json, reason) in [
+        (
+            r#"{"advanced":true,"strips":[]}"#,
+            "A road needs at least one strip",
+        ),
+        (
+            r#"{"strips":[{"BusBay":{"width":3}}]}"#,
+            "A BusBay needs a Lane for its direction",
+        ),
+        (
+            r#"{"marked":true,"strips":[{"Lane":{"dir":"Fwd","width":3,"bus_only":false}}]}"#,
+            "The roadway texture could not be read",
+        ),
+    ] {
+        let spec: RoadSpec = serde_json::from_str(json)?;
+        assert_eq!(spec.blocking_errors(), [reason]);
+        assert_eq!(spec.validate(), Err(reason.into()));
+        assert!(spec.sli(false).is_empty(), "{reason}");
+        assert_eq!(
+            spec.write_in_maker(&dir, false, None)
+                .err()
+                .map(|e| e.to_string()),
+            Some(reason.into())
+        );
+    }
+    assert_eq!(dir.read_dir()?.count(), 0);
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}
+
+#[test]
+fn road_maker_barrier_joins_face_the_neighbour() -> anyhow::Result<()> {
+    for (strips, reference_text) in [
+        (
+            r#"[{"Barrier":{"kind":"A","tex":"rail.bmp"}},{"Footway":{"width":1,"tex":"foot.bmp","height":0.25}},{"Lane":{"dir":"Fwd","width":4,"bus_only":false}}]"#,
+            "profile rail.bmp: (-3, 0.25 | 2.60833, 0.167) -> (-3, 0.10 | 2.63333, 0.167)",
+        ),
+        (
+            r#"[{"Lane":{"dir":"Fwd","width":4,"bus_only":false}},{"Median":{"width":1,"tex":"","raised":false}},{"Barrier":{"kind":"B","tex":"rail.bmp"}}]"#,
+            "profile rail.bmp: (2.5, 0.10 | 0.78333, 0.167) -> (2.5, 0.25 | 0.80833, 0.167)",
+        ),
+        (
+            r#"[{"Median":{"width":1,"tex":"foot.bmp","raised":false,"height":0.25}},{"CentreBarrier":{"tex":"rail.bmp"}},{"Median":{"width":1,"tex":"foot.bmp","raised":false,"height":0.25}}]"#,
+            "profile rail.bmp: (-2, 0.10 | 0.55, 0.167) -> (-2, 0.25 | 0.525, 0.167)\nprofile rail.bmp: (2, 0.25 | 0.525, 0.167) -> (2, 0.10 | 0.55, 0.167)",
+        ),
+        (
+            r#"[{"Lane":{"dir":"Fwd","width":2,"bus_only":false}},{"Barrier":{"kind":"B","tex":"rail.bmp"}},{"Lane":{"dir":"Fwd","width":4,"bus_only":false}}]"#,
+            "profile rail.bmp: (-0.5, 0.25 | 0.80833, 0.167) -> (-0.5, 0.10 | 0.78333, 0.167)",
+        ),
+    ] {
+        let spec = RoadSpec {
+            strips: serde_json::from_str(strips)?,
+            roadway_tex: "asphalt.bmp".into(),
+            ..Default::default()
+        };
+        let sli = spec.sli(false);
+        let actual = generated(&sli);
+        let expected = reference(reference_text);
+        let vertical: Vec<_> = actual
+            .faces
+            .iter()
+            .copied()
+            .filter(|f| f.texture == "rail.bmp" && f.a[0] == f.b[0])
+            .collect();
+        let missing = uncovered(&expected.faces, &vertical, "", true);
+        let extra = uncovered(&vertical, &expected.faces, "", false);
+        assert!(
+            missing.is_empty() && extra.is_empty(),
+            "{strips}\nExpected: {expected:#?}\nActual: {actual:#?}\nMissing: {missing:?}\nExtra: {extra:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn road_maker_deck_and_tunnel_anchor_to_sloped_strip_edges() -> anyhow::Result<()> {
+    let spec: RoadSpec = serde_json::from_str(
+        r#"{
+        "roadway_tex":"asphalt.bmp",
+        "strips":[{"Median":{"width":1,"tex":"ramp.bmp","raised":false,"height":0.1,"outer_height":0.4}},
+                  {"Lane":{"dir":"Fwd","width":2,"bus_only":false}}],
+        "deck":{"tex":"deck.bmp"},
+        "tunnel":{"mode":"End","foot_tex":"foot.bmp"}
+    }"#,
+    )?;
+    let sli = spec.sli(false);
+    let actual = generated(&sli);
+    let expected = reference(
+        "profile deck.bmp: (0, -0.65 | 0.377, 0.167) -> (-1, -0.65 | 0.210, 0.167) -> (-1.5, -0.15 | 0.092, 0.167) -> (-1.5, 0.4 | 0, 0.167)\n\
+profile deck.bmp: (1.5, 0.10 | 0, 0.167) -> (1.5, -0.15 | 0.042, 0.167) -> (1, -0.65 | 0.160, 0.167) -> (0, -0.65 | 0.326, 0.167)\n\
+profile foot.bmp: (-2.2, 1.25 | 0, 0.2) -> (-1.7, 1.25 | 0.17, 0.2) -> (-1.5, 0.4 | 0.6, 0.2)\n\
+profile foot.bmp: (1.5, 0.1 | 0.6, 0.2) -> (1.7, 0.95 | 0.17, 0.2) -> (2.2, 0.95 | 0, 0.2)",
+    );
+    let shell: Vec<_> = actual
+        .faces
+        .iter()
+        .copied()
+        .filter(|f| matches!(f.texture, "deck.bmp" | "foot.bmp"))
+        .collect();
+    let missing = uncovered(&expected.faces, &shell, "", true);
+    let extra = uncovered(&shell, &expected.faces, "", false);
+    assert!(
+        missing.is_empty() && extra.is_empty(),
+        "Expected: {expected:#?}\nActual: {actual:#?}\nMissing: {missing:?}\nExtra: {extra:?}"
+    );
+    assert!(
+        sli.contains("[heightprofile]\n-1.500\n-0.500\n0.400\n0.100"),
+        "{sli}"
+    );
+    Ok(())
 }

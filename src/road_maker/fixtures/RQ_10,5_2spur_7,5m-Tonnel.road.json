@@ -7,9 +7,17 @@
   "season_textures": false,
   "strips": [
     {
-      "TunnelWall": {
-        "kind": "Ramp",
-        "tex": "beton_tonnel.bmp"
+      "Median": {
+        "width": 0.75,
+        "raised": false,
+        "tex": "beton_tonnel.bmp",
+        "height": 0.1,
+        "outer_height": 0.35,
+        "uv": {
+          "v": 0.2,
+          "inner_top": 1,
+          "outer_top": 0.6
+        }
       }
     },
     {
@@ -41,9 +49,17 @@
       }
     },
     {
-      "TunnelWall": {
-        "kind": "Ramp",
-        "tex": "beton_tonnel.bmp"
+      "Median": {
+        "width": 0.75,
+        "raised": false,
+        "tex": "beton_tonnel.bmp",
+        "height": 0.1,
+        "outer_height": 0.35,
+        "uv": {
+          "v": 0.2,
+          "inner_top": 1,
+          "outer_top": 0.6
+        }
       }
     }
   ],
@@ -99,6 +115,7 @@
     "air_path": {
       "z": 6.9,
       "width": 1
-    }
+    },
+    "foot_tex": "beton_tonnel.bmp"
   }
 }

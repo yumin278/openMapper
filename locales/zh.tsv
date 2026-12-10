@@ -5707,7 +5707,6 @@ Drive it in openOMSI with Test drive	用“试驾”在 openOMSI 中驾驶
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	新建内容贴合地面：道路、路径和轨道采用地面高度（关闭：从起点起保持水平）
 Barrier	护栏
 Centre barrier	中央护栏
-Tunnel wall	隧道墙脚
 Bridge deck	桥面板
 Tunnel shell	隧道外壳
 Ceiling height	顶板高度
@@ -5716,8 +5715,6 @@ Air path	空中路径
 Seasonal textures (winter snow)	季节贴图（冬季积雪）
 Full tunnel	完整隧道
 Tunnel portal	隧道洞口
-Tunnel ramp	斜坡墙脚
-Tunnel step	台阶墙脚
 End cap	洞口平顶宽度
 Chamfer	倒角
 Wall texture	墙面贴图
@@ -5732,11 +5729,12 @@ Outer top U	外侧顶部 U
 Inner bottom U	内侧底部 U
 Outer bottom U	外侧底部 U
 Strip UV values must be finite	积木的 UV 数值必须为有限值
-Barriers and tunnel walls require an outside edge and a surface beside them	护栏和隧道墙脚须置于最外侧并与路面相接
-Barrier A needs a 0.10 m neighbour and B needs a 0.25 m neighbour	A 型护栏需要 0.10 m 高的相邻积木，B 型需要 0.25 m
-A centre barrier needs a 0.10 m surface on both sides	中央护栏两侧须接 0.10 m 高的路面
-A bridge deck needs a barrier at each edge	桥面板两侧均需要护栏
-A tunnel shell needs a tunnel wall at each edge	隧道外壳两侧均需要隧道墙脚
-The tunnel dimensions are invalid	隧道尺寸无效
 Contains bridge, tunnel or custom UV geometry	包含桥梁、隧道或自定义 UV 断面
 Use roadway texture	使用路面贴图
+A road needs at least one strip	道路至少需要一个积木
+A BusBay needs a Lane for its direction	公交港湾需要车道来确定方向
+Outer height	外侧高度
+Deck texture	桥面板贴图
+Wall foot run	墙脚水平距离
+Wall foot rise	墙脚上升高度
+Wall foot texture	墙脚贴图
