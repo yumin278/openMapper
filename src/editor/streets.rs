@@ -634,6 +634,8 @@ impl Editor {
                 // (an end is the street's at its node when the node is on the map and the laid
                 // road reaches it)
                 let node_in = |n: usize| inside(doc, net.nodes[n]);
+                // Class 2 tracks need a plate at a through road, unlike yard drives.
+                let junction_class = if embedded_streets.contains(&si) { s.class.min(1) } else { s.class };
                 if let Some(f) = made.first().filter(|_| node_in(s.ends[0]) && (q0 - target(false)).length() < 0.5) {
                     if merge_arm.contains(&(si, false)) {
                         merge_end.insert((si, false), (f.0, f.1, false));
@@ -641,7 +643,7 @@ impl Editor {
                         at_node.entry(s.ends[0]).or_default().push((f.0, f.1, false));
                     }
                     end_pos.insert((f.0, f.1, false), (q0, pieces[0].heading));
-                    end_info.insert((f.0, f.1, false), (s.class, half));
+                    end_info.insert((f.0, f.1, false), (junction_class, half));
                 }
                 if let Some(l) = made.last().filter(|_| node_in(s.ends[1]) && (q1 - target(true)).length() < 0.5) {
                     if merge_arm.contains(&(si, true)) {
@@ -650,7 +652,7 @@ impl Editor {
                         at_node.entry(s.ends[1]).or_default().push((l.0, l.1, true));
                     }
                     end_pos.insert((l.0, l.1, true), (q1, pieces.last().unwrap().end_heading()));
-                    end_info.insert((l.0, l.1, true), (s.class, half));
+                    end_info.insert((l.0, l.1, true), (junction_class, half));
                 }
             }
         }

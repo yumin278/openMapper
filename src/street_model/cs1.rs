@@ -255,6 +255,8 @@ pub(crate) mod tests {
     use super::*;
     use glam::DVec2;
     pub(crate) const MEDIUM: &str="Pedestrian/None/2/-14/4;Vehicle/Car/F/-9.4/3;Vehicle/Car/F/-6.25/3;Vehicle/Tram/F/-3.1/3;Pedestrian/None/2/-0.8/1;None/None/0/0/3.2;Pedestrian/None/2/0.8/1;Vehicle/Tram/B/3.1/3;Vehicle/Car/B/6.25/3;Vehicle/Car/B/9.4/3;Pedestrian/None/2/14/4";
+    pub(crate) const TRAM:&str="Pedestrian/None/2/-4.25/1.5;Vehicle/Tram/B/-1.5/3;Vehicle/Tram/F/1.5/3;Pedestrian/None/2/4.25/1.5";
+    const SINGLE:&str="Pedestrian/None/2/-3.25/1.5;Vehicle/Tram/F/0/3;Pedestrian/None/2/3.25/1.5";
     const ONE: &str="Pedestrian/None/2/-7/2;Parking/Car/F/-4/2;Vehicle/Car, Tram/F/-1.5/3;Vehicle/Car/F/1.5/3;Parking/Car/F/4/2;Pedestrian/None/2/7/2";
     const BUS: &str="Pedestrian/None/2/-14/4;Parking/Car/F/-10/2;TransportVehicle/Car/F/-7.5/3;Vehicle/Car/F/-4.5/3;Vehicle/Car/F/-1.5/3;Vehicle/Car/B/1.5/3;Vehicle/Car/B/4.5/3;TransportVehicle/Car/B/7.5/3;Parking/Car/B/10/2;Pedestrian/None/2/14/4";
     fn section(kind:&str, raw:&str)->Section {Section {kind:kind.into(),lanes:parse(raw).unwrap(),inputs:vec![]}}
@@ -302,6 +304,18 @@ pub(crate) mod tests {
         let m=section("Same road",ONE).road_spec(&asphalt,&paving,&textures,true);
         let n=section("Same road",&ONE.replace("Car, Tram","Car")).road_spec(&asphalt,&paving,&textures,true);
         let map=root.join("maps").join("CS1 City");
+        for (kind,raw,dirs) in [("Tram Track",TRAM,vec![Direction::Back,Direction::Fwd]),("Oneway Tram Track",SINGLE,vec![Direction::Fwd])] {
+            let t=section(kind,raw).road_spec(&asphalt,&paving,&textures,false);
+            assert_eq!(t.strips.len(),dirs.len()+2);
+            for edge in [t.strips.first(),t.strips.last()] { assert!(matches!(edge,Some(Strip::Footway{path:true,..}))); }
+            assert_eq!(lanes(&t),dirs.iter().map(|d|(*d,false,true,true)).collect::<Vec<_>>());
+            let file=t.write_generated_type(&root,&map,false).unwrap();
+            let path=crate::doc::safe::own_path(&root,&file);
+            let sli=omsi_scenery::Spline::load(&path).unwrap();
+            assert!(!sli.paths.iter().any(|p|p.kind==0));
+            assert_eq!(sli.paths.iter().filter(|p|p.kind==2).count(),dirs.len());
+            assert!(path.with_file_name(format!("{}_wire.sli",path.file_stem().unwrap().to_string_lossy())).is_file());
+        }
         let a=m.write_generated_type(&root,&map,true).unwrap();
         let b=n.write_generated_type(&root,&map,true).unwrap();
         assert_ne!(a,b);

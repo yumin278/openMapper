@@ -24,6 +24,7 @@ pub enum Source {
 
 pub struct RoadPlan {
     pub net: Network,
+    pub standalone_trams: Vec<i64>,
     /// Per street: lanes forward and back (a divided street's two carriageways), and where
     /// they came from.
     pub lanes: Vec<(u8, u8, Source)>,
@@ -46,7 +47,9 @@ impl RoadPlan {
 /// one-way direction, `oneway=-1`, turned round).
 pub fn raw_ways(ev: &Evidence) -> Vec<RawWay> {
     let mut out = Vec::new();
-    for w in ev.osm.ways.iter().filter(|w| !w.tag("highway").is_empty() && !skipped(w)) {
+    for w in ev.osm.ways.iter().filter(|w| !skipped(w) && (!w.tag("highway").is_empty() ||
+        (w.tag("railway") == "tram" && !w.tag("cs1:lanes").is_empty()
+            && w.tag("cs1:road").is_empty() && matches!(w.tag("embedded"), "" | "no")))) {
         let mut pts: Vec<DVec2> = w.pts.iter().map(|p| ev.world(*p)).collect();
         let mut nodes = w.nodes.clone();
         if nodes.len() != pts.len() || pts.len() < 2 {
@@ -195,9 +198,15 @@ pub fn plan(ev: &Evidence, opt: &Options) -> RoadPlan {
     let embedded_owners: std::collections::HashSet<i64> = net.cs1_sections.iter()
         .filter(|(_, section)| section.has_tram())
         .flat_map(|(i, _)| net.streets[*i].ways.iter().copied()).collect();
+    let mut standalone_trams = Vec::new();
     let mut tracks = Vec::new();
     let mut embedded_tracks = Vec::new();
-    for w in ev.osm.ways.iter().filter(|w| matches!(w.tag("railway"), "rail" | "tram" | "light_rail" | "narrow_gauge") && matches!(w.tag("tunnel"), "" | "no")) {
+    for w in ev.osm.ways.iter().filter(|w| matches!(w.tag("railway"), "rail" | "tram" | "light_rail" | "narrow_gauge") ) {
+        if w.tag("railway") == "tram" && embedded_owners.contains(&w.id) {
+            if w.tag("highway").is_empty() { standalone_trams.push(w.id); }
+            continue;
+        }
+        if !matches!(w.tag("tunnel"), "" | "no") { continue; }
         let pts: Vec<_> = w.pts.iter().map(|p| ev.world(*p)).collect();
         if !pts.iter().any(|p| ev.inside(*p)) { continue; }
         let tram = w.tag("railway") == "tram";
@@ -220,7 +229,7 @@ pub fn plan(ev: &Evidence, opt: &Options) -> RoadPlan {
     if !net.merges.is_empty() {
         notes.push(format!("{} {}", crate::i18n::tr("Slip roads merging:", "Съезды и въезды:"), net.merges.len()));
     }
-    RoadPlan { net, lanes, tracks, embedded_tracks, notes }
+    RoadPlan { net, standalone_trams, lanes, tracks, embedded_tracks, notes }
 }
 
 /// A street's carriageway width measured on the LiDAR surface: across its axis every 10 m, the
@@ -339,6 +348,32 @@ mod tests {
         assert_eq!(p.tracks.len(), 3);
         assert_eq!(p.tracks.iter().filter(|t| t.1).count(), 2);
         assert_eq!(p.net.cs1_sections.len(), 2);
+    }
+
+    #[test]
+    fn cs1_standalone_tram_meets_road_without_library_duplicate() {
+        let e=ev(vec![
+            way(40,&[("highway","residential"),("cs1:type","Small Tram Road with Median"),("cs1:lanes",street_model::cs1::tests::MEDIUM)],&[(0.,0.),(0.,100.)],&[1,2]),
+            way(41,&[("railway","tram"),("cs1:type","Tram Track"),("cs1:lanes",street_model::cs1::tests::TRAM)],&[(0.,100.),(0.,200.)],&[2,3]),
+        ]);
+        let p=plan(&e,&Options::default());
+        assert!(p.tracks.is_empty() && p.embedded_tracks.is_empty());
+        assert_eq!(p.standalone_trams,[41]);
+        assert_eq!(p.net.cs1_sections.len(),2);
+        assert!(p.net.streets[0].ends.iter().any(|n|p.net.streets[1].ends.contains(n)));
+        let root=std::env::temp_dir().join(format!("openmapper-cs1-track-joint-{}",std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let tex=root.join("paved.png");
+        image::RgbaImage::from_pixel(8,8,image::Rgba([90,90,90,255])).save(&tex).unwrap();
+        for section in p.net.cs1_sections.values() {
+            let spec=section.road_spec(&tex,&tex,&Default::default(),false);
+            let file=spec.write_generated_type(&root,&root.join("maps").join("Tram"),false).unwrap();
+            let path=crate::doc::safe::own_path(&root,&file);
+            let spline=omsi_scenery::Spline::load(&path).unwrap();
+            assert_eq!(spline.paths.iter().filter(|p|p.kind==2).count(),2);
+            assert!(path.with_extension("road.json").is_file());
+        }
+        let _=std::fs::remove_dir_all(root);
     }
 
     #[test]
