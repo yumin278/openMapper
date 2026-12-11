@@ -210,6 +210,7 @@ pub struct StreetReport {
     pub skipped: Vec<String>,
     /// OSM owners for which an embedded CS1 rail cross-section was actually laid.
     pub embedded_track_ways: std::collections::BTreeSet<i64>,
+    pub bicycle_lanes_without_paths: usize,
 }
 
 impl Editor {
@@ -367,6 +368,10 @@ impl Editor {
     /// never snapped to anything near), plates where three or more streets meet at a model node,
     /// streets of one node joined, paths laid and linked where they meet. One undo step.
     pub fn build_streets(&mut self, assets: &mut Assets, net: &crate::street_model::Network, types: &StreetTypes) -> StreetReport {
+        self.build_streets_with_bicycle_group(assets, net, types, None)
+    }
+
+    pub fn build_streets_with_bicycle_group(&mut self, assets: &mut Assets, net: &crate::street_model::Network, types: &StreetTypes, selected: Option<&str>) -> StreetReport {
         let mut rep = StreetReport::default();
         let t0 = Instant::now();
         let files: Vec<String> = types.road.iter().flat_map(|t| [t.0.clone(), t.1.clone()]).chain([types.path.clone()]).chain(types.choices.iter().map(|c| c.file.clone())).filter(|f| !f.is_empty()).collect();
@@ -377,6 +382,7 @@ impl Editor {
             }
         }
         let Some(doc) = self.doc.as_ref() else { return rep };
+        let bicycle_group = crate::road_rules::bicycle_group(&doc.traffic.veh_groups, selected);
         self.history.begin(tr("Streets from the street model", "Улицы по модели улиц"));
         let keys: Vec<TileKey> = doc.tiles.keys().copied().collect();
         for k in keys {
@@ -404,7 +410,8 @@ impl Editor {
                         for input in &section.inputs {
                             log::info!("CS1 street {si}: way={} reversed={} cs1:lanes={}", input.way, input.reversed, input.raw);
                         }
-                        let spec = section.road_spec(asph, pave, &track_textures, doc.global.left_hand_traffic);
+                        if bicycle_group.is_none() { rep.bicycle_lanes_without_paths += section.bicycle_count(); }
+                        let spec = section.road_spec_with_bicycles(asph, pave, &track_textures, doc.global.left_hand_traffic, bicycle_group.is_some());
                         log::info!("CS1 street {si}: name={} strips={:#?}", spec.name, spec.strips);
                         spec
                     } else {
@@ -415,6 +422,15 @@ impl Editor {
                     let result = spec.write_generated_type(content, &doc.dir, left_hand);
                     match result {
                         Ok(r) => {
+                            if let Some(group) = bicycle_group.filter(|_| !spec.bicycle_strips.is_empty()) {
+                                let mut rules = self.road_styles.rules(&r).cloned().unwrap_or_default();
+                                rules.set_bicycles(&spec.bicycle_path_indices(), group);
+                                self.road_styles.set_rules(&r, rules);
+                                if let Err(e) = self.road_styles.save(content) {
+                                    rep.skipped.push(format!("type {}: could not save bicycle traffic rules: {e}", spec.name));
+                                    continue;
+                                }
+                            }
                             if section.is_some() && spec.has_track() { embedded_streets.insert(si); }
                             if made_types.insert(r.clone()) {
                                 let t1 = Instant::now();
@@ -981,6 +997,9 @@ impl Editor {
                     }
                 }
             }
+        }
+        if rep.bicycle_lanes_without_paths > 0 {
+            rep.skipped.insert(0, format!("{}: {} {}", tr("No bicycle vehicle group in map", "В карте нет группы велосипедов"), rep.bicycle_lanes_without_paths, tr("bicycle lanes have no AI path", "велодорожек без пути ИИ")));
         }
         self.finish_step();
         log::info!("build_streets StreetReport: {rep:#?}");

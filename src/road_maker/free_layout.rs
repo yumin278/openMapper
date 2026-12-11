@@ -229,7 +229,7 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
             );
         }
     }
-    for (strip, (lo, hi)) in strips.iter().zip(&positions) {
+    for (i, (strip, (lo, hi))) in strips.iter().zip(&positions).enumerate() {
         if !strip.has_ai_path() {
             continue;
         }
@@ -259,7 +259,7 @@ pub(super) fn emit(spec: &RoadSpec) -> String {
             "[path]\n{kind}\n{}\n{}\n{}\n{direction}\n\n",
             num(spec.strip_path_x(strip, *lo, *hi)),
             num(strip.height(spec.kerb)),
-            num(strip.width() * scale)
+            num(if kind == 0 && spec.bicycle_strips.contains(&i) { 0.5 } else { strip.width() * scale })
         );
     }
     for (x, z, track) in tram::tracks(spec, strips, &positions) {

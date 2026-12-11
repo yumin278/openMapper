@@ -834,6 +834,17 @@ impl Editor {
         }
         if self.content_dir.is_some() { doc.content_root = self.content_dir.clone(); }
         crate::road_maker::bus_rules::apply_for_splines(doc, &made, "editor::lay_road");
+        // Apply bicycle UVG rules immediately, before junctions cut or copy the road.
+        if let Some(rules) = self.road_styles.rules(rel) {
+            for &(k, id) in &made {
+                if let Some(t) = doc.tiles.get_mut(&k) {
+                    if let Some(s) = t.tile.splines.iter_mut().find(|s| s.id == id && !s.deleted) {
+                        rules.apply_bicycles(&mut s.rules);
+                    }
+                    t.touch_content();
+                }
+            }
+        }
         // link the ends to what they meet (whether it is still there with that end free: a
         // one-sided link would point at nothing)
         let link = |doc: &mut Document, at: Option<(TileKey, i64, bool)>, mine: i64| -> bool {
