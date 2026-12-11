@@ -41,7 +41,7 @@ fn a_fork_sends_each_lane_into_the_branch_on_its_side() {
     assert!(blink.iter().all(|(arm, k)| *k == if *arm == 2 { 3 } else { 2 }), "{blink:?}");
     // (made with the paths: none from a branch into the other, nor a lane crossing over)
     let recs = paths(&lanes, DVec3::ZERO, &[None; 3], true);
-    assert_eq!(recs.iter().filter(|r| r.kind == 0).map(|r| r.blinker).collect::<std::collections::BTreeSet<_>>(), [2, 3].into());
+    assert_eq!(recs.iter().filter(|r| r.kind == 0).map(|r| r.blinker).collect::<std::collections::BTreeSet<_>>(), [0, 2, 3].into());
 }
 
 /// The roadway of a plate whose streets come in offset (a Z, seen from its middle bending
@@ -1183,7 +1183,7 @@ fn junction_road_blocks_rail_and_bicycle_outputs_read_back() {
     assert_ne!(sco,legacy);
     let o=omsi_scenery::SceneryObject::load(&sco).unwrap();
     let rails:Vec<_>=o.paths.iter().filter(|p|p.kind==2).collect();
-    assert_eq!(rails.len(),24,"12 directed biarcs");
+    assert_eq!(rails.len(),32,"12 directed biarcs plus eight shared stems");
     assert!(rails.iter().all(|p|p.direction==0));
     let cfg=crate::crossing_config::CrossingConfig::load(&sco,n).unwrap();
     let rules=&doc.object((0,0),id).unwrap().rules;
@@ -1209,6 +1209,12 @@ fn junction_road_blocks_rail_and_bicycle_outputs_read_back() {
     let start=mesh.tris.len();
     let recs=super::rails::build(&doc,&arms,&plate,&mut mesh);
     assert_eq!(recs.len(),rails.len());
+    for lane in plate.lanes.iter().filter(|l|l.rail.is_some()) {
+        let stem=routing::segment(lane,DVec3::ZERO,TURN_LEAD);
+        assert_eq!(recs.iter().filter(|p|p.seg.radius==0.0 && p.seg.start.distance(stem.start)<1e-5 && p.seg.end().distance(stem.end())<1e-5).count(),1);
+        let head=stem.point(TURN_LEAD/2.0)+roads::right(stem.heading)*0.75;
+        assert!(mesh.tris[start..].iter().any(|(tri,_)|tri.iter().any(|i|DVec3::from_array(mesh.verts[*i].0).truncate().distance(head)<0.05)));
+    }
     assert!(mesh.tris.len()>start);
     let preview=std::path::PathBuf::from("target").join("junction-preview");
     std::fs::create_dir_all(&preview).unwrap();
