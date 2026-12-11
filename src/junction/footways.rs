@@ -163,7 +163,7 @@ pub(super) fn corner_footways(mesh: &Mesh, arms: &[ArmGeo], lanes: &[LaneEnd], c
             let z0 = z(run);
             run += seg.length;
             seg.start -= c2;
-            out.push(PathRec { seg, z0, z1: z(run), kind: 1, width: a.width.max(1.5), direction: 2, blinker: 0, light: None, from: None, bus: false });
+            out.push(PathRec { seg, z0, z1: z(run), kind: 1, width: a.width.max(1.5), direction: 2, blinker: 0, light: None, from: None, bus: false, bicycle: None });
         }
     }
     out

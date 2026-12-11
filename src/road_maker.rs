@@ -23,7 +23,7 @@ mod strips;
 mod migration;
 mod free_layout;
 mod structures;
-mod tram;
+pub(crate) mod tram;
 #[cfg(test)]
 mod tram_tests;
 mod naming;

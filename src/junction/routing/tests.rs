@@ -1,7 +1,7 @@
 use super::*;
 
 fn lane(arm: usize, pos: DVec2, flow: f64, side: f64, incoming: bool, bus: bool) -> LaneEnd {
-    LaneEnd { arm,pos:pos.extend(0.0),flow,kind:0,width:3.0,side,incoming,turn:None,bus }
+    LaneEnd { arm,pos:pos.extend(0.0),flow,kind:0,width:3.0,side,incoming,turn:None,bus,bicycle:None,rail:None }
 }
 
 #[test]

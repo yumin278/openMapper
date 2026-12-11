@@ -171,7 +171,7 @@ pub(super) fn layout(model: &SplineModel, mirror: bool, at_end: bool, road_z: f6
     }
     // (right of the way in: the spline's x runs that way where its end is at the junction)
     let (mut ins, mut outs) = (Vec::new(), Vec::new());
-    for p in model.def.paths.iter().filter(|p| p.kind == 0) {
+    for p in model.def.paths.iter().filter(|p| p.kind == 0 && p.width > 0.5) {
         let x = vdir * p.start[0] as f64;
         match p.direction {
             0 if at_end => ins.push(x),
@@ -233,6 +233,7 @@ pub(super) struct Approach {
     model: Arc<SplineModel>,
     bus_paths: Vec<usize>,
     bay_paths: Vec<usize>,
+    bicycle_paths: std::collections::BTreeMap<usize, usize>,
     /// The road's spline ends at the junction (else it starts there).
     at_end: bool,
     /// Where the road ends (its line, in the plate's frame: its helper goes there), the heading
@@ -378,12 +379,15 @@ pub(super) fn approaches(doc: &Document, assets: &mut Assets, arms: &[Arm], plat
         // (the roadway's edges, right of the way out, across)
         let e = (lay.sigma * g.left_w, -lay.sigma * g.right_w);
         let (bus_paths, bay_paths) = crate::road_maker::bus_rules::paths_for_parts(doc, &s.file, doc.content_root.as_deref());
+        let bicycle_paths = crate::road_maker::bus_rules::road_spec_for(doc, &s.file, doc.content_root.as_deref())
+            .map(|(_, spec)| spec.bicycle_path_indices().into_iter().map(|p| (p as usize, bicycle_group_for(doc, &s.rules, p))).collect()).unwrap_or_default();
         let ap = Approach {
             arm: n,
             lay,
             model: model.clone(),
             bus_paths,
             bay_paths,
+            bicycle_paths,
             at_end: a.at_end,
             end: g.end,
             out: g.out,
@@ -417,7 +421,7 @@ fn widen(plate: &mut PlateFrame, a: &Approach) {
             g.left_w += lay.shift;
         }
     }
-    let inner = plate.lanes.iter().filter(|l| l.arm == n && l.kind == 0 && l.incoming).min_by(|p, q| (lay.sigma * p.side).total_cmp(&(lay.sigma * q.side))).copied();
+    let inner = plate.lanes.iter().filter(|l| l.arm == n && l.kind == 0 && l.bicycle.is_none() && l.incoming).min_by(|p, q| (lay.sigma * p.side).total_cmp(&(lay.sigma * q.side))).copied();
     for l in plate.lanes.iter_mut().filter(|l| l.arm == n) {
         let x = lay.sigma * l.side;
         let to = a.at(x, len, lay.kept(x));
@@ -428,7 +432,7 @@ fn widen(plate: &mut PlateFrame, a: &Approach) {
     if lay.width > 0.0 {
         let h = inner.map(|l| l.pos.z - a.end.z).unwrap_or(lay.road_z);
         let p = a.mouth.truncate() + rin * (lay.sigma * lay.lane_x());
-        plate.lanes.push(LaneEnd { arm: n, pos: DVec3::new(p.x, p.y, a.mouth.z + h), flow: roads::norm_deg(a.out + 180.0), kind: 0, width: lay.width * 0.9, side: lay.sigma * lay.lane_x(), incoming: true, turn: Some(lay.blinker()), bus: inner.is_some_and(|l| l.bus) });
+        plate.lanes.push(LaneEnd { arm: n, pos: DVec3::new(p.x, p.y, a.mouth.z + h), flow: roads::norm_deg(a.out + 180.0), kind: 0, width: lay.width * 0.9, side: lay.sigma * lay.lane_x(), incoming: true, turn: Some(lay.blinker()), bus: inner.is_some_and(|l| l.bus), bicycle: None, rail: None });
     }
 }
 
@@ -495,9 +499,9 @@ pub(super) fn paths(a: &Approach) -> Vec<PathRec> {
     let mut out = Vec::new();
     let branch = a.taper * 0.5;
     // (along `pieces`, from the road's end in: their heights on the road's line, `h` over it)
-    let mut push = |segs: Vec<(Seg, f64, f64)>, h: f64, kind: i32, width: f64, incoming: Option<bool>, blinker: i32, bus: bool| {
+    let mut push = |segs: Vec<(Seg, f64, f64)>, h: f64, kind: i32, width: f64, incoming: Option<bool>, blinker: i32, bus: bool, bicycle: Option<usize>| {
         let from = (kind == 0 && incoming == Some(true)).then_some(a.arm);
-        let mut recs: Vec<PathRec> = segs.into_iter().map(|(seg, s0, s1)| PathRec { seg, z0: a.line_z(s0) + h, z1: a.line_z(s1) + h, kind, width, direction: if incoming.is_none() { 2 } else { 0 }, blinker, light: None, from, bus }).collect();
+        let mut recs: Vec<PathRec> = segs.into_iter().map(|(seg, s0, s1)| PathRec { seg, z0: a.line_z(s0) + h, z1: a.line_z(s1) + h, kind, width, direction: if incoming.is_none() { 2 } else { 0 }, blinker, light: None, from, bus, bicycle }).collect();
         if incoming == Some(false) {
             // (the lanes going out run from the mouth to the road)
             recs = recs.into_iter().rev().map(|r| PathRec { seg: roads::reverse(&r.seg), z0: r.z1, z1: r.z0, ..r }).collect();
@@ -519,7 +523,9 @@ pub(super) fn paths(a: &Approach) -> Vec<PathRec> {
     let mut inner_h = lay.road_z;
     let mut inner_bus = false;
     for (index,p) in a.model.def.paths.iter().enumerate().filter(|(_,p)| p.kind == 0 || p.kind == 1) {
-        let bus = routing::bus_path(p.kind,index,&a.bus_paths,&a.bay_paths);
+        let bicycle = a.bicycle_paths.get(&index).copied();
+        if bicycle == Some(0) { continue; }
+        let bus = bicycle.is_none() && routing::bus_path(p.kind,index,&a.bus_paths,&a.bay_paths);
         let x = lay.across * p.start[0] as f64;
         let h = p.start[2] as f64;
         // (along the spline is the way in where its end is at the junction)
@@ -532,7 +538,7 @@ pub(super) fn paths(a: &Approach) -> Vec<PathRec> {
         let x1 = a.at(x, a.length, kept);
         let mut segs = Vec::new();
         if kept || a.taper <= 0.0 || (x1 - x).abs() < 1e-3 {
-            if p.kind == 0 && incoming == Some(true) && lay.width > 0.0 && (x - lay.inner).abs() < 1e-6 {
+            if p.kind == 0 && bicycle.is_none() && incoming == Some(true) && lay.width > 0.0 && (x - lay.inner).abs() < 1e-6 {
                 // (the lane the turning lane branches off: its path ends where it does)
                 segs.extend(pieces(0.0, x, branch, x));
                 segs.extend(pieces(branch, x, a.length, x));
@@ -545,12 +551,12 @@ pub(super) fn paths(a: &Approach) -> Vec<PathRec> {
             segs.extend(pieces(0.0, x, a.taper, x1));
             segs.extend(pieces(a.taper, x1, a.length, x1));
         }
-        push(segs, h, p.kind, p.width as f64, incoming, 0, bus);
+        push(segs, h, p.kind, p.width as f64, incoming, 0, bus, bicycle);
     }
     if lay.width > 0.0 {
         let mut segs = pieces(branch, lay.inner, a.taper, lay.lane_x());
         segs.extend(pieces(a.taper, lay.lane_x(), a.length, lay.lane_x()));
-        push(segs, inner_h, 0, lay.width * 0.9, Some(true), lay.blinker(), inner_bus);
+        push(segs, inner_h, 0, lay.width * 0.9, Some(true), lay.blinker(), inner_bus, None);
     }
     out
 }

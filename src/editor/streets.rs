@@ -285,7 +285,7 @@ impl Editor {
                         .and_then(|sp| assets.spline(&sp.file))
                         .is_some_and(|model| model.def.paths.iter().any(|p| p.kind == 1))
                 });
-                if has_walks {
+                if has_walks || crate::junction::has_special_arms(doc, &arms) {
                     let opts = crate::junction::Options::default();
                     match crate::junction::make_with(doc, assets, &content, asphalt.as_deref(), centre, &arms, &opts) {
                         Ok(_) => return Ok(true),
@@ -307,7 +307,11 @@ impl Editor {
             if arms.len() != 2 {
                 return Err(format!("joint: {} arms left after cutting back {back:.1} m", arms.len()));
             }
-            join_two(doc, assets, adapt, follow, &content, asphalt.as_deref(), &arms[0], &arms[1]);
+            if crate::junction::has_special_arms(doc, &arms) {
+                crate::junction::make_with(doc, assets, &content, asphalt.as_deref(), centre, &arms, &crate::junction::Options::default()).map_err(|e| e.to_string())?;
+            } else {
+                join_two(doc, assets, adapt, follow, &content, asphalt.as_deref(), &arms[0], &arms[1]);
+            }
             return Ok(true);
         }
         let corner = info.iter().filter_map(|e| doc.spline(e.0, e.1).map(|s| styles.get(&s.file).corner)).fold(1.0f64, f64::max).clamp(0.5, 3.0);

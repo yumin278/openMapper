@@ -10,10 +10,14 @@ pub(super) fn bus_path(kind: i32, index: usize, bus: &[usize], bay: &[usize]) ->
 /// As in the old separate bus pass, fill an otherwise unused bus lane from the nearest
 /// existing movement on the same arm; if none exists, use a compatible other arm.
 pub(super) fn repair_bus<'a>(lanes: &'a [LaneEnd], arms: usize, ways: &mut Vec<Way<'a>>) {
+    repair_class(lanes, arms, ways, LaneClass::Bus);
+}
+
+pub(super) fn repair_class<'a>(lanes: &'a [LaneEnd], arms: usize, ways: &mut Vec<Way<'a>>, class: LaneClass) {
     for entering in [false, true] {
         let existing = ways.clone();
         for arm in 0..arms {
-            let same: Vec<_> = lanes_conn::lanes_of(lanes, arm, entering).into_iter().filter(|l| l.bus).collect();
+            let same: Vec<_> = lanes_conn::lanes_of(lanes, arm, entering).into_iter().filter(|l| l.class() == class).collect();
             for (rank, lane) in same.into_iter().enumerate() {
                 let endpoint = |w: Way<'a>| if entering { w.0 } else { w.1 };
                 if ways.iter().any(|w| std::ptr::eq(endpoint(*w), lane)) { continue; }
@@ -24,7 +28,7 @@ pub(super) fn repair_bus<'a>(lanes: &'a [LaneEnd], arms: usize, ways: &mut Vec<W
                     .map(|w| if entering { (lane, w.1) } else { (w.0, lane) });
                 let pair = nearest.or_else(|| {
                     (0..arms).filter(|&i| i != arm).filter_map(|i| {
-                        let peers: Vec<_> = lanes_conn::lanes_of(lanes, i, !entering).into_iter().filter(|l| l.bus).collect();
+                        let peers: Vec<_> = lanes_conn::lanes_of(lanes, i, !entering).into_iter().filter(|l| l.class() == class).collect();
                         let p = *peers.first()?;
                         let (a, b) = if entering { (lane, p) } else { (p, lane) };
                         if !valid(a,b) { return None; }
@@ -105,6 +109,7 @@ pub(super) fn paths(centre: DVec3, ways: Vec<Way<'_>>, lanes: &[LaneEnd], corner
     let mut stems = Vec::new();
     let mut routes = Vec::new();
     for (a,b,blinker,i) in ways {
+        if (a.bicycle.is_some() || b.bicycle.is_some()) && (a.class() != b.class() || a.bicycle == Some(0)) { continue; }
         let light = light_of(i,b.arm);
         let bus = a.bus && b.bus;
         let (la,lb) = leads(a,b,blinker,lanes,corners,left_hand);
@@ -116,7 +121,7 @@ pub(super) fn paths(centre: DVec3, ways: Vec<Way<'_>>, lanes: &[LaneEnd], corner
     for s in &stems {
         if s.length <= 0.0 { continue; }
         let z = s.lane.pos.z - centre.z;
-        out.push(PathRec { seg: segment(s.lane,centre,s.length), z0:z,z1:z,kind:0,width:s.lane.width.max(2.5),direction:0,blinker:if s.lane.incoming { s.lane.turn.unwrap_or(0) } else { 0 },light:if s.multiple_lights { None } else { s.light },from:s.lane.incoming.then_some(s.lane.arm),bus:s.bus });
+        out.push(PathRec { seg: segment(s.lane,centre,s.length), z0:z,z1:z,kind:0,width:if s.lane.bicycle.is_some() { s.lane.width } else { s.lane.width.max(2.5) },direction:0,blinker:if s.lane.incoming { s.lane.turn.unwrap_or(0) } else { 0 },light:if s.multiple_lights { None } else { s.light },from:s.lane.incoming.then_some(s.lane.arm),bus:s.bus, bicycle:s.lane.bicycle });
     }
     for (a,b,blinker,i,bus,from,to,light) in routes {
         let entry = &stems[from];
@@ -134,7 +139,7 @@ pub(super) fn paths(centre: DVec3, ways: Vec<Way<'_>>, lanes: &[LaneEnd], corner
             let z = |s:f64| a.pos.z+(b.pos.z-a.pos.z)*s/total-centre.z;
             let z0 = z(acc);
             acc += seg.length;
-            out.push(PathRec { seg,z0,z1:z(acc),kind:0,width:a.width.max(2.5),direction:0,blinker,light:if n==0 && (entry.length<=0.0 || entry.multiple_lights) { light } else { None },from:Some(i),bus });
+            out.push(PathRec { seg,z0,z1:z(acc),kind:0,width:if a.bicycle.is_some() { a.width.min(b.width) } else { a.width.max(2.5) },direction:0,blinker,light:if n==0 && (entry.length<=0.0 || entry.multiple_lights) { light } else { None },from:Some(i),bus,bicycle:a.bicycle });
         }
     }
     out
