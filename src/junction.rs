@@ -2117,7 +2117,7 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
     };
     let way_ids = turn_lane::way_ids(&plate.lanes, &ways);
     // (a plan of its own: each way waits at its movement's light)
-    let plan_ways = if chosen.is_none() && plate.lanes.iter().any(|l| l.bus) { Some(way_ids.clone()) } else { chosen.clone() };
+    let plan_ways = if chosen.is_none() && plate.lanes.iter().any(|l| l.bus || l.bicycle.is_some()) { Some(way_ids.clone()) } else { chosen.clone() };
     let plan = signals::plan_of(opts, &plate, &plan_ways, doc.global.left_hand_traffic);
     let id = doc.new_id();
     let folder = folder_name(doc);

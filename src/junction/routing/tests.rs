@@ -89,3 +89,28 @@ fn longer_kerb_tangents_and_separate_movement_signals() {
         assert!(recs.iter().any(|p|(p.seg.start-fork).length()<1e-6 && p.blinker==k && p.light==Some(light)));
     }
 }
+
+#[test]
+fn bicycle_ways_are_separate_from_car_bus_and_missing_group_lanes() {
+    let mut lanes = Vec::new();
+    for (arm,h) in [0.0,90.0,180.0,270.0].into_iter().enumerate() {
+        let end=roads::dir(h)*25.0;
+        let r=roads::right(h);
+        for (side,bus,bike) in [(2.0,false,None),(5.0,true,None),(8.0,false,Some(4)),(10.0,false,Some(0))] {
+            for incoming in [true,false] {
+                let mut l=lane(arm,end+r*side*if incoming {-1.0}else{1.0},roads::norm_deg(h+if incoming{180.0}else{0.0}),side*if incoming{1.0}else{-1.0},incoming,bus);
+                l.bicycle=bike;
+                if bike.is_some(){l.width=0.5;}
+                lanes.push(l);
+            }
+        }
+    }
+    let ways=auto_ways(&lanes,4,false);
+    assert!(ways.iter().all(|(a,b,_,_)| a.class()==b.class() && a.bicycle!=Some(0)));
+    assert_eq!(ways.iter().filter(|(a,_,_,_)|a.bicycle==Some(4)).count(),12);
+    let recs=paths(DVec3::ZERO,ways,&lanes,&[],false,|_,_|None);
+    assert!(recs.iter().any(|r|r.bicycle==Some(4)));
+    assert!(recs.iter().filter(|r|r.bicycle.is_some()).all(|r|r.kind==0&&r.width==0.5&&!r.bus));
+    for l in &mut lanes { if l.bicycle==Some(4) && l.arm!=0 { l.bicycle=Some(0); } }
+    assert!(auto_ways(&lanes,4,false).iter().all(|(a,b,_,_)|a.bicycle.is_none()&&b.bicycle.is_none()));
+}

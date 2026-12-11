@@ -163,7 +163,16 @@ impl Layout {
 /// How the road of type `model` lies across for a turning lane (`lane`; else for its median to
 /// end as an island), the arm being its end (`at_end`) or its start, its roadway at `road_z`;
 /// `paint` its lines. Or why it cannot have one.
+#[cfg(test)]
 pub(super) fn layout(model: &SplineModel, mirror: bool, at_end: bool, road_z: f64, paint: Option<&RoadPaint>, lane: bool) -> Result<Layout, &'static str> {
+    layout_with_bicycles(model,mirror,at_end,road_z,paint,lane,&[])
+}
+
+fn bicycle_indices(doc: &Document, file: &str) -> Vec<i32> {
+    crate::road_maker::bus_rules::road_spec_for(doc,file,doc.content_root.as_deref()).map(|(_,s)|s.bicycle_path_indices()).unwrap_or_default()
+}
+
+fn layout_with_bicycles(model: &SplineModel, mirror: bool, at_end: bool, road_z: f64, paint: Option<&RoadPaint>, lane: bool, bikes: &[i32]) -> Result<Layout, &'static str> {
     let m = if mirror { -1.0 } else { 1.0 };
     let vdir = if at_end { m } else { -m };
     if model.def.paths.iter().any(|p| p.kind == 2) {
@@ -171,7 +180,7 @@ pub(super) fn layout(model: &SplineModel, mirror: bool, at_end: bool, road_z: f6
     }
     // (right of the way in: the spline's x runs that way where its end is at the junction)
     let (mut ins, mut outs) = (Vec::new(), Vec::new());
-    for p in model.def.paths.iter().filter(|p| p.kind == 0 && p.width > 0.5) {
+    for (_,p) in model.def.paths.iter().enumerate().filter(|(i,p)| p.kind == 0 && !bikes.contains(&(*i as i32))) {
         let x = vdir * p.start[0] as f64;
         match p.direction {
             0 if at_end => ins.push(x),
@@ -367,7 +376,7 @@ pub(super) fn approaches(doc: &Document, assets: &mut Assets, arms: &[Arm], plat
         let Some(model) = assets.spline(&s.file) else { continue };
         let g = plate.arms[n].clone();
         let paint = road_paint(&model);
-        let Ok(lay) = layout(&model, s.mirror, a.at_end, g.road_z, Some(&paint), t.has_lane()) else { continue };
+        let Ok(lay) = layout_with_bicycles(&model, s.mirror, a.at_end, g.road_z, Some(&paint), t.has_lane(), &bicycle_indices(doc,&s.file)) else { continue };
         let length = t.length();
         let far = (g.end - centre).truncate().length();
         if far < length + 3.0 {
@@ -791,8 +800,8 @@ pub(super) fn arm_turning(doc: &Document, assets: &mut Assets, a: &Arm, g: &ArmG
     let Some(s) = doc.spline(a.key, a.id) else { return ArmTurning { lane: Err(""), median: false } };
     let Some(model) = assets.spline(&s.file) else { return ArmTurning { lane: Err(""), median: false } };
     let paint = road_paint(&model);
-    let lane = layout(&model, s.mirror, a.at_end, g.road_z, Some(&paint), true).map(|_| ());
-    let median = layout(&model, s.mirror, a.at_end, g.road_z, Some(&paint), false).is_ok();
+    let lane = layout_with_bicycles(&model, s.mirror, a.at_end, g.road_z, Some(&paint), true, &bicycle_indices(doc,&s.file)).map(|_| ());
+    let median = layout_with_bicycles(&model, s.mirror, a.at_end, g.road_z, Some(&paint), false, &bicycle_indices(doc,&s.file)).is_ok();
     ArmTurning { lane, median }
 }
 
@@ -817,7 +826,7 @@ pub fn fit_roads(doc: &mut Document, assets: &mut Assets, arms: &mut [Arm], old:
             let s = doc.spline(a.key, a.id).cloned();
             let model = s.as_ref().and_then(|s| assets.spline(&s.file));
             let fits = match (&s, &model, now) {
-                (Some(s), Some(m), Some(t)) => layout(m, s.mirror, a.at_end, g.road_z, Some(&road_paint(m)), t.has_lane()).map(|_| ()),
+                (Some(s), Some(m), Some(t)) => layout_with_bicycles(m, s.mirror, a.at_end, g.road_z, Some(&road_paint(m)), t.has_lane(), &bicycle_indices(doc,&s.file)).map(|_| ()),
                 _ => Err(""),
             };
             let pieces = chain_from(doc, *a, l1 - l0 + 5.0);

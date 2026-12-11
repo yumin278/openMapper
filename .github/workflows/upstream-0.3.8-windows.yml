@@ -66,6 +66,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --release --locked junction:: -- --nocapture
 
+      - name: Upload junction mesh preview
+        if: github.ref_name == 'feature/cs1-lane-cross-sections'
+        uses: actions/upload-artifact@v7
+        with:
+          name: cs1-junction-mesh-preview
+          path: target/junction-preview/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Build portable Windows x64 ZIP
         shell: pwsh
         run: ./tools/package-windows.ps1 -Target x86_64-pc-windows-msvc

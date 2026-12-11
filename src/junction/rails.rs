@@ -19,7 +19,10 @@ fn movements(lanes: &[LaneEnd]) -> Vec<(&LaneEnd, &LaneEnd, i32)> {
 }
 
 fn records(a: &LaneEnd, b: &LaneEnd, direction: i32) -> Option<Vec<PathRec>> {
-    let segs = roads::biarc_with_min_radius(a.pos.truncate(),a.flow,b.pos.truncate(),b.flow,1.0)?;
+    let (p,q) = (a.pos.truncate(),b.pos.truncate());
+    let segs = roads::biarc(p,a.flow,q,b.flow)
+        .or_else(|| roads::biarc_with_min_radius(p,a.flow,q,b.flow,1.0))
+        .or_else(|| crate::join::plan(p,a.flow,q,b.flow,crate::join::Side::Auto,1.0))?;
     let length = roads::total_length(&segs);
     let mut run = 0.0;
     let mut out = Vec::new();
@@ -60,18 +63,20 @@ fn rail_texture(doc: &Document, arm: &Arm, index: usize) -> Option<PathBuf> {
     let s = doc.spline(arm.key, arm.id)?;
     let (path,spec) = crate::road_maker::bus_rules::road_spec_for(doc,&s.file,doc.content_root.as_deref())?;
     let tex = &spec.strips.iter().filter_map(|s| s.track()).nth(index)?.rail_tex;
+    let tex = if tex.as_os_str().is_empty() { &spec.roadway_tex } else { tex };
     let local = path.parent()?.join("texture").join(tex.file_name()?);
     if local.is_file() { Some(local) } else if tex.is_file() { Some(tex.clone()) } else { None }
 }
 
 pub(super) fn build(doc: &Document, arms: &[Arm], plate: &PlateFrame, mesh: &mut Mesh) -> Vec<PathRec> {
     let mut out = Vec::new();
+    let textures: std::collections::BTreeMap<_,_> = plate.lanes.iter().filter(|l|l.rail.is_some()).map(|l| (key(l),rail_texture(doc,&arms[plate.order[l.arm]],l.rail.unwrap()))).collect();
     for (a,b,direction) in movements(&plate.lanes) {
         let Some(recs) = records(a,b,direction) else {
             log::warn!("junction rail movement {:?} -> {:?}: no tangent-preserving curve",key(a),key(b));
             continue;
         };
-        let texture = |l:&LaneEnd| rail_texture(doc,&arms[plate.order[l.arm]],l.rail.unwrap());
+        let texture = |l:&LaneEnd| textures.get(&key(l)).cloned().flatten();
         let mat_a = mesh.material(texture(a).or_else(|| texture(b)));
         let mat_b = mesh.material(texture(b).or_else(|| texture(a)));
         let length: f64 = recs.iter().map(|r|r.seg.length).sum();
