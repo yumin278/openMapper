@@ -59,7 +59,7 @@ fn a_new_tram_track_takes_the_stock_pictures_when_installed() {
     let textures = vec![PathBuf::from("x/TUNNELSCHWARZ.tga"), PathBuf::from("x/ol_trans.TGA"), PathBuf::from("x/RELS.bmp")];
     let (mut track, mut wire, mut pickup): (Option<Track>, PathBuf, PathBuf) = (None, PathBuf::new(), PathBuf::new());
     strip_panel::set_track(&mut track, &mut wire, &mut pickup, true, false, &textures);
-    assert_eq!(track, Some(Track { rail_tex: "x/RELS.bmp".into() }));
+    assert_eq!(track, Some(Track { rail_tex: "x/RELS.bmp".into(), ..Default::default() }));
     assert_eq!(wire, PathBuf::from("x/TUNNELSCHWARZ.tga"));
     assert_eq!(pickup, PathBuf::from("x/ol_trans.TGA"));
     // (pictures already chosen are kept; only the empty one is filled)

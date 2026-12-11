@@ -208,6 +208,8 @@ pub struct StreetReport {
     pub joined: usize,
     pub paths: usize,
     pub skipped: Vec<String>,
+    /// OSM owners for which an embedded CS1 rail cross-section was actually laid.
+    pub embedded_track_ways: std::collections::BTreeSet<i64>,
 }
 
 impl Editor {
@@ -388,6 +390,8 @@ impl Editor {
         // IDCode, and its end here is then found again by its place)
         let mut end_pos: std::collections::HashMap<(TileKey, i64, bool), (DVec2, f64)> = Default::default();
         let mut made_types: std::collections::HashSet<String> = Default::default();
+        let mut embedded_streets = std::collections::HashSet::new();
+        let track_textures = if net.cs1_sections.values().any(|s| s.has_tram()) { assets.cs1_track_textures() } else { Default::default() };
         let mut laid: Vec<(usize, Vec<(TileKey, i64)>, f64, f64)> = Vec::new(); // street, splines, length, half
         // each street's type first (a merge lays its slip road by both roads' widths)
         let mut typ: Vec<Option<(String, f64)>> = vec![None; net.streets.len()];
@@ -395,12 +399,23 @@ impl Editor {
             let (two, one) = &types.road[s.class.min(2) as usize];
             let made_type = match (&types.make, &self.content_dir) {
                 (Some((asph, pave)), Some(content)) => {
-                    let spec = crate::street_model::road_spec(s, asph, pave);
+                    let section = net.cs1_sections.get(&si);
+                    let spec = if let Some(section) = section {
+                        for input in &section.inputs {
+                            log::info!("CS1 street {si}: way={} reversed={} cs1:lanes={}", input.way, input.reversed, input.raw);
+                        }
+                        let spec = section.road_spec(asph, pave, &track_textures, doc.global.left_hand_traffic);
+                        log::info!("CS1 street {si}: name={} strips={:#?}", spec.name, spec.strips);
+                        spec
+                    } else {
+                        crate::street_model::road_spec(s, asph, pave)
+                    };
                     let left_hand = spec.left_hand.unwrap_or(doc.global.left_hand_traffic);
                     // Generate and reuse road types only inside this map's own resource folder.
                     let result = spec.write_generated_type(content, &doc.dir, left_hand);
                     match result {
                         Ok(r) => {
+                            if section.is_some() && spec.has_track() { embedded_streets.insert(si); }
                             if made_types.insert(r.clone()) {
                                 let t1 = Instant::now();
                                 while assets.spline(&r).is_none() && !assets.spline_failed(&r) && t1.elapsed().as_secs() < 10 {
@@ -582,6 +597,7 @@ impl Editor {
                 let Some(made) = self.lay_road_with(assets, rel, &pieces, z0, z1, start, None, half, given) else { continue };
                 rep.streets += 1;
                 rep.pieces += made.len();
+                if embedded_streets.contains(&si) { rep.embedded_track_ways.extend(s.ways.iter().copied()); }
                 laid.push((si, made.clone(), pieces.iter().map(|g| g.length).sum(), half));
                 let Some(doc) = self.doc.as_ref() else { break };
                 // (an end is the street's at its node when the node is on the map and the laid
@@ -967,6 +983,7 @@ impl Editor {
             }
         }
         self.finish_step();
+        log::info!("build_streets StreetReport: {rep:#?}");
         rep
     }
 }

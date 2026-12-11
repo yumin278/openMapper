@@ -29,6 +29,8 @@ pub struct RoadPlan {
     pub lanes: Vec<(u8, u8, Source)>,
     /// Railways and tram tracks (world polylines, their kind).
     pub tracks: Vec<(Vec<DVec2>, bool)>,
+    /// Embedded tram ways deferred until their owning road is actually laid.
+    pub embedded_tracks: Vec<(Vec<DVec2>, i64)>,
     pub notes: Vec<String>,
 }
 
@@ -59,6 +61,8 @@ pub fn raw_ways(ev: &Evidence) -> Vec<RawWay> {
             pts.reverse();
             nodes.reverse();
             tags.insert("oneway".into(), "yes".into());
+            // Preserve the original tag for diagnostics; the street model mirrors it exactly once.
+            tags.insert(crate::street_model::cs1::REVERSED_TAG.into(), "yes".into());
             // (its lanes forward and back change places)
             let (f, b) = (tags.remove("lanes:forward"), tags.remove("lanes:backward"));
             if let Some(b) = b {
@@ -138,7 +142,14 @@ pub fn plan(ev: &Evidence, opt: &Options) -> RoadPlan {
     let mut lanes = Vec::with_capacity(net.streets.len());
     let mut tagged = 0;
     let mut measured = 0;
-    for s in net.streets.iter_mut() {
+    for (i, s) in net.streets.iter_mut().enumerate() {
+        if let Some(section) = net.cs1_sections.get(&i) {
+            let (f, b) = section.car_counts();
+            s.width = section.carriageway_width();
+            lanes.push((f, b, Source::Tags));
+            tagged += 1;
+            continue;
+        }
         let divided = s.median > 0.0;
         let members: Vec<&RawWay> = s.ways.iter().filter_map(|id| by_id.get(id).copied()).collect();
         let highway = members.first().map(|w| w.tag("highway").to_string()).unwrap_or_default();
@@ -181,14 +192,21 @@ pub fn plan(ev: &Evidence, opt: &Options) -> RoadPlan {
     if !opt.paths {
         net.paths.clear();
     }
-    let tracks = ev
-        .osm
-        .ways
-        .iter()
-        .filter(|w| matches!(w.tag("railway"), "rail" | "tram" | "light_rail" | "narrow_gauge") && matches!(w.tag("tunnel"), "" | "no"))
-        .map(|w| (w.pts.iter().map(|p| ev.world(*p)).collect::<Vec<_>>(), w.tag("railway") == "tram"))
-        .filter(|t| t.0.iter().any(|p| ev.inside(*p)))
-        .collect();
+    let embedded_owners: std::collections::HashSet<i64> = net.cs1_sections.iter()
+        .filter(|(_, section)| section.has_tram())
+        .flat_map(|(i, _)| net.streets[*i].ways.iter().copied()).collect();
+    let mut tracks = Vec::new();
+    let mut embedded_tracks = Vec::new();
+    for w in ev.osm.ways.iter().filter(|w| matches!(w.tag("railway"), "rail" | "tram" | "light_rail" | "narrow_gauge") && matches!(w.tag("tunnel"), "" | "no")) {
+        let pts: Vec<_> = w.pts.iter().map(|p| ev.world(*p)).collect();
+        if !pts.iter().any(|p| ev.inside(*p)) { continue; }
+        let tram = w.tag("railway") == "tram";
+        if let Some(owner) = w.tag("cs1:road").parse::<i64>().ok().filter(|id| tram && embedded_owners.contains(id)) {
+            embedded_tracks.push((pts, owner));
+        } else {
+            tracks.push((pts, tram));
+        }
+    }
     let divided = net.streets.iter().filter(|s| s.median > 0.0).count();
     let mut notes = vec![format!(
         "{} {} {}, {divided} {}; {} {tagged}, {} {measured}",
@@ -202,7 +220,7 @@ pub fn plan(ev: &Evidence, opt: &Options) -> RoadPlan {
     if !net.merges.is_empty() {
         notes.push(format!("{} {}", crate::i18n::tr("Slip roads merging:", "Съезды и въезды:"), net.merges.len()));
     }
-    RoadPlan { net, lanes, tracks, notes }
+    RoadPlan { net, lanes, tracks, embedded_tracks, notes }
 }
 
 /// A street's carriageway width measured on the LiDAR surface: across its axis every 10 m, the
@@ -360,6 +378,7 @@ pub fn uniform_sections(net: &mut street_model::Network, lanes: &mut [(u8, u8, S
     let len = |s: &street_model::Street| s.axis.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>().max(0.1);
     let mut groups: HashMap<(String, u8, bool, bool, i64), Vec<usize>> = HashMap::new();
     for (i, s) in net.streets.iter().enumerate() {
+        if net.cs1_sections.contains_key(&i) { continue; }
         let key = (s.name.to_lowercase(), s.class, s.oneway, s.median > 0.0, 0i64);
         // (streets with no name are not known to be one street)
         let key = if s.name.trim().is_empty() { (format!("#{i}"), key.1, key.2, key.3, key.4) } else { key };
