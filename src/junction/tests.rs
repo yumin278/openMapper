@@ -18,7 +18,7 @@ fn options_are_read_back_from_the_line_written() {
 /// blinking not. As a Y, each branch blinks its own way (the left one 2).
 #[test]
 fn a_fork_sends_each_lane_into_the_branch_on_its_side() {
-    let lane = |arm: usize, x: f64, y: f64, flow: f64, side: f64, incoming: bool| LaneEnd { arm, pos: DVec3::new(x, y, 0.0), flow, kind: 0, width: 3.5, side, incoming, turn: None, bus: false };
+    let lane = |arm: usize, x: f64, y: f64, flow: f64, side: f64, incoming: bool| LaneEnd { arm, pos: DVec3::new(x, y, 0.0), flow, kind: 0, width: 3.5, side, incoming, turn: None, bus: false, bicycle: None, rail: None };
     let exit = |slip_out: f64, main_out: f64| {
         vec![
             // (the road, coming in from the south)

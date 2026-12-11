@@ -536,7 +536,7 @@ impl Editor {
         }
         match arms.len() {
             // (a crossing piece stays a plate of its two arms)
-            n if n >= 3 || (n == 2 && opts.mid_crossing) => match crate::junction::make_with(doc, assets, &content, asphalt.as_deref(), centre, &arms, &opts) {
+            n if n >= 3 || (n == 2 && (opts.mid_crossing || crate::junction::has_special_arms(doc, &arms))) => match crate::junction::make_with(doc, assets, &content, asphalt.as_deref(), centre, &arms, &opts) {
                 Ok(new) => {
                     if was_selected {
                         let k = doc.tiles.iter().find(|(_, t)| t.tile.objects.iter().any(|o| o.id == new)).map(|(k, _)| *k).unwrap_or(jk);

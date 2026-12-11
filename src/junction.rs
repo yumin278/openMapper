@@ -26,6 +26,7 @@ pub(crate) const TURN_LEAD: f64 = 1.5;
 mod footways;
 mod lanes_conn;
 mod routing;
+mod rails;
 mod signals;
 mod turn_lane;
 pub use lanes_conn::{lane_curve, lane_view, LaneView, Link};
@@ -57,6 +58,30 @@ struct LaneEnd {
     turn: Option<i32>,
     /// Road Blocks metadata marks this lane as a bus-only lane (not a bay).
     bus: bool,
+    /// Some(0) marks a bicycle lane with no usable UVG; never treat it as a car lane.
+    bicycle: Option<usize>,
+    /// Track ordinal in the authoritative RoadSpec, only for eligible kind-2 paths.
+    rail: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LaneClass { Car, Bus, Bicycle(usize), Other }
+
+impl LaneEnd {
+    fn class(&self) -> LaneClass {
+        if self.kind != 0 { LaneClass::Other }
+        else if let Some(group) = self.bicycle { LaneClass::Bicycle(group) }
+        else if self.bus { LaneClass::Bus }
+        else { LaneClass::Car }
+    }
+}
+
+fn bicycle_group_for(doc: &Document, rules: &[omsi_map::MapRule], path: i32) -> usize {
+    rules.iter().find_map(|r| {
+        let g = r.extra as usize;
+        (!r.kill && r.path_index == path && r.kind == "trafficdensity" && r.value > 0.0
+            && r.extra == g as f64 && g > 0 && doc.traffic.veh_groups.get(g).is_some_and(|v| v.1 == 0)).then_some(g)
+    }).or_else(|| crate::road_rules::bicycle_group(&doc.traffic.veh_groups, None)).unwrap_or(0)
 }
 
 /// Room a junction needs round its centre for these roads (m): the widest of them plus
@@ -89,8 +114,32 @@ fn arm_ends(doc: &Document, assets: &mut Assets, arms: &[Arm]) -> Option<(Vec<(D
         let p = c.point_at(at);
         ends.push((p, roads::norm_deg(into), model.half_width as f64, s.file.clone()));
         let mirror = if s.mirror { -1.0 } else { 1.0 };
-        let (bus, bay) = crate::road_maker::bus_rules::paths_for_parts(doc, &s.file, doc.content_root.as_deref());
-        lanes.extend(lanes_at_classified(&model, mirror, ai, a.at_end, |x, z| c.offset_point(at, x, z), c.heading_at(at), &bus, &bay));
+        let metadata = crate::road_maker::bus_rules::road_spec_for(doc, &s.file, doc.content_root.as_deref());
+        let (bus, bay) = metadata.as_ref().map(|(_, spec)| (spec.bus_paths.as_slice(), spec.bay_paths.as_slice())).unwrap_or((&[], &[]));
+        let mut ends = lanes_at_classified(&model, mirror, ai, a.at_end, |x, z| c.offset_point(at, x, z), c.heading_at(at), bus, bay);
+        if let Some((_, spec)) = metadata {
+            let bikes = spec.bicycle_path_indices();
+            let tracks = spec.strips.iter().filter(|s| s.track().is_some()).count();
+            let rail_count = model.def.paths.iter().filter(|p| p.kind == 2).count();
+            let mut track = 0;
+            let mut n = 0;
+            for (index, p) in model.def.paths.iter().enumerate() {
+                let count = if matches!(p.direction, 0 | 1) { 1 } else { 2 };
+                if p.kind == 0 && bikes.contains(&(index as i32)) {
+                    let group = bicycle_group_for(doc, &s.rules, index as i32);
+                    for l in &mut ends[n..n+count] { l.bicycle = Some(group); l.bus = false; }
+                }
+                if p.kind == 2 {
+                    if tracks == rail_count && tracks > 0 {
+                        for l in &mut ends[n..n+count] { l.rail = Some(track); }
+                    }
+                    track += 1;
+                }
+                n += count;
+            }
+            if tracks != rail_count && tracks > 0 { log::warn!("junction: track metadata/path count mismatch for {}", s.file); }
+        }
+        lanes.extend(ends);
     }
     Some((ends, lanes))
 }
@@ -121,7 +170,7 @@ fn lanes_at_classified(model: &SplineModel, mirror: f64, ai: usize, at_end: bool
         // lateral place seen from the arm's way into the junction
         let side = if at_end { x } else { -x };
         for (incoming, flow) in ways {
-            lanes.push(LaneEnd { arm: ai, pos, flow: roads::norm_deg(flow), kind: path.kind, width: path.width as f64, side, incoming, turn: None, bus: routing::bus_path(path.kind, index, bus, bay) });
+            lanes.push(LaneEnd { arm: ai, pos, flow: roads::norm_deg(flow), kind: path.kind, width: path.width as f64, side, incoming, turn: None, bus: routing::bus_path(path.kind, index, bus, bay), bicycle: None, rail: None });
         }
     }
     lanes
@@ -141,6 +190,7 @@ struct PathRec {
     /// The arm its traffic comes in by (a way through; footways: none).
     from: Option<usize>,
     bus: bool,
+    bicycle: Option<usize>,
 }
 
 /// What a junction has besides its roads: traffic lights (a plan of two phases, the main
@@ -294,21 +344,32 @@ fn auto_ways(lanes: &[LaneEnd], arm_count: usize, fork: bool) -> Vec<(&LaneEnd, 
         if !fork { routing::repair_bus(lanes, arm_count, &mut bus); }
         out.extend(bus);
     }
+    let groups: std::collections::BTreeSet<_> = lanes.iter().filter_map(|l| l.bicycle.filter(|g| *g > 0)).collect();
+    for group in groups {
+        let class = LaneClass::Bicycle(group);
+        let mut bike = auto_ways_for_class(lanes, arm_count, fork, class);
+        if !fork { routing::repair_class(lanes, arm_count, &mut bike, class); }
+        out.extend(bike);
+    }
     out
 }
 
 fn auto_ways_class(lanes: &[LaneEnd], arm_count: usize, fork: bool, bus: bool) -> Vec<(&LaneEnd, &LaneEnd, i32, usize)> {
+    auto_ways_for_class(lanes, arm_count, fork, if bus { LaneClass::Bus } else { LaneClass::Car })
+}
+
+fn auto_ways_for_class(lanes: &[LaneEnd], arm_count: usize, fork: bool, class: LaneClass) -> Vec<(&LaneEnd, &LaneEnd, i32, usize)> {
     let arms = lanes.iter().map(|l| l.arm).max().map(|m| m + 1).unwrap_or(0);
     let joint = arm_count == 2;
-    if let Some(ways) = if fork { fork_ways(lanes, arms, bus) } else { None } {
+    if let Some(ways) = if fork { fork_ways_for_class(lanes, arms, class) } else { None } {
         return ways;
     }
     let mut out = Vec::new();
     for i in 0..arms {
-        let mut ins: Vec<&LaneEnd> = lanes.iter().filter(|l| l.arm == i && l.kind == 0 && l.incoming && l.bus == bus).collect();
+        let mut ins: Vec<&LaneEnd> = lanes.iter().filter(|l| l.arm == i && l.kind == 0 && l.incoming && l.class() == class).collect();
         ins.sort_by(|a, b| b.side.total_cmp(&a.side));
         for j in (0..arms).filter(|j| *j != i) {
-            let mut outs: Vec<&LaneEnd> = lanes.iter().filter(|l| l.arm == j && l.kind == 0 && !l.incoming && l.bus == bus).collect();
+            let mut outs: Vec<&LaneEnd> = lanes.iter().filter(|l| l.arm == j && l.kind == 0 && !l.incoming && l.class() == class).collect();
             // (seen leaving: its right is the arm's left coming in)
             outs.sort_by(|a, b| a.side.total_cmp(&b.side));
             if ins.is_empty() || outs.is_empty() {
@@ -354,7 +415,11 @@ fn arm_out(lanes: &[LaneEnd], i: usize) -> Option<f64> {
 /// branches' lanes back into it the same way; no way leads from one branch into the other.
 /// A branch turning off (more than 5° from the trunk's way, the other branch less) is
 /// signalled with the blinker; in a Y both are. (lane in, lane out, blinker, arm in).
+#[cfg(test)]
 fn fork_ways(lanes: &[LaneEnd], arms: usize, bus: bool) -> Option<Vec<(&LaneEnd, &LaneEnd, i32, usize)>> {
+    fork_ways_for_class(lanes, arms, if bus { LaneClass::Bus } else { LaneClass::Car })
+}
+fn fork_ways_for_class(lanes: &[LaneEnd], arms: usize, class: LaneClass) -> Option<Vec<(&LaneEnd, &LaneEnd, i32, usize)>> {
     if arms != 3 {
         return None;
     }
@@ -387,7 +452,7 @@ fn fork_ways(lanes: &[LaneEnd], arms: usize, bus: bool) -> Option<Vec<(&LaneEnd,
         }
     };
     let pick = |arm: usize, incoming: bool| {
-        let mut v: Vec<&LaneEnd> = lanes.iter().filter(|l| l.arm == arm && l.kind == 0 && l.incoming == incoming && l.bus == bus).collect();
+        let mut v: Vec<&LaneEnd> = lanes.iter().filter(|l| l.arm == arm && l.kind == 0 && l.incoming == incoming && l.class() == class).collect();
         // (from the right as traffic on them goes: coming in, its right is the arm's right;
         // going out, the arm's left)
         if incoming {
@@ -437,7 +502,7 @@ fn footpath(points: &[DVec3]) -> Vec<PathRec> {
         }
     }
     keep.windows(2)
-        .filter_map(|w| roads::straight(w[0].truncate(), w[1].truncate()).map(|seg| PathRec { seg, z0: w[0].z, z1: w[1].z, kind: 1, width: 3.0, direction: 2, blinker: 0, light: None, from: None, bus: false }))
+        .filter_map(|w| roads::straight(w[0].truncate(), w[1].truncate()).map(|seg| PathRec { seg, z0: w[0].z, z1: w[1].z, kind: 1, width: 3.0, direction: 2, blinker: 0, light: None, from: None, bus: false, bicycle: None }))
         .collect()
 }
 
@@ -2011,6 +2076,12 @@ pub fn reach(doc: &Document, assets: &mut Assets, centre: DVec3, arms: &[Arm]) -
         .fold(0.0, f64::max)
 }
 
+/// Explicit special path types must use the plate when joining different road sections.
+pub(crate) fn has_special_arms(doc: &Document, arms: &[Arm]) -> bool {
+    arms.iter().any(|a| doc.spline(a.key,a.id).and_then(|s| crate::road_maker::bus_rules::road_spec_for(doc,&s.file,doc.content_root.as_deref()))
+        .is_some_and(|(_,spec)| spec.has_track() || !spec.bicycle_strips.is_empty()))
+}
+
 /// The same with lights, crossings and ways chosen by hand as `opts` says.
 pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphalt: Option<&Path>, centre: DVec3, arms: &[Arm], opts: &Options) -> anyhow::Result<i64> {
     let (_, lanes) = arm_ends(doc, assets, arms).ok_or_else(|| anyhow::anyhow!("a road of the junction is not loaded"))?;
@@ -2063,6 +2134,7 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
     let mut recs = routing::paths(DVec3::ZERO, ways, &plate.lanes, &mesh.corners, doc.global.left_hand_traffic, |i, j| {
         match &plan { Some(p) => p.light_of(i, j), None => plate_lights.get(i).copied().flatten() }
     });
+    recs.extend(rails::build(doc, arms, &plate, &mut mesh));
     recs.extend(corner_footways(&mesh, &plate.arms, &plate.lanes, DVec3::ZERO));
     for a in &approaches {
         recs.extend(turn_lane::paths(a));
@@ -2190,11 +2262,13 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
         }
     }
     let bus_paths: Vec<usize> = recs.iter().enumerate().filter_map(|(i, p)| p.bus.then_some(i)).collect();
+    let bicycle_paths: Vec<(usize, usize)> = recs.iter().enumerate().filter_map(|(i,p)| p.bicycle.filter(|g| *g > 0).map(|g| (i,g))).collect();
     let hash = {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         (&x_text, &body, opts.line()).hash(&mut h);
         if !bus_paths.is_empty() { bus_paths.hash(&mut h); }
+        if !bicycle_paths.is_empty() { bicycle_paths.hash(&mut h); }
         h.finish()
     };
     let name = format!("junction_{hash:016x}");
@@ -2239,6 +2313,10 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
     for rule in crate::crossing_config::bus_template_rules(&bus_paths) {
         if !config.rules.iter().any(|r| r.path_index == rule.path_index && r.kind == rule.kind) { config.rules.push(rule); }
     }
+    for rule in crate::crossing_config::bicycle_template_rules(&bicycle_paths) {
+        config.rules.retain(|r| r.path_index != rule.path_index || r.kind != rule.kind || r.extra != rule.extra);
+        config.rules.push(rule);
+    }
     let config_path = crate::crossing_config::path_for(&sco_path);
     log::info!("junction {id}: before writing {}: {} signal position(s), points={:?}", config_path.display(), config.signals.len(), config.signals);
     crate::crossing_config::write(&sco_path, &config, recs.len())?;
@@ -2256,6 +2334,7 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
     let ways: Vec<(i32, Option<usize>, i32)> = recs.iter().map(|p| (p.kind, p.from, p.blinker)).collect();
     let mut rules = crate::traffic_rules::junction_rules(&ways, &signs, doc.global.left_hand_traffic);
     rules.extend(crate::crossing_config::bus_template_rules(&bus_paths).iter().map(|r| r.to_map_rule()));
+    rules.extend(crate::crossing_config::bicycle_template_rules(&bicycle_paths).iter().map(|r| r.to_map_rule()));
     let t = doc.tiles.get_mut(&k).ok_or_else(|| anyhow::anyhow!("no tile"))?;
     t.tile.objects.push(MapObject { file: rel.clone(), id, pos: [centre.x - org.x, centre.y - org.y, centre.z], rot: [roads::norm_deg(plate.turn), 0.0, 0.0], rules, ..Default::default() });
     t.touch_content();

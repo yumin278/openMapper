@@ -63,6 +63,8 @@ jobs:
           cargo test --release --locked tram_tests -- --nocapture
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --release --locked mapgen_reuses_identical_road_types_without_overwriting -- --nocapture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --release --locked junction:: -- --nocapture
 
       - name: Build portable Windows x64 ZIP
         shell: pwsh
