@@ -1098,15 +1098,7 @@ impl RoadSpec {
             None => {}
         }
         // (the spec beside it, so the road can be opened in the maker again)
-        let mut saved = serde_json::to_value(self)?;
-        if !self.imported_sli && self.simple_mode_issues().is_empty() {
-            let projected = serde_json::to_value(self.projection())?;
-            for field in Self::LEGACY_FIELDS { saved[field] = projected[field].clone(); }
-            saved["footway_tex"] = projected["footway_tex"].clone();
-            saved["footway_right_tex"] = projected["footway_right_tex"].clone();
-        } else {
-            for field in Self::LEGACY_FIELDS { saved.as_object_mut().unwrap().remove(field); }
-        }
+        let saved = self.saved_metadata()?;
         crate::doc::safe::write_atomic(&path.with_extension("road.json"), serde_json::to_string_pretty(&saved)?.as_bytes())?;
         log::info!("road maker: wrote {}", path.with_extension("road.json").display());
         let marks = path.with_extension("marks.png");
@@ -1117,6 +1109,38 @@ impl RoadSpec {
             }
         }
         Ok(())
+    }
+
+    /// Serialize the normalized spec exactly as the maker stores its sidecar.
+    fn saved_metadata(&self) -> anyhow::Result<serde_json::Value> {
+        let mut saved = serde_json::to_value(self)?;
+        if !self.imported_sli && self.simple_mode_issues().is_empty() {
+            let projected = serde_json::to_value(self.projection())?;
+            for field in Self::LEGACY_FIELDS { saved[field] = projected[field].clone(); }
+            saved["footway_tex"] = projected["footway_tex"].clone();
+            saved["footway_right_tex"] = projected["footway_right_tex"].clone();
+        } else {
+            for field in Self::LEGACY_FIELDS { saved.as_object_mut().unwrap().remove(field); }
+        }
+        Ok(saved)
+    }
+
+    /// Automatic street generation may reuse an identical complete resource, but
+    /// must never overwrite another road or adopt an unfinished JSON-only draft.
+    pub(crate) fn matches_generated_type(&self, content: &Path, left_hand: bool) -> bool {
+        let path = crate::doc::safe::own_path(content, &self.maker_filename(None));
+        if !path.is_file() || path.with_extension("marks.png").exists() {
+            return false;
+        }
+        let compare = || -> anyhow::Result<bool> {
+            let saved: RoadSpec = serde_json::from_str(&std::fs::read_to_string(path.with_extension("road.json"))?)?;
+            // The persisted compatibility fields are projected from strips, so
+            // compare the typed round-tripped representation, not the raw input.
+            let expected_json = serde_json::to_string(&self.normalised(left_hand).saved_metadata()?)?;
+            let expected: RoadSpec = serde_json::from_str(&expected_json)?;
+            Ok(saved == expected)
+        };
+        compare().unwrap_or(false)
     }
 
     /// The spec a road type was made with here, if it was.

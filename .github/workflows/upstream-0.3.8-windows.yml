@@ -8,6 +8,7 @@ on:
       - feature/road-drawing-workflow
       - feature/junction-path-and-signal-fixes
       - feature/footway-path-alignment
+      - fix/mapgen-reuse-road-types
   workflow_dispatch:
 
 permissions:
@@ -45,6 +46,10 @@ jobs:
       - name: Footway alignment regression tests
         if: github.ref_name == 'feature/footway-path-alignment'
         run: cargo test --release --locked footway -- --nocapture
+
+      - name: Map generator road type reuse regression
+        if: github.ref_name == 'fix/mapgen-reuse-road-types'
+        run: cargo test --release --locked mapgen_reuses_identical_road_types_without_overwriting -- --nocapture
 
       - name: Build portable Windows x64 ZIP
         shell: pwsh
