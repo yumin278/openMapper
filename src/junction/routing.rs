@@ -54,7 +54,8 @@ fn turning(a: &LaneEnd, b: &LaneEnd, blinker: i32) -> bool {
 /// The actual kerb is the same one used by the mesh. Only its tangent portions count
 /// and only the physical outermost lane on the turning side uses them.
 fn leads(a: &LaneEnd, b: &LaneEnd, blinker: i32, lanes: &[LaneEnd], corners: &[Corner], left_hand: bool) -> (f64,f64) {
-    if !turning(a,b,blinker) { return (0.0,0.0); }
+    // Bicycles follow their narrow lanes around the corner, without motor-car stems.
+    if a.bicycle.is_some() || !turning(a,b,blinker) { return (0.0,0.0); }
     let outer = |l: &LaneEnd| !lanes.iter().any(|other| other.kind == 0 && other.arm == l.arm && other.incoming == l.incoming &&
         if l.incoming != left_hand { other.side > l.side + 1e-6 } else { other.side < l.side - 1e-6 });
     let mut entry = TURN_LEAD;
@@ -129,7 +130,11 @@ pub(super) fn paths(centre: DVec3, ways: Vec<Way<'_>>, lanes: &[LaneEnd], corner
         let pa = a.pos.truncate() - centre.truncate() + roads::dir(a.flow)*entry.length;
         let pb = segment(b,centre,exit.length).start;
         let is_turn = turning(a,b,blinker);
-        let Some(segs) = middle(pa,a.flow,pb,b.flow,is_turn) else {
+        let route = if a.bicycle.is_some() {
+            roads::biarc_with_min_radius(pa,a.flow,pb,b.flow,1.0)
+                .or_else(|| crate::join::plan(pa,a.flow,pb,b.flow,crate::join::Side::Auto,1.0))
+        } else { middle(pa,a.flow,pb,b.flow,is_turn) };
+        let Some(segs) = route else {
             log::warn!("junction movement {:?} -> {:?}: cannot connect fixed tangent ends {:?} -> {:?}, lengths {:.3}/{:.3}",a.pos,b.pos,pa,pb,entry.length,exit.length);
             continue;
         };

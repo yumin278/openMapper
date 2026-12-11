@@ -191,7 +191,8 @@ pub(super) fn fold_into_plate(doc: &mut Document, assets: &mut Assets, content: 
 /// from the one to the other (as a junction of two roads), else a bend of the first's type.
 /// Gives back whether the plate was laid (false: the ends are only joined by a bend).
 pub(super) fn join_two(doc: &mut Document, assets: &mut Assets, adapt: bool, follow: bool, content: &Path, asphalt: Option<&Path>, a: &crate::junction::Arm, b: &crate::junction::Arm) -> bool {
-    if adapt && width_step(doc, assets, a, b).is_some() {
+    let special = crate::junction::has_special_arms(doc, &[*a,*b]);
+    if special || (adapt && width_step(doc, assets, a, b).is_some()) {
         let ends = arm_ends_world(doc, &[*a, *b]);
         if ends.len() == 2 {
             let centre = (ends[0] + ends[1]) * 0.5;
@@ -207,7 +208,8 @@ pub(super) fn join_two(doc: &mut Document, assets: &mut Assets, adapt: bool, fol
             }
         }
     }
-    join_arms(doc, a, b);
+    // A plain bend of the first road would invent missing bicycle/rail connections.
+    if !special { join_arms(doc, a, b); }
     false
 }
 

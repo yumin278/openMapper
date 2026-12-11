@@ -248,6 +248,8 @@ impl Editor {
         let halves: Vec<f64> = info.iter().map(|e| e.5).collect();
         let doc = self.doc.as_mut().unwrap();
         if info.len() == 2 {
+            let original_arms: Vec<_> = info.iter().map(|e| crate::junction::Arm { key:e.0,id:e.1,at_end:e.2 }).collect();
+            let special = crate::junction::has_special_arms(doc, &original_arms);
             let step = (halves[0] - halves[1]).abs();
             // in line and of one width: the two roads simply go on into each other; where they
             // do not meet exactly (a step or a kink, however small), both are cut back a little
@@ -256,13 +258,16 @@ impl Editor {
             if step < 0.25 {
                 let gap = (info[0].3 - info[1].3).length();
                 let kink = 180.0 - sharpest;
-                if gap < 0.02 && kink < 0.3 {
+                let same_type = doc.spline(info[0].0,info[0].1).zip(doc.spline(info[1].0,info[1].1))
+                    .is_some_and(|(a,b)| a.file.eq_ignore_ascii_case(&b.file) && a.mirror == b.mirror && info[0].2 != info[1].2);
+                if gap < 0.02 && kink < 0.3 && (!special || same_type) {
                     return Ok(crate::check::apply_link(doc, (info[0].0, info[0].1, info[0].2), (info[1].0, info[1].1, info[1].2)));
                 }
                 let shortest = info.iter().map(|e| chain_length(doc, e.0, e.1, e.2)).fold(f64::MAX, f64::min);
                 // (room for an arc of twice the road's half width, at least 4 m, round the bend)
                 let r = (2.0 * halves[0]).max(4.0);
                 let mut back = (r * (kink.to_radians() * 0.5).tan() + 0.5 + gap * 4.0).min(shortest * 0.4);
+                if special { back = back.max((halves[0].max(halves[1])+2.0).min(shortest*0.4)); }
                 if kink >= 30.0 && info.iter().any(|e| doc.spline(e.0, e.1)
                     .and_then(|sp| assets.spline(&sp.file))
                     .is_some_and(|m| m.def.paths.iter().any(|p| p.kind == 1)))
@@ -289,6 +294,7 @@ impl Editor {
                     let opts = crate::junction::Options::default();
                     match crate::junction::make_with(doc, assets, &content, asphalt.as_deref(), centre, &arms, &opts) {
                         Ok(_) => return Ok(true),
+                        Err(e) if special => return Err(format!("two-arm bicycle/rail plate: {e}")),
                         Err(e) => log::warn!("two-arm sidewalk plate: {e}"),
                     }
                 }
@@ -307,10 +313,8 @@ impl Editor {
             if arms.len() != 2 {
                 return Err(format!("joint: {} arms left after cutting back {back:.1} m", arms.len()));
             }
-            if crate::junction::has_special_arms(doc, &arms) {
-                crate::junction::make_with(doc, assets, &content, asphalt.as_deref(), centre, &arms, &crate::junction::Options::default()).map_err(|e| e.to_string())?;
-            } else {
-                join_two(doc, assets, adapt, follow, &content, asphalt.as_deref(), &arms[0], &arms[1]);
+            if !join_two(doc, assets, adapt, follow, &content, asphalt.as_deref(), &arms[0], &arms[1]) && special {
+                return Err("two-arm bicycle/rail plate could not be generated".into());
             }
             return Ok(true);
         }

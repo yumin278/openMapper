@@ -1143,3 +1143,109 @@ fn generated_junction_bus_rules_come_from_road_blocks_not_map_rules() {
     assert_eq!(cfg.rules.iter().filter(|r|r.kind=="bus").count(),cfg.rules.iter().filter(|r|r.kind=="no_cars").count());
     let _ = std::fs::remove_dir_all(content);
 }
+
+#[test]
+fn junction_road_blocks_rail_and_bicycle_outputs_read_back() {
+    use crate::road_maker::{RoadSpec,Strip,Track,Direction};
+    let (mut doc,mut assets,content,arms)=signal_positions_fixture("junction-cs1-rail-bike");
+    doc.content_root=Some(content.clone());
+    doc.traffic.veh_groups=vec![("Normal Cars".into(),1),("Trucks".into(),1),("Commercials".into(),1),("Ambulance".into(),1),("Byicycles".into(),0)];
+    let dir=content.join("Splines");
+    std::fs::create_dir_all(dir.join("texture")).unwrap();
+    let rail=dir.join("texture").join("test_rail.png");
+    image::RgbaImage::from_pixel(8,8,image::Rgba([200,200,200,255])).save(&rail).unwrap();
+    let lane=|dir,width,track|Strip::Lane{dir,width,bus_only:false,path_offset:0.0,track};
+    let track=|dir|Some(Track{rail_tex:rail.clone(),tram_only:true,direction:Some(dir)});
+    let spec=RoadSpec{name:"road".into(),advanced:true,left_hand:Some(false),bicycle_strips:vec![0,5],strips:vec![
+        lane(Direction::Back,2.0,None),lane(Direction::Back,3.0,None),lane(Direction::Back,3.0,track(Direction::Back)),
+        lane(Direction::Fwd,3.0,track(Direction::Fwd)),lane(Direction::Fwd,3.0,None),lane(Direction::Fwd,2.0,None),
+    ],..Default::default()}.normalised(false);
+    let sli=spec.sli(false);
+    let def=omsi_scenery::Spline::parse(&omsi_cfg::CfgFile::from_str("road.sli",&sli));
+    assert_eq!(def.paths.iter().filter(|p|p.kind==2).count(),2);
+    std::fs::write(dir.join("road.sli"),&sli).unwrap();
+    assets.splines.insert("splines\\road.sli".into(),crate::assets::Slot::Ready(std::sync::Arc::new(SplineModel{def,materials:Vec::new(),half_width:8.0})));
+    // More space for all twelve directed turns than the ordinary signal test fixture needs.
+    for (a,h) in arms.iter().zip([0.0,90.0,180.0,270.0]) {
+        let p=DVec2::splat(100.0)+roads::dir(h)*25.0;
+        let s=doc.tiles.get_mut(&a.key).unwrap().tile.splines.iter_mut().find(|s|s.id==a.id).unwrap();
+        s.pos[0]=p.x; s.pos[1]=p.y;
+    }
+    let (_,legacy,_)=signal_positions_make(&mut doc,&mut assets,&content,&arms,&Options::default());
+    assert!(!omsi_scenery::SceneryObject::load(&legacy).unwrap().paths.iter().any(|p|p.kind==2));
+    std::fs::write(dir.join("road.road.json"),serde_json::to_vec_pretty(&spec).unwrap()).unwrap();
+    let (_,ends)=arm_ends(&doc,&mut assets,&arms).unwrap();
+    assert_eq!(ends.iter().filter(|l|l.rail.is_some()).count(),8);
+    assert_eq!(ends.iter().filter(|l|l.bicycle==Some(4)).count(),8);
+    let ways=auto_ways(&ends,4,false);
+    assert!(ways.iter().all(|(a,b,_,_)|a.class()==b.class()));
+    let (id,sco,n)=signal_positions_make(&mut doc,&mut assets,&content,&arms,&Options::default());
+    assert_ne!(sco,legacy);
+    let o=omsi_scenery::SceneryObject::load(&sco).unwrap();
+    let rails:Vec<_>=o.paths.iter().filter(|p|p.kind==2).collect();
+    assert_eq!(rails.len(),24,"12 directed biarcs");
+    assert!(rails.iter().all(|p|p.direction==0));
+    let cfg=crate::crossing_config::CrossingConfig::load(&sco,n).unwrap();
+    let rules=&doc.object((0,0),id).unwrap().rules;
+    let bikes:Vec<_>=o.paths.iter().enumerate().filter(|(_,p)|p.kind==0&&(p.width-0.5).abs()<0.001).map(|(i,_)|i as i32).collect();
+    assert!(!bikes.is_empty());
+    for p in bikes {
+        for (extra,value) in [(0.0,0.0),(4.0,1.0)] {
+            assert!(cfg.rules.iter().any(|r|r.path_index==p&&r.kind=="trafficdensity"&&r.extra==extra&&r.value==value));
+            assert!(rules.iter().any(|r|r.path_index==p&&r.kind=="trafficdensity"&&r.extra==extra&&r.value==value&&!r.kill));
+        }
+    }
+    let x=sco.parent().unwrap().join("model").join(sco.file_stem().unwrap()).with_extension("x");
+    let model=omsi_o3d::load_mesh(&x).unwrap();
+    assert!(model.materials.iter().any(|m|m.texture.eq_ignore_ascii_case("test_rail.png")));
+    assert!(model.triangles.len()>1000);
+    let (_,again,_)=signal_positions_make(&mut doc,&mut assets,&content,&arms,&Options::default());
+    assert_eq!(again,sco);
+    // Preview the actual production mesh (not an independently drawn diagram).
+    let geo=arms.iter().map(|a|arm_geometry(&doc,&mut assets,a).unwrap()).collect::<Vec<_>>();
+    let files=vec!["road.sli".into();arms.len()];
+    let plate=plate_frame(&geo,&files,&ends,DVec3::new(100.0,100.0,0.0),false);
+    let mut mesh=junction_mesh(&plate.arms,DVec3::ZERO,None,8.0,0.0);
+    let start=mesh.tris.len();
+    let recs=super::rails::build(&doc,&arms,&plate,&mut mesh);
+    assert_eq!(recs.len(),rails.len());
+    assert!(mesh.tris.len()>start);
+    let preview=std::path::PathBuf::from("target").join("junction-preview");
+    std::fs::create_dir_all(&preview).unwrap();
+    let mut png=image::RgbImage::from_pixel(600,600,image::Rgb([28,32,38]));
+    let project=|p:[f64;3]| DVec2::new(300.0+p[0]*10.0,300.0-p[1]*10.0);
+    // Flat diagnostic render of the exact generated model triangles, with rails highlighted.
+    for (idx,(tri,_)) in mesh.tris.iter().enumerate() {
+        let [a,b,c]=tri.map(|i|project(mesh.verts[i].0));
+        let d=(b-a).perp_dot(c-a);
+        if d.abs()<1e-8 {continue;}
+        let col=if idx<start {image::Rgb([87,93,98])}else{image::Rgb([225,218,198])};
+        for y in a.y.min(b.y).min(c.y).floor().max(0.0) as u32..=a.y.max(b.y).max(c.y).ceil().min(599.0) as u32 {
+            for x in a.x.min(b.x).min(c.x).floor().max(0.0) as u32..=a.x.max(b.x).max(c.x).ceil().min(599.0) as u32 {
+                let q=DVec2::new(x as f64+0.5,y as f64+0.5);
+                let u=(q-a).perp_dot(c-a)/d;
+                let v=(b-a).perp_dot(q-a)/d;
+                if u>=0.0&&v>=0.0&&u+v<=1.0{png.put_pixel(x,y,col);}
+            }
+        }
+    }
+    let picture=preview.join("cs1-directed-four-arm.png");
+    png.save(&picture).unwrap();
+    // Also put a small PNG in the test log for remote visual review.
+    let data=std::fs::read(&picture).unwrap();
+    let alphabet=b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut b64=String::new();
+    for chunk in data.chunks(3) {
+        let v=((chunk[0] as u32)<<16)|((chunk.get(1).copied().unwrap_or(0) as u32)<<8)|chunk.get(2).copied().unwrap_or(0) as u32;
+        for (i,shift) in [18,12,6,0].into_iter().enumerate() {
+            b64.push(if i>chunk.len(){'='}else{alphabet[((v>>shift)&63) as usize] as char});
+        }
+    }
+    println!("JUNCTION_PREVIEW_PNG_BASE64 {b64}");
+    std::fs::copy(&sco,preview.join(sco.file_name().unwrap())).unwrap();
+    std::fs::copy(&x,preview.join(x.file_name().unwrap())).unwrap();
+    let settings=crate::crossing_config::path_for(&sco);
+    std::fs::copy(&settings,preview.join(settings.file_name().unwrap())).unwrap();
+    std::fs::copy(&rail,preview.join("test_rail.png")).unwrap();
+    let _=std::fs::remove_dir_all(content);
+}
