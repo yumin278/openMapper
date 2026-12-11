@@ -53,14 +53,12 @@ fn turning(a: &LaneEnd, b: &LaneEnd, blinker: i32) -> bool {
 
 /// The actual kerb is the same one used by the mesh. Only its tangent portions count
 /// and only the physical outermost lane on the turning side uses them.
-fn leads(a: &LaneEnd, b: &LaneEnd, blinker: i32, lanes: &[LaneEnd], corners: &[Corner], left_hand: bool) -> (f64,f64) {
-    // Bicycles follow their narrow lanes around the corner, without motor-car stems.
-    if a.bicycle.is_some() || !turning(a,b,blinker) { return (0.0,0.0); }
-    let outer = |l: &LaneEnd| !lanes.iter().any(|other| other.kind == 0 && other.arm == l.arm && other.incoming == l.incoming &&
+pub(super) fn leads(a: &LaneEnd, b: &LaneEnd, blinker: i32, lanes: &[LaneEnd], corners: &[Corner], left_hand: bool) -> (f64,f64) {
+    let outer = |l: &LaneEnd| !lanes.iter().any(|other| (other.kind == 0 || other.rail.is_some()) && other.arm == l.arm && other.incoming == l.incoming &&
         if l.incoming != left_hand { other.side > l.side + 1e-6 } else { other.side < l.side - 1e-6 });
     let mut entry = TURN_LEAD;
     let mut exit = TURN_LEAD;
-    if blinker == if left_hand { 2 } else { 3 } {
+    if turning(a,b,blinker) && blinker == if left_hand { 2 } else { 3 } {
         let c = corners.iter().find(|c| if blinker == 3 { c.from == a.arm && c.to == b.arm } else { c.from == b.arm && c.to == a.arm });
         if let Some(c) = c {
             let (first,last) = if blinker == 3 { (c.kerb.first(),c.kerb.last()) } else { (c.kerb.last(),c.kerb.first()) };
@@ -82,9 +80,10 @@ struct Stem<'a> {
 }
 
 fn register<'a>(stems: &mut Vec<Stem<'a>>, lane: &'a LaneEnd, light: Option<usize>, bus: bool, length: f64) -> usize {
-    if let Some(n) = stems.iter().position(|s| std::ptr::eq(s.lane,lane) && s.bus == bus) {
+    if let Some(n) = stems.iter().position(|s| std::ptr::eq(s.lane,lane)) {
         let s = &mut stems[n];
         s.length = s.length.max(length);
+        s.bus &= bus;
         s.multiple_lights |= s.light != light;
         n
     } else {
@@ -93,7 +92,7 @@ fn register<'a>(stems: &mut Vec<Stem<'a>>, lane: &'a LaneEnd, light: Option<usiz
     }
 }
 
-fn segment(lane: &LaneEnd, centre: DVec3, length: f64) -> Seg {
+pub(super) fn segment(lane: &LaneEnd, centre: DVec3, length: f64) -> Seg {
     let at = lane.pos.truncate() - centre.truncate();
     Seg { start: if lane.incoming { at } else { at - roads::dir(lane.flow)*length }, heading: lane.flow, length, radius: 0.0 }
 }
@@ -120,7 +119,6 @@ pub(super) fn paths(centre: DVec3, ways: Vec<Way<'_>>, lanes: &[LaneEnd], corner
     }
     let mut out = Vec::new();
     for s in &stems {
-        if s.length <= 0.0 { continue; }
         let z = s.lane.pos.z - centre.z;
         out.push(PathRec { seg: segment(s.lane,centre,s.length), z0:z,z1:z,kind:0,width:if s.lane.bicycle.is_some() { s.lane.width } else { s.lane.width.max(2.5) },direction:0,blinker:if s.lane.incoming { s.lane.turn.unwrap_or(0) } else { 0 },light:if s.multiple_lights { None } else { s.light },from:s.lane.incoming.then_some(s.lane.arm),bus:s.bus, bicycle:s.lane.bicycle });
     }
@@ -144,7 +142,7 @@ pub(super) fn paths(centre: DVec3, ways: Vec<Way<'_>>, lanes: &[LaneEnd], corner
             let z = |s:f64| a.pos.z+(b.pos.z-a.pos.z)*s/total-centre.z;
             let z0 = z(acc);
             acc += seg.length;
-            out.push(PathRec { seg,z0,z1:z(acc),kind:0,width:if a.bicycle.is_some() { a.width.min(b.width) } else { a.width.max(2.5) },direction:0,blinker,light:if n==0 && (entry.length<=0.0 || entry.multiple_lights) { light } else { None },from:Some(i),bus,bicycle:a.bicycle });
+            out.push(PathRec { seg,z0,z1:z(acc),kind:0,width:if a.bicycle.is_some() { a.width.min(b.width) } else { a.width.max(2.5) },direction:0,blinker,light:if n==0 && entry.multiple_lights { light } else { None },from:Some(i),bus,bicycle:a.bicycle });
         }
     }
     out
@@ -152,3 +150,26 @@ pub(super) fn paths(centre: DVec3, ways: Vec<Way<'_>>, lanes: &[LaneEnd], corner
 
 #[cfg(test)]
 mod tests;
+
+#[test]
+fn cs1_shared_stems_even_for_single_straight_routes() {
+    for (bus,bicycle) in [(false,None),(true,None),(false,Some(4))] {
+        let lanes: Vec<_> = (0..4).map(|arm| {
+            let heading = arm as f64 * 90.0;
+            LaneEnd { arm, pos:(roads::dir(heading)*20.0).extend(0.0),
+                flow:if arm==0 {180.0} else {heading}, kind:0,width:3.0,side:0.0,
+                incoming:arm==0,turn:None,bus,bicycle,rail:None }
+        }).collect();
+        for targets in [vec![2],vec![1,2,3]] {
+            let ways = targets.iter().map(|&i| (&lanes[0],&lanes[i],[0,2,0,3][i],0)).collect();
+            let paths = paths(DVec3::ZERO,ways,&lanes,&[],false,|_,_|None);
+            for i in std::iter::once(0).chain(targets) {
+                let stem = segment(&lanes[i],DVec3::ZERO,TURN_LEAD);
+                assert_eq!(paths.iter().filter(|p| p.seg.radius==0.0 && p.seg.length>=TURN_LEAD &&
+                    p.seg.start.distance(stem.start)<1e-5 && p.seg.end().distance(stem.end())<1e-5).count(),1);
+                assert!(paths.iter().any(|p| if i==0 { p.seg.start.distance(stem.end())<1e-5 }
+                    else { p.seg.end().distance(stem.start)<1e-5 }));
+            }
+        }
+    }
+}
