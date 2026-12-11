@@ -58,10 +58,11 @@ pub fn role(w: &RawWay) -> Option<Role> {
         "motorway" | "trunk" | "primary" | "secondary" => Some(0),
         "tertiary" | "unclassified" | "residential" | "living_street" => Some(1),
         "service" => Some(2),
+        "" if w.tag("railway") == "tram" && !w.tag("cs1:lanes").is_empty() => Some(2),
         _ => None,
     };
     if let Some(c) = class {
-        if off_ground && c == 2 && w.tag("tunnel") != "" && w.tag("tunnel") != "no" {
+        if w.tag("cs1:lanes").is_empty() && off_ground && c == 2 && w.tag("tunnel") != "" && w.tag("tunnel") != "no" {
             return None;
         }
         if c == 2 && matches!(w.tag("service"), "parking_aisle" | "drive-through") {

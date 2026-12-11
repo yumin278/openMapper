@@ -310,6 +310,7 @@ pub struct Report {
     pub stops: usize,
     /// Rails and tram tracks laid (pieces).
     pub tracks: usize,
+    pub cs1_trams: usize,
     /// Street lamps and furniture put.
     pub props: usize,
     /// Fences and walls laid (pieces).
@@ -330,6 +331,7 @@ impl Report {
                 t += &format!(" · {label} {n}");
             }
         }
+        if self.cs1_trams > 0 { t += &format!(" · CS1 獨立電車軌道 {} 段", self.cs1_trams); }
         if self.painted > 0 {
             t += &format!(" · {}", tr("ground painted by land use", "земля окрашена по землепользованию"));
         }

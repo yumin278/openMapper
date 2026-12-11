@@ -57,6 +57,7 @@ pub fn lay(ed: &mut Editor, assets: &mut Assets, roots: &crate::install::Roots, 
                 };
                 let sr = ed.build_streets_with_bicycle_group(assets, &r.net, &types, opt.bicycle_group.as_deref());
                 embedded_owners = sr.embedded_track_ways.clone();
+                rep.cs1_trams = r.standalone_trams.iter().filter(|id|embedded_owners.contains(*id)).count();
                 rep.roads = sr.pieces;
                 rep.junctions = sr.plates;
                 rep.problems.extend(sr.skipped.into_iter().take(20));
