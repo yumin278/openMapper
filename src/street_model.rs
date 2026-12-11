@@ -1942,6 +1942,26 @@ pub struct Heights {
 }
 
 impl Heights {
+    /// Only complete CS1 ways supply a design. Fill long straight spans so the
+    /// local point index also finds the profile midway between sparse OSM nodes.
+    pub(crate) fn cs1(ways: &[RawWay], ele: &HashMap<i64,f64>) -> Option<std::sync::Arc<Self>> {
+        let mut lines = Vec::new();
+        for w in ways.iter().filter(|w| !w.tag("cs1:lanes").is_empty()) {
+            let Some(nodes) = w.nodes.iter().zip(&w.pts).map(|(id,p)| {
+                Some(p.extend(*ele.get(id).filter(|z|z.is_finite())?))
+            }).collect::<Option<Vec<_>>>() else { continue };
+            let mut points = Vec::new();
+            for pair in nodes.windows(2) {
+                let n = (pair[0].truncate().distance(pair[1].truncate())/12.0).ceil().max(1.0) as usize;
+                for i in 0..n { points.push(pair[0].lerp(pair[1],i as f64/n as f64).to_array()); }
+            }
+            if let Some(p) = nodes.last() { points.push(p.to_array()); }
+            lines.push((w.id,points));
+        }
+        let h = Self::of_ways(&lines);
+        (!h.is_empty()).then(||std::sync::Arc::new(h))
+    }
+
     /// From the ways' lines of [x, y, z] points, each with its OpenStreetMap id.
     pub fn of_ways(lines: &[(i64, Vec<[f64; 3]>)]) -> Heights {
         let mut h = Heights::default();

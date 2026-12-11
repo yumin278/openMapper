@@ -51,12 +51,13 @@ pub fn lay(ed: &mut Editor, assets: &mut Assets, roots: &crate::install::Roots, 
                     make: Some((asph.clone(), pave)),
                     apron: None,
                     paved: Vec::new(),
-                    heights: None,
+                    heights: r.heights.clone(),
                     lights: Default::default(),
                     crossings: plan.junctions.crossings.clone(),
                 };
                 let sr = ed.build_streets_with_bicycle_group(assets, &r.net, &types, opt.bicycle_group.as_deref());
                 embedded_owners = sr.embedded_track_ways.clone();
+                rep.cs1_structures = r.structures;
                 rep.cs1_trams = r.standalone_trams.iter().filter(|id|embedded_owners.contains(*id)).count();
                 rep.roads = sr.pieces;
                 rep.junctions = sr.plates;

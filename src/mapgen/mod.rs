@@ -310,6 +310,7 @@ pub struct Report {
     pub stops: usize,
     /// Rails and tram tracks laid (pieces).
     pub tracks: usize,
+    pub cs1_structures: [usize;4],
     pub cs1_trams: usize,
     /// Street lamps and furniture put.
     pub props: usize,
@@ -330,6 +331,10 @@ impl Report {
             if n > 0 {
                 t += &format!(" · {label} {n}");
             }
+        }
+        let [bridges,tunnels,portals,missing] = self.cs1_structures;
+        if bridges+tunnels+portals > 0 {
+            t += &format!(" · CS1 橋 {bridges} 段、隧道 {tunnels} 段、隧道口 {portals} 段，缺 ele 貼地 {missing} 段");
         }
         if self.cs1_trams > 0 { t += &format!(" · CS1 獨立電車軌道 {} 段", self.cs1_trams); }
         if self.painted > 0 {

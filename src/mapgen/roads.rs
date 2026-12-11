@@ -24,6 +24,8 @@ pub enum Source {
 
 pub struct RoadPlan {
     pub net: Network,
+    pub heights: Option<std::sync::Arc<street_model::Heights>>,
+    pub structures: [usize;4],
     pub standalone_trams: Vec<i64>,
     /// Per street: lanes forward and back (a divided street's two carriageways), and where
     /// they came from.
@@ -140,6 +142,20 @@ pub fn usual_lanes(highway: &str, divided: bool, oneway: bool) -> u8 {
 /// The plan of the roads.
 pub fn plan(ev: &Evidence, opt: &Options) -> RoadPlan {
     let ways = raw_ways(ev);
+    let ele: HashMap<i64,f64> = ev.osm.points.iter().filter_map(|p| {
+        Some((p.id,p.tag("ele").trim().parse::<f64>().ok().filter(|z|z.is_finite())?))
+    }).collect();
+    let heights = street_model::Heights::cs1(&ways,&ele);
+    let mut structures = [0;4];
+    for w in ways.iter().filter(|w|!w.tag("cs1:lanes").is_empty()) {
+        let index = match w.tag("cs1:structure") {
+            "bridge"=>0, "tunnel"=>1, "portal"=>2, _=>continue,
+        };
+        structures[index]+=1;
+        if w.nodes.iter().any(|id|!ele.contains_key(id)) { structures[3]+=1; }
+        log::info!("CS1 way={} cs1:structure={} ele={:?}",w.id,w.tag("cs1:structure"),
+            [w.nodes.first(),w.nodes.last()].map(|id|id.and_then(|id|ele.get(id))));
+    }
     let by_id: HashMap<i64, &RawWay> = ways.iter().map(|w| (w.id, w)).collect();
     let mut net = street_model::network(&ways);
     let mut lanes = Vec::with_capacity(net.streets.len());
@@ -229,7 +245,7 @@ pub fn plan(ev: &Evidence, opt: &Options) -> RoadPlan {
     if !net.merges.is_empty() {
         notes.push(format!("{} {}", crate::i18n::tr("Slip roads merging:", "Съезды и въезды:"), net.merges.len()));
     }
-    RoadPlan { net, standalone_trams, lanes, tracks, embedded_tracks, notes }
+    RoadPlan { net, heights, structures, standalone_trams, lanes, tracks, embedded_tracks, notes }
 }
 
 /// A street's carriageway width measured on the LiDAR surface: across its axis every 10 m, the

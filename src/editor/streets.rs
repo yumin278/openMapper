@@ -405,7 +405,7 @@ impl Editor {
         let mut end_pos: std::collections::HashMap<(TileKey, i64, bool), (DVec2, f64)> = Default::default();
         let mut made_types: std::collections::HashSet<String> = Default::default();
         let mut embedded_streets = std::collections::HashSet::new();
-        let track_textures = if net.cs1_sections.values().any(|s| s.has_tram()) { assets.cs1_track_textures() } else { Default::default() };
+        let track_textures = if net.cs1_sections.values().any(|s| s.has_tram() || !s.structure.is_empty()) { assets.cs1_track_textures() } else { Default::default() };
         let mut laid: Vec<(usize, Vec<(TileKey, i64)>, f64, f64)> = Vec::new(); // street, splines, length, half
         // each street's type first (a merge lays its slip road by both roads' widths)
         let mut typ: Vec<Option<(String, f64)>> = vec![None; net.streets.len()];
@@ -584,7 +584,18 @@ impl Editor {
                     let n = s.ends[at_end as usize];
                     if (q - net.nodes[n]).length() < 0.5 { node_z.get(&n).copied() } else { None }
                 };
-                let (nz0, nz1) = (end_z(false, r0), end_z(true, r1));
+                let (mut nz0, mut nz1) = (end_z(false, r0), end_z(true, r1));
+                let structure = net.cs1_sections.get(&si).map(|s|s.structure.as_str()).unwrap_or("");
+                let elevations = [(r0,run[0].heading),(r1,run.last().unwrap().end_heading())]
+                    .map(|(p,h)|design.and_then(|d|d.at_on(p,h,&s.ways)));
+                if structure=="portal" && (nz0.is_some() || nz1.is_some()) {
+                    // Pin a surface endpoint too, so the 6% grade limit cannot pull
+                    // the mouth underground on short ramps. End has no axial handedness.
+                    if let [Some(a),Some(b)] = elevations {
+                        if (a-doc.ground(r0)).abs() <= 0.05 { nz0.get_or_insert(doc.ground(r0)); }
+                        if (b-doc.ground(r1)).abs() <= 0.05 { nz1.get_or_insert(doc.ground(r1)); }
+                    }
+                }
                 let leaves = design.is_some() && (nz0.is_some() || nz1.is_some() || run.iter().any(|g| (0..=4).any(|k| { let d = g.length * k as f64 / 4.0; off(g.point(d), g.heading_at(d)).is_some() })));
                 let pieces = roads::split(&run, if leaves { 15.0 } else { 50.0 });
                 let (q0, q1) = (pieces[0].start, pieces.last().unwrap().end());
@@ -626,6 +637,13 @@ impl Editor {
                 });
                 let start = Anchor { pos: DVec3::new(q0.x, q0.y, z0), heading: pieces[0].heading, ..Default::default() };
                 let Some(made) = self.lay_road_with(assets, rel, &pieces, z0, z1, start, None, half, given) else { continue };
+                if !structure.is_empty() {
+                    if let Some(doc)=self.doc.as_ref() {
+                        let profile: Vec<_> = made.iter().filter_map(|&(k,id)|doc.spline(k,id))
+                            .map(|p|(p.pos[2],p.pos[2]+p.delta_h.unwrap_or_default())).collect();
+                        log::info!("CS1 ways={:?} cs1:structure={structure} ele={elevations:?} ground={:?} laid={profile:?}",s.ways,[z0,z1]);
+                    }
+                }
                 rep.streets += 1;
                 rep.pieces += made.len();
                 if embedded_streets.contains(&si) { rep.embedded_track_ways.extend(s.ways.iter().copied()); }
@@ -1028,6 +1046,66 @@ impl Editor {
 mod generated_road_tests {
     use super::*;
     use crate::street_model::{Network, Street};
+
+    #[test]
+    fn cs1_xml_elevations_and_structures_reach_laid_splines() {
+        use crate::road_maker::{Strip,TunnelMode};
+        use crate::mapgen::{Evidence,osm,roads};
+        let root=std::env::temp_dir().join(format!("openmapper-cs1-structures-{}",std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let tex=root.join("road.png");
+        image::RgbaImage::from_pixel(8,8,image::Rgba([80,80,80,255])).save(&tex).unwrap();
+        let mut baseline=None;
+        for (i,(name,structure,a,b)) in [
+            ("Basic Road Elevated","bridge",8.,8.),
+            ("Two Lane Highway Tunnel","tunnel",-10.,-10.),
+            ("Two Lane Highway Slope","portal",-10.,0.),
+            ("Two Lane Highway Slope","portal",0.,-10.),
+            ("Basic Road","",0.,0.),("Basic Road","",0.,0.),
+        ].into_iter().enumerate() {
+            let ele=|z:f64| if i==5 {String::new()} else {format!(r#"<tag k="ele" v="{z}"/>"#)};
+            let xml=format!(r#"<osm version="0.6">
+                <node id="1" lat="0" lon="0">{}</node>
+                <node id="2" lat="0.0018" lon="0">{}</node>
+                <way id="10"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/>
+                <tag k="cs1:lanes" v="Vehicle/Car/B/-1.5/3;Vehicle/Car/F/1.5/3"/>
+                <tag k="cs1:type" v="{name}"/><tag k="cs1:structure" v="{structure}"/></way></osm>"#,ele(a),ele(b));
+            let ev=Evidence{osm:osm::parse_xml(&xml).unwrap(),georef:crate::geo::Georef::Local{
+                at:DVec2::new(80.,40.),lat:0.,lon:0.,rot:0.},clip:(DVec2::ZERO,DVec2::splat(300.)),lidar:None};
+            let plan=roads::plan(&ev,&Default::default());
+            assert_eq!(plan.heights.is_some(),i!=5);
+            let spec=plan.net.cs1_sections[&0].road_spec(&tex,&tex,&Default::default(),false);
+            match structure {
+                "bridge" => {
+                    assert!(spec.deck.is_some() && spec.name.ends_with("_BR"));
+                    for edge in [spec.strips.first(),spec.strips.last()] { assert!(matches!(edge,Some(Strip::Barrier{..}))); }
+                }
+                "tunnel" => assert_eq!(spec.tunnel.unwrap().mode,TunnelMode::Full),
+                "portal" => assert_eq!(spec.tunnel.unwrap().mode,TunnelMode::End),
+                _ => assert!(spec.tunnel.is_none() && spec.deck.is_none()),
+            }
+            let mut ed=Editor::default();
+            let mut doc=crate::selection::tests::flat_map(1);
+            doc.dir=root.join("maps").join(format!("Structure{i}"));
+            ed.doc=Some(doc);
+            ed.content_dir=Some(root.clone());
+            let mut assets=Assets::new(root.join("omsi"),root.clone());
+            let types=StreetTypes{make:Some((tex.clone(),tex.clone())),heights:plan.heights,..Default::default()};
+            let report=ed.build_streets(&mut assets,&plan.net,&types);
+            assert!(report.pieces>0,"{report:?}");
+            let doc=ed.doc.as_ref().unwrap();
+            let profile:Vec<_>=doc.tiles.values().flat_map(|t|&t.tile.splines).filter(|s|!s.deleted)
+                .map(|s|(s.pos,s.length,s.delta_h.unwrap_or_default())).collect();
+            for (pos,len,dh) in &profile {
+                let expected=|y:f64| a+(b-a)*(y-40.)/(ev.world((0.0018,0.)).y-40.);
+                assert!((pos[2]-expected(pos[1])).abs()<0.05,"{profile:?}");
+                assert!((pos[2]+dh-expected(pos[1]+len)).abs()<0.05,"{profile:?}");
+            }
+            if i==4 { baseline=Some(profile.clone()); }
+            if i==5 { assert_eq!(baseline.as_ref(),Some(&profile)); }
+        }
+        let _=std::fs::remove_dir_all(root);
+    }
 
     #[test]
     fn cs1_bicycle_mapgen_persists_and_applies_rules_to_built_pieces() {

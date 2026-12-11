@@ -365,7 +365,7 @@ impl Assets {
         let roots = crate::install::Roots { omsi: self.omsi.clone(), content: self.content.clone() };
         let textures = spline_textures(&roots);
         let find = |name| crate::road_maker::find_named_texture(&textures, name).unwrap_or_default();
-        crate::street_model::cs1::TrackTextures { rail: find("rels.bmp"), wire: find("Tunnelschwarz.tga"), pickup: find("OL_trans.tga") }
+        crate::street_model::cs1::TrackTextures { rail: find("rels.bmp"), wire: find("Tunnelschwarz.tga"), pickup: find("OL_trans.tga"), available: textures }
     }
 
     pub fn new(omsi: PathBuf, content: PathBuf) -> Assets {
