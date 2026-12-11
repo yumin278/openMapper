@@ -945,6 +945,7 @@ impl RoadSpec {
         let _guard = WRITE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let path = crate::doc::safe::own_path(content, &rel);
         if is_generated && spec.matches_generated_type(&path, left_hand) {
+            log::info!("generated road type reused: {rel}");
             return Ok(rel);
         }
         if is_generated || save_as {
@@ -960,6 +961,7 @@ impl RoadSpec {
             spec.copy_edited_assets(edit.unwrap(), &path)?;
         }
         spec.write_normalised(&path)?;
+        if is_generated { log::info!("generated road type written: {rel}"); }
         if save_as {
             spec.copy_edited_marks(edit.unwrap(), &path)?;
         }

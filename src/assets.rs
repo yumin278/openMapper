@@ -361,6 +361,13 @@ pub(crate) fn norm_asset_key(rel: &str) -> String {
 }
 
 impl Assets {
+    pub(crate) fn cs1_track_textures(&self) -> crate::street_model::cs1::TrackTextures {
+        let roots = crate::install::Roots { omsi: self.omsi.clone(), content: self.content.clone() };
+        let textures = spline_textures(&roots);
+        let find = |name| crate::road_maker::find_named_texture(&textures, name).unwrap_or_default();
+        crate::street_model::cs1::TrackTextures { rail: find("rels.bmp"), wire: find("Tunnelschwarz.tga"), pickup: find("OL_trans.tga") }
+    }
+
     pub fn new(omsi: PathBuf, content: PathBuf) -> Assets {
         let (tx, wrx) = mpsc::channel::<Req>();
         let (wtx, rx) = mpsc::channel::<Resp>();

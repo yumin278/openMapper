@@ -198,7 +198,7 @@ pub(super) fn set_track(track: &mut Option<Track>, wire_tex: &mut PathBuf, wire_
         *track = None;
         return;
     }
-    *track = Some(Track { rail_tex: named_texture(textures, "rels.bmp") });
+    *track = Some(Track { rail_tex: named_texture(textures, "rels.bmp"), ..Default::default() });
     if !had_track {
         if wire_tex.as_os_str().is_empty() {
             *wire_tex = named_texture(textures, "Tunnelschwarz.tga");
