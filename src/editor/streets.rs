@@ -423,12 +423,19 @@ impl Editor {
                     match result {
                         Ok(r) => {
                             if let Some(group) = bicycle_group.filter(|_| !spec.bicycle_strips.is_empty()) {
-                                let mut rules = self.road_styles.rules(&r).cloned().unwrap_or_default();
-                                rules.set_bicycles(&spec.bicycle_path_indices(), group);
-                                self.road_styles.set_rules(&r, rules);
-                                if let Err(e) = self.road_styles.save(content) {
-                                    rep.skipped.push(format!("type {}: could not save bicycle traffic rules: {e}", spec.name));
-                                    continue;
+                                if !made_types.contains(&r) {
+                                    let previous = self.road_styles.rules(&r).cloned();
+                                    let mut rules = previous.clone().unwrap_or_default();
+                                    rules.set_bicycles(&spec.bicycle_path_indices(), group);
+                                    if previous.as_ref() != Some(&rules) {
+                                        self.road_styles.set_rules(&r, rules);
+                                        if let Err(e) = self.road_styles.save(content) {
+                                            // Restore the in-memory rules as well. Never lay an unprotected bicycle path.
+                                            self.road_styles.set_rules(&r, previous.unwrap_or_default());
+                                            rep.skipped.push(format!("type {}: could not save bicycle traffic rules: {e}", spec.name));
+                                            continue;
+                                        }
+                                    }
                                 }
                             }
                             if section.is_some() && spec.has_track() { embedded_streets.insert(si); }
@@ -1011,6 +1018,62 @@ impl Editor {
 mod generated_road_tests {
     use super::*;
     use crate::street_model::{Network, Street};
+
+    #[test]
+    fn cs1_bicycle_mapgen_persists_and_applies_rules_to_built_pieces() {
+        use crate::street_model::{RawWay, network};
+        let root = std::env::temp_dir().join(format!("openmapper-cs1-bicycle-build-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let asphalt = root.join("asphalt.png");
+        let paving = root.join("paving.png");
+        for p in [&asphalt, &paving] {
+            image::RgbaImage::from_pixel(8, 8, image::Rgba([80,80,80,255])).save(p).unwrap();
+        }
+        let raw = "Pedestrian/None/2/-7/2;Vehicle/Bicycle/F/-4/2;Vehicle/Car/F/-1.5/3;Vehicle/Car/B/1.5/3;Vehicle/Bicycle/B/4/2;Pedestrian/None/2/7/2";
+        let net = network(&[RawWay {
+            id: 1,
+            tags: [("highway".into(),"residential".into()),("cs1:type".into(),"Basic Road Bicycle".into()),("cs1:lanes".into(),raw.into())].into_iter().collect(),
+            nodes: vec![1,2], pts: vec![DVec2::new(80.0,80.0),DVec2::new(80.0,180.0)],
+        }]);
+        for enabled in [false,true] {
+            let mut ed=Editor::default();
+            let mut doc=crate::selection::tests::flat_map(1);
+            doc.dir=root.join("maps").join(if enabled {"Bike"} else {"NoBike"});
+            doc.global.left_hand_traffic=true;
+            doc.traffic.veh_groups=vec![("Normal Cars".into(),1),("Trucks".into(),1),("Commercials".into(),1),("Ambulance".into(),1)];
+            if enabled {doc.traffic.veh_groups.push(("Byicycles".into(),0));}
+            ed.doc=Some(doc);
+            ed.content_dir=Some(root.clone());
+            let mut assets=Assets::new(root.join("omsi"),root.clone());
+            let types=StreetTypes{make:Some((asphalt.clone(),paving.clone())),..Default::default()};
+            let report=ed.build_streets(&mut assets,&net,&types);
+            assert!(report.pieces>0,"{report:#?}");
+            assert_eq!(report.bicycle_lanes_without_paths,if enabled {0}else{2});
+            let doc=ed.doc.as_ref().unwrap();
+            let styles=crate::road_maker::Styles::load(&root);
+            for s in doc.tiles.values().flat_map(|t|t.tile.splines.iter()).filter(|s|!s.deleted) {
+                let path=crate::doc::safe::own_path(&root,&s.file);
+                let model=omsi_scenery::Spline::load(&path).unwrap();
+                assert_eq!(model.paths.iter().filter(|p|p.kind==0).count(),if enabled {4}else{2});
+                if enabled {
+                    let style=styles.rules(&s.file).unwrap();
+                    let mut rules=Vec::new();
+                    style.apply_bicycles(&mut rules);
+                    assert_eq!(rules.len(),4);
+                    for r in &rules {
+                        assert!(s.rules.iter().any(|q|q.path_index==r.path_index&&q.kind==r.kind&&q.value==r.value&&q.extra==r.extra&&!q.kill));
+                    }
+                    // The trolley tool should pick motor lanes, not the bicycle lanes at ±4.
+                    let k=doc.tiles.iter().find_map(|(k,t)|t.tile.splines.iter().any(|q|q.id==s.id).then_some(*k)).unwrap();
+                    let spans=crate::trolley::over_roads(doc,&mut assets,&[crate::doc::Sel::Spline(k,s.id)],crate::trolley::Lay{left_hand:true,..Default::default()});
+                    assert_eq!(spans.len(),2);
+                    assert!(spans.iter().all(|(_,r)|r.is_some_and(|r|r.x.abs()<2.0)));
+                }
+            }
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn mapgen_reuses_identical_road_types_without_overwriting() {

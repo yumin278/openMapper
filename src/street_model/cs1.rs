@@ -157,7 +157,7 @@ impl Section {
         for b in canonical.bytes() { hash = (hash ^ b as u64).wrapping_mul(0x100000001b3); }
         // Corrected resources get new names rather than overwriting already referenced PR #79 assets.
         if self.lanes.iter().any(Lane::skipped_surface) || self.bicycle_count() > 0 {
-            for b in if bicycles { b"surface-v2-bike" } else { b"surface-v2-none" } { hash = (hash ^ *b as u64).wrapping_mul(0x100000001b3); }
+            for b in if bicycles && self.bicycle_count() > 0 { b"surface-v2-bike" } else { b"surface-v2-none" } { hash = (hash ^ *b as u64).wrapping_mul(0x100000001b3); }
         }
         let kind = crate::omsi_name::ascii_stem_with_replacements(&self.kind).0;
         format!("cs1_{}_{hash:016x}", if kind.is_empty() { "road" } else { &kind })
@@ -203,7 +203,15 @@ impl Section {
             if (a-b).abs()>0.0001 {
                 let left=(bands[i-1].lo+a)/2.0;
                 let right=(b+bands[i].hi)/2.0;
-                let mid=if left < right { ((a+b)/2.0).clamp(left,right) } else { (a+b)/2.0 };
+                // Keep the bicycle surface's nominal CS1 width. Prefer its boundary
+                // over a midpoint when only one side is a bicycle lane; its neighbour
+                // absorbs the verge/gap (unless that would cross a source centre).
+                let preferred = match (bands[i-1].lane.bicycle(), bands[i].lane.bicycle()) {
+                    (true, false) => a,
+                    (false, true) => b,
+                    _ => (a+b)/2.0,
+                };
+                let mid=if left < right { preferred.clamp(left,right) } else { (a+b)/2.0 };
                 log::info!("CS1 {} boundary {}: gap/overlap {:.3}m ({} to {}) -> {}",self.kind,i,b-a,a,b,mid);
                 bands[i-1].hi=mid;
                 bands[i].lo=mid;
