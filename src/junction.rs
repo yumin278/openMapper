@@ -1267,6 +1267,19 @@ struct ArmPaint {
     rgb: [u8; 3],
 }
 
+// Use the exported track centres (including strip offsets and origin shifts).
+// Only Road Blocks metadata identifies these bright profiles as steel.
+fn exclude_rails(paint: &mut ArmPaint, centres: impl Iterator<Item=f64>) {
+    use crate::road_maker::tram::{LEFT_RAIL, RIGHT_RAIL};
+    for centre in centres {
+        for profile in [&LEFT_RAIL, &RIGHT_RAIL] {
+            let lo = centre + profile.iter().map(|p|p.0).fold(f32::INFINITY,f32::min) as f64;
+            let hi = centre + profile.iter().map(|p|p.0).fold(f32::NEG_INFINITY,f32::max) as f64;
+            paint.lines.retain(|&(x,w,_)| x+w/2.0 < lo || x-w/2.0 > hi);
+        }
+    }
+}
+
 fn arm_paint(p: &RoadPaint, vdir: f64) -> Option<ArmPaint> {
     // (`vdir` says both which end of the spline is at the junction and whether it is
     // mirrored: the spline's x is right of the way out times -vdir)
@@ -2185,7 +2198,13 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
         .order
         .iter()
         .zip(&plate.arms)
-        .map(|(i, g)| assets.spline(&files[*i]).and_then(|m| arm_paint(&road_paint(&m), g.vdir)))
+        .map(|(i, g)| assets.spline(&files[*i]).and_then(|m| {
+            let mut paint = arm_paint(&road_paint(&m), g.vdir)?;
+            if m.def.paths.iter().any(|p|p.kind==2) && crate::road_maker::bus_rules::road_spec_for(doc,&files[*i],doc.content_root.as_deref()).is_some_and(|(_,spec)|spec.has_track()) {
+                exclude_rails(&mut paint,m.def.paths.iter().filter(|p|p.kind==2).map(|p|-g.vdir*p.start[0] as f64));
+            }
+            Some(paint)
+        }))
         .collect();
     for a in &approaches {
         turn_lane::widen_paint(&mut paint[a.arm], a);

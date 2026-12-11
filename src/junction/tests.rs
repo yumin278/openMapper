@@ -1255,3 +1255,56 @@ fn junction_road_blocks_rail_and_bicycle_outputs_read_back() {
     std::fs::copy(&rail,preview.join("test_rail.png")).unwrap();
     let _=std::fs::remove_dir_all(content);
 }
+
+#[test]
+fn cs1_large_wide_tram_bikes_bus_no_zebra_steel_is_not_paint() {
+    use crate::road_maker::{RoadSpec,Strip,Track,Direction};
+    let dir=test_dir("cs1-steel");
+    let dark=dir.join("asphalt.png");
+    let bright=dir.join("steel.png");
+    for (path,v) in [(&dark,80u8),(&bright,225)] {
+        image::RgbaImage::from_pixel(8,8,image::Rgba([v,v,v,255])).save(path).unwrap();
+    }
+    let mut spec=RoadSpec{name:"Large Wide Tram Road Bikes Bus".into(),advanced:true,
+        roadway_tex:dark.clone(),bicycle_strips:vec![0,7],..Default::default()};
+    for i in 0..8 {
+        let bus_only=matches!(i,1|6);
+        let dir=if i<4 {Direction::Back} else {Direction::Fwd};
+        spec.strips.push(Strip::Lane{dir,width:if matches!(i,0|7){2.0}else{3.0},bus_only,path_offset:0.,
+            track:bus_only.then(||Track{rail_tex:bright.clone(),tram_only:false,direction:Some(dir)})});
+    }
+    let mut def=omsi_scenery::Spline::parse(&omsi_cfg::CfgFile::from_str("wide.sli",&spec.sli(false)));
+    let mut materials:Vec<_>=def.textures.iter().map(|t|crate::assets::Material {
+        texture:Some(if t.file.to_lowercase().contains("steel"){bright.clone()}else{dark.clone()}),
+        color:[1.;4],alpha:crate::assets::Alpha::Opaque,glow:None,
+    }).collect();
+    // A real centre stripe in addition to the bright steel heads.
+    def.profiles.push(omsi_scenery::SplineProfile{texture:materials.len(),points:[-0.06,0.06].map(|x|
+        omsi_scenery::SplineProfilePoint{x,z:spec.strips[0].height(spec.kerb)+0.01,..Default::default()}).to_vec()});
+    materials.push(crate::assets::Material{texture:Some(bright),color:[1.;4],alpha:crate::assets::Alpha::Opaque,glow:None});
+    let model=SplineModel{def,materials,half_width:11.};
+    let scanned=scan_paint(&model);
+    for x in [-8.25,-6.75,6.75,8.25] {
+        assert!(scanned.lines.iter().any(|l|(l.x-x).abs()<0.04),"{scanned:?}");
+    }
+    let (mut geo,mut lanes,mut paint)=(Vec::new(),Vec::new(),Vec::new());
+    for (i,out) in [0.,90.,180.,270.].into_iter().enumerate() {
+        let end=(roads::dir(out)*25.).extend(0.);
+        let r=roads::right(out);
+        let g=arm_geo_of(&model,false,false,end,out,0.);
+        let vdir=g.vdir;
+        geo.push(g);
+        lanes.extend(lanes_at(&model,1.,i,false,|x,z| end+(r*x).extend(z),out));
+        let mut p=arm_paint(&scanned,vdir).unwrap();
+        exclude_rails(&mut p,model.def.paths.iter().filter(|p|p.kind==2).map(|p|-vdir*p.start[0] as f64));
+        assert_eq!(p.lines.len(),1);
+        paint.push(Some(p));
+    }
+    let mesh=junction_mesh(&geo,DVec3::ZERO,None,8.,0.);
+    let marks=plate_marks_for(&mesh,&geo,&lanes,&paint,&[false;4],true,DVec3::ZERO,&main_through(&geo));
+    assert_eq!(marks.iter().filter(|m|m.stop).count(),4);
+    assert!(marks.iter().any(|m|!m.stop));
+    for m in marks.iter().filter(|m|!m.stop) {
+        assert!(m.a.dot(roads::right(geo[m.arm].out)).abs()<0.01);
+    }
+}
