@@ -397,22 +397,31 @@ impl Editor {
                 (Some((asph, pave)), Some(content)) => {
                     let spec = crate::street_model::road_spec(s, asph, pave);
                     let rel = format!("Splines\\openMapper\\{}.sli", spec.file_stem());
-                    if !made_types.contains(&rel) {
-                        // (the fork's maker API: `write` is test-only now, and a road type made
-                        // here follows the map's own side of the road)
-                        match spec.write_in_maker(content, spec.left_hand.unwrap_or(doc.global.left_hand_traffic), None) {
-                            Ok(r) => {
-                                made_types.insert(r.clone());
+                    let left_hand = spec.left_hand.unwrap_or(doc.global.left_hand_traffic);
+                    log::debug!("street {si}: generated road type {rel}");
+                    // Reuse the maker's own identical resource on subsequent builds.
+                    // A different spec at the same name still hits the normal no-overwrite guard.
+                    let result = if spec.matches_generated_type(content, left_hand) {
+                        Ok(rel)
+                    } else {
+                        spec.write_in_maker(content, left_hand, None)
+                    };
+                    match result {
+                        Ok(r) => {
+                            if made_types.insert(r.clone()) {
                                 let t1 = Instant::now();
                                 while assets.spline(&r).is_none() && !assets.spline_failed(&r) && t1.elapsed().as_secs() < 10 {
                                     assets.poll();
                                     std::thread::sleep(std::time::Duration::from_millis(10));
                                 }
                             }
-                            Err(e) => rep.skipped.push(format!("type {}: {e}", spec.name)),
+                            Some(r)
+                        }
+                        Err(e) => {
+                            rep.skipped.push(format!("type {}: {e}", spec.name));
+                            None
                         }
                     }
-                    made_types.contains(&rel).then_some(rel)
                 }
                 _ => None,
             };
@@ -966,5 +975,72 @@ impl Editor {
         }
         self.finish_step();
         rep
+    }
+}
+
+#[cfg(test)]
+mod generated_road_tests {
+    use super::*;
+    use crate::street_model::{Network, Street};
+
+    #[test]
+    fn mapgen_reuses_identical_road_types_without_overwriting() {
+        let root = std::env::temp_dir().join(format!("openmapper-mapgen-reuse-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let content = root.join("content");
+        std::fs::create_dir_all(&content).unwrap();
+        let asphalt = root.join("asphalt.png");
+        let paving = root.join("paving.png");
+        image::RgbaImage::from_pixel(64, 64, image::Rgba([80, 80, 80, 255])).save(&asphalt).unwrap();
+        image::RgbaImage::from_pixel(64, 64, image::Rgba([150, 150, 150, 255])).save(&paving).unwrap();
+        let nodes = vec![DVec2::new(50.0, 50.0), DVec2::new(50.0, 150.0), DVec2::new(100.0, 50.0), DVec2::new(100.0, 150.0)];
+        let streets = (0..2).map(|i| Street {
+            ways: vec![i as i64 + 1],
+            name: format!("Street {i}"),
+            class: 1,
+            oneway: false,
+            median: 0.0,
+            width: 6.8,
+            sidewalk: [Some(2.0), Some(3.0)],
+            axis: nodes[2*i..2*i+2].to_vec(),
+            ends: [2*i, 2*i+1],
+            link: false,
+        }).collect();
+        let net = Network { nodes, streets, ..Default::default() };
+        let types = StreetTypes { make: Some((asphalt.clone(), paving.clone())), ..Default::default() };
+        let rels: Vec<_> = net.streets.iter().map(|s| crate::street_model::road_spec(s, &asphalt, &paving).maker_filename(None)).collect();
+        let path = crate::doc::safe::own_path(&content, &rels[0]);
+        let json = path.with_extension("road.json");
+        let run = |label: &str| {
+            let mut ed = Editor::default();
+            let mut doc = crate::selection::tests::flat_map(1);
+            doc.global.left_hand_traffic = false;
+            ed.doc = Some(doc);
+            ed.content_dir = Some(content.clone());
+            let mut assets = Assets::new(root.join("omsi"), content.clone());
+            println!("{label} input: streets={}, rels={rels:#?}, network={net:#?}, types={types:#?}", net.streets.len());
+            let report = ed.build_streets(&mut assets, &net, &types);
+            println!("{label} output: {report:#?}");
+            report
+        };
+        let first = run("first build");
+        assert!(first.pieces > 0, "{first:#?}");
+        let before = [std::fs::read(&path).unwrap(), std::fs::read(&json).unwrap()];
+        let second = run("second build (fresh map, same content)");
+        assert_eq!(second.pieces, first.pieces, "{second:#?}");
+        assert!(second.skipped.is_empty(), "{second:#?}");
+        assert_eq!(before, [std::fs::read(&path).unwrap(), std::fs::read(&json).unwrap()]);
+
+        // An edited sidecar at the same name must still be protected.
+        let mut edited: serde_json::Value = serde_json::from_slice(&before[1]).unwrap();
+        edited["kerb"] = serde_json::json!(0.25);
+        let edited = serde_json::to_vec_pretty(&edited).unwrap();
+        std::fs::write(&json, &edited).unwrap();
+        let conflict = run("third build (different existing spec)");
+        assert_eq!(conflict.pieces, 0, "{conflict:#?}");
+        assert!(conflict.skipped.iter().any(|s| s.contains(&rels[0])), "{conflict:#?}");
+        assert_eq!(std::fs::read(&path).unwrap(), before[0]);
+        assert_eq!(std::fs::read(&json).unwrap(), edited);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }
