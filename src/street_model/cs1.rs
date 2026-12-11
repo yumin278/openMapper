@@ -68,6 +68,7 @@ fn oriented(lanes: &[Lane], reverse: bool) -> Vec<Lane> {
 
 #[derive(Clone, Debug)]
 pub(crate) struct WaySection {
+    structure: String,
     kind: String,
     raw: String,
     lanes: Option<Vec<Lane>>,
@@ -82,14 +83,14 @@ impl WaySection {
             Ok(lanes) => Some(oriented(&lanes, reversed)),
             Err(e) => { log::warn!("CS1 way {}: {e}; falling back to ordinary road inference", w.id); None }
         };
-        Some(Self { kind: w.tag("cs1:type").into(), raw, lanes, reversed })
+        Some(Self { structure: w.tag("cs1:structure").into(), kind: w.tag("cs1:type").into(), raw, lanes, reversed })
     }
 }
 
 pub(crate) fn compatible(a: Option<&WaySection>, b: Option<&WaySection>, reverse_b: bool) -> bool {
     match (a,b) {
         (None,None) => true,
-        (Some(a),Some(b)) if a.kind == b.kind => match (&a.lanes,&b.lanes) {
+        (Some(a),Some(b)) if a.kind == b.kind && a.structure == b.structure => match (&a.lanes,&b.lanes) {
             (Some(a),Some(b)) => *a == oriented(b, reverse_b),
             _ => false,
         },
@@ -106,6 +107,7 @@ pub(crate) struct Input {
 
 #[derive(Clone, Debug)]
 pub(crate) struct Section {
+    pub structure: String,
     kind: String,
     lanes: Vec<Lane>,
     pub inputs: Vec<Input>,
@@ -116,6 +118,7 @@ pub(crate) struct TrackTextures {
     pub rail: PathBuf,
     pub wire: PathBuf,
     pub pickup: PathBuf,
+    pub available: Vec<PathBuf>,
 }
 
 impl Section {
@@ -124,15 +127,15 @@ impl Section {
         let mut first = None;
         for (way, section, rev) in members {
             let lanes = oriented(section.lanes.as_ref()?, rev);
-            if let Some((kind, reference)) = &first {
-                if kind != &section.kind || reference != &lanes { return None; }
-            } else { first = Some((section.kind.clone(), lanes)); }
+            if let Some((kind, structure, reference)) = &first {
+                if structure != &section.structure || kind != &section.kind || reference != &lanes { return None; }
+            } else { first = Some((section.kind.clone(), section.structure.clone(), lanes)); }
             if !inputs.iter().any(|i: &Input| i.way == way && i.reversed == (section.reversed ^ rev)) {
                 inputs.push(Input { way, raw: section.raw.clone(), reversed: section.reversed ^ rev });
             }
         }
-        let (kind, lanes) = first?;
-        Some(Self { kind, lanes, inputs })
+        let (kind, structure, lanes) = first?;
+        Some(Self { kind, structure, lanes, inputs })
     }
 
     pub(crate) fn has_tram(&self) -> bool { self.lanes.iter().any(Lane::tram) }
@@ -243,9 +246,32 @@ impl Section {
             };
             spec.strips.push(strip);
         }
+        use crate::road_maker::{BarrierKind,Deck,TunnelShell,TunnelMode};
+        let texture = |name| crate::road_maker::find_named_texture(&textures.available,name).unwrap_or_default();
+        match self.structure.as_str() {
+            "bridge" => {
+                let barrier = Strip::Barrier { kind:BarrierKind::A, tex:texture("str_betonplatten.bmp") };
+                spec.strips.insert(0,barrier.clone());
+                spec.strips.push(barrier);
+                for index in &mut spec.bicycle_strips { *index += 1; }
+                spec.deck = Some(Deck::default());
+            }
+            "tunnel" | "portal" => {
+                // End is a longitudinally uniform open cut, not a directional end face.
+                spec.tunnel = Some(TunnelShell {
+                    mode: if self.structure=="portal" {TunnelMode::End} else {TunnelMode::Full},
+                    foot_tex:texture("beton_tonnel.bmp"), wall_tex:texture("Tonnel_stena.bmp"),
+                    ceiling_tex:texture("Tonnel_potolok.bmp"), lamp_tex:texture("Tonnel_svet.bmp"),
+                    ..Default::default()
+                });
+            }
+            _ => {}
+        }
+        let code = spec.structure_code();
+        if !code.is_empty() { spec.name.push_str(&format!("_{code}")); }
         // The maker centres its layout on the through roadway, CS1 on the way axis.
         // Align the left boundary (all remaining boundaries are cumulative).
-        if let (Some(b),Some((lo,_)))=(bands.first(),spec.strip_positions().first()) {spec.x_offset=b.lo-*lo;}
+        if let (Some(b),Some((lo,_)))=(bands.first(),spec.strip_positions().get(usize::from(spec.deck.is_some()))) {spec.x_offset=b.lo-*lo;}
         spec
     }
 }
@@ -259,7 +285,7 @@ pub(crate) mod tests {
     const SINGLE:&str="Pedestrian/None/2/-3.25/1.5;Vehicle/Tram/F/0/3;Pedestrian/None/2/3.25/1.5";
     const ONE: &str="Pedestrian/None/2/-7/2;Parking/Car/F/-4/2;Vehicle/Car, Tram/F/-1.5/3;Vehicle/Car/F/1.5/3;Parking/Car/F/4/2;Pedestrian/None/2/7/2";
     const BUS: &str="Pedestrian/None/2/-14/4;Parking/Car/F/-10/2;TransportVehicle/Car/F/-7.5/3;Vehicle/Car/F/-4.5/3;Vehicle/Car/F/-1.5/3;Vehicle/Car/B/1.5/3;Vehicle/Car/B/4.5/3;TransportVehicle/Car/B/7.5/3;Parking/Car/B/10/2;Pedestrian/None/2/14/4";
-    fn section(kind:&str, raw:&str)->Section {Section {kind:kind.into(),lanes:parse(raw).unwrap(),inputs:vec![]}}
+    fn section(kind:&str, raw:&str)->Section {Section {structure:String::new(),kind:kind.into(),lanes:parse(raw).unwrap(),inputs:vec![]}}
     fn spec(s:&Section)->RoadSpec {s.road_spec(Path::new("asphalt.bmp"),Path::new("paving.bmp"),&TrackTextures::default(),true)}
     fn lanes(s:&RoadSpec)->Vec<(Direction,bool,bool,bool)> {
         s.strips.iter().filter_map(|s|match s {Strip::Lane{dir,bus_only,track,..}=>Some((*dir,*bus_only,track.is_some(),track.as_ref().is_some_and(|t|t.tram_only))),_=>None}).collect()
@@ -300,7 +326,7 @@ pub(crate) mod tests {
         for p in [&asphalt,&paving,&rail,&wire,&pickup] {
             image::RgbaImage::from_pixel(8,8,image::Rgba([80,80,80,255])).save(p).unwrap();
         }
-        let textures=TrackTextures{rail,wire,pickup};
+        let textures=TrackTextures{rail,wire,pickup,..Default::default()};
         let m=section("Same road",ONE).road_spec(&asphalt,&paving,&textures,true);
         let n=section("Same road",&ONE.replace("Car, Tram","Car")).road_spec(&asphalt,&paving,&textures,true);
         let map=root.join("maps").join("CS1 City");
@@ -371,7 +397,7 @@ mod surface_regressions {
     const BICYCLE: &str = "Pedestrian/None/2/-7/2;Vehicle/Bicycle/F/-4/2;Vehicle/Car/F/-1.5/3;Vehicle/Car/B/1.5/3;Vehicle/Bicycle/B/4/2;Pedestrian/None/2/7/2";
     const MONORAIL: &str = "Pedestrian/None/2/-14/4;Parking/Car/F/-10/2;Vehicle/Car/F/-7.5/3;Vehicle/Car/F/-4.5/3;Vehicle/Monorail/F/-1.5/3;None/None/0/0/4;Vehicle/Monorail/B/1.5/3;Vehicle/Car/B/4.5/3;Vehicle/Car/B/7.5/3;Parking/Car/B/10/2;Pedestrian/None/2/14/4";
     fn spec(kind: &str, raw: &str, bike: bool) -> RoadSpec {
-        Section { kind: kind.into(), lanes: parse(raw).unwrap(), inputs: vec![] }.road_spec_with_bicycles(Path::new("road.bmp"), Path::new("paving.bmp"), &TrackTextures::default(), true, bike)
+        Section { structure:String::new(), kind: kind.into(), lanes: parse(raw).unwrap(), inputs: vec![] }.road_spec_with_bicycles(Path::new("road.bmp"), Path::new("paving.bmp"), &TrackTextures::default(), true, bike)
     }
     fn kinds(s: &RoadSpec) -> Vec<&'static str> {
         s.strips.iter().map(|s| match s {

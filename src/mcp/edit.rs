@@ -764,7 +764,7 @@ impl Server {
                 continue;
             }
             let tags: std::collections::HashMap<String, String> = e.get("tags").and_then(|t| t.as_object()).map(|o| o.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string())).collect()).unwrap_or_default();
-            if !tags.contains_key("highway") {
+            if !tags.contains_key("highway") && !(tags.get("railway").is_some_and(|r|r=="tram") && tags.contains_key("cs1:lanes") && !tags.contains_key("cs1:road")) {
                 continue;
             }
             let nodes: Vec<i64> = e.get("nodes").and_then(|n| n.as_array()).into_iter().flatten().filter_map(|n| n.as_i64()).collect();
@@ -870,7 +870,11 @@ impl Server {
                     };
                     Some(std::sync::Arc::new(crate::street_model::Heights::of_ways(&lines)))
                 }
-                None => None,
+                None => {
+                    let ele = v["elements"].as_array().into_iter().flatten().filter(|e|e["type"]=="node")
+                        .filter_map(|e|Some((e["id"].as_i64()?,e["tags"]["ele"].as_str()?.parse().ok()?))).collect();
+                    crate::street_model::Heights::cs1(&ways,&ele)
+                }
             },
             lights: Default::default(),
             crossings: Vec::new(),
