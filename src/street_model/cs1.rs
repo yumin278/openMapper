@@ -18,7 +18,11 @@ impl Lane {
     fn has(&self, kind: &str) -> bool { self.vehicles.iter().any(|v| v == kind) }
     fn road(&self) -> bool { matches!(self.kind.as_str(), "Vehicle" | "TransportVehicle") }
     fn walk(&self) -> bool { self.kind == "Pedestrian" }
-    fn divider(&self) -> bool { self.kind == "None" }
+    fn divider(&self) -> bool { self.kind == "None" && self.vehicles.len() == 1 && self.has("None") }
+    fn pole(&self) -> bool { self.kind == "None" && self.vehicles.iter().any(|v| v.contains("Pole")) }
+    fn elevated(&self) -> bool { self.road() && !self.vehicles.is_empty() && self.vehicles.iter().all(|v| matches!(v.as_str(), "Monorail" | "Metro" | "Train" | "CableCar")) }
+    fn skipped_surface(&self) -> bool { self.pole() || self.elevated() }
+    fn bicycle(&self) -> bool { self.road() && self.has("Bicycle") && !self.car() && !self.tram() }
     fn car(&self) -> bool { self.road() && self.has("Car") }
     fn tram(&self) -> bool { self.road() && self.has("Tram") }
     fn direction(&self) -> Option<Direction> {
@@ -137,29 +141,43 @@ impl Section {
          self.lanes.iter().filter(|l| l.car() && l.dir == 'B').count().min(255) as u8)
     }
     pub(crate) fn half_width(&self) -> f64 {
-        self.lanes.iter().map(|l| (l.x.abs()+l.width/2.0) as f64).fold(0.0, f64::max)
+        self.lanes.iter().filter(|l| !l.skipped_surface()).map(|l| (l.x.abs()+l.width/2.0) as f64).fold(0.0, f64::max)
     }
     pub(crate) fn carriageway_width(&self) -> f64 {
-        let (lo,hi) = self.lanes.iter().filter(|l| !l.walk()).fold((f32::INFINITY,f32::NEG_INFINITY), |(a,b), l| (a.min(l.x-l.width/2.0),b.max(l.x+l.width/2.0)));
+        let (lo,hi) = self.lanes.iter().filter(|l| !l.walk() && !l.skipped_surface()).fold((f32::INFINITY,f32::NEG_INFINITY), |(a,b), l| (a.min(l.x-l.width/2.0),b.max(l.x+l.width/2.0)));
         if hi > lo { (hi-lo) as f64 } else { self.half_width()*2.0 }
     }
 
-    fn name(&self) -> String {
+    pub(crate) fn bicycle_count(&self) -> usize { self.lanes.iter().filter(|l| l.bicycle()).count() }
+
+    fn name(&self, bicycles: bool) -> String {
         // Stable FNV-1a over the canonical, axis-oriented lane list (not Rust's randomized hash).
         let mut hash = 0xcbf29ce484222325u64;
         let canonical = self.lanes.iter().map(|l| format!("{}/{}/{}/{:08x}/{:08x};",l.kind,l.vehicles.join(","),l.dir,l.x.to_bits(),l.width.to_bits())).collect::<String>();
         for b in canonical.bytes() { hash = (hash ^ b as u64).wrapping_mul(0x100000001b3); }
+        // Corrected resources get new names rather than overwriting already referenced PR #79 assets.
+        if self.lanes.iter().any(Lane::skipped_surface) || self.bicycle_count() > 0 {
+            for b in if bicycles { b"surface-v2-bike" } else { b"surface-v2-none" } { hash = (hash ^ *b as u64).wrapping_mul(0x100000001b3); }
+        }
         let kind = crate::omsi_name::ascii_stem_with_replacements(&self.kind).0;
         format!("cs1_{}_{hash:016x}", if kind.is_empty() { "road" } else { &kind })
     }
 
     pub(crate) fn road_spec(&self, asphalt: &Path, paving: &Path, textures: &TrackTextures, left_hand: bool) -> RoadSpec {
+        self.road_spec_with_bicycles(asphalt, paving, textures, left_hand, false)
+    }
+
+    pub(crate) fn road_spec_with_bicycles(&self, asphalt: &Path, paving: &Path, textures: &TrackTextures, left_hand: bool, bicycles: bool) -> RoadSpec {
         #[derive(Clone)]
         struct Band { lane: Lane, lo: f32, hi: f32, track_dir: Option<char>, tram_only: bool, raised: bool, outer_walk: bool }
         let mut bands: Vec<Band> = Vec::new();
-        let first_road = self.lanes.iter().position(|l| !l.walk()).unwrap_or(0);
-        let last_road = self.lanes.iter().rposition(|l| !l.walk()).unwrap_or(first_road);
+        let first_road = self.lanes.iter().position(|l| !l.walk() && !l.skipped_surface()).unwrap_or(0);
+        let last_road = self.lanes.iter().rposition(|l| !l.walk() && !l.skipped_surface()).unwrap_or(first_road);
         for (i,l) in self.lanes.iter().enumerate() {
+            if l.skipped_surface() {
+                log::info!("CS1 {}: omitted non-surface entry {}/{} at x={}", self.kind, l.kind, l.vehicles.join(", "), l.x);
+                continue;
+            }
             // Coincident motor and tram entries share one physical strip.
             if l.tram() && !l.car() && self.lanes.iter().any(|c| c.car() && (c.x-l.x).abs()<0.001) { continue; }
             let track = if l.car() {
@@ -192,7 +210,7 @@ impl Section {
             }
         }
         let mut spec=RoadSpec {
-            name:self.name(),advanced:true,left_hand:Some(left_hand),
+            name:self.name(bicycles),advanced:true,left_hand:Some(left_hand),
             roadway_tex:asphalt.to_path_buf(),footway_tex:paving.to_path_buf(),median_tex:paving.to_path_buf(),
             wire_tex: if self.has_tram() {textures.wire.clone()} else {PathBuf::new()},
             wire_pickup_tex: if self.has_tram() {textures.pickup.clone()} else {PathBuf::new()},
@@ -207,7 +225,8 @@ impl Section {
             }
             let strip=if b.outer_walk {
                 Strip::Footway {width,tex:paving.to_path_buf(),path:true,path_offset,height:None,uv:None}
-            } else if l.car() || b.tram_only || (l.road()&&l.has("Bicycle")) {
+            } else if l.car() || b.tram_only || (bicycles && l.bicycle()) {
+                if l.bicycle() { spec.bicycle_strips.push(spec.strips.len()); }
                 let track=b.track_dir.map(|d|Track {rail_tex:textures.rail.clone(),tram_only:b.tram_only,direction:match d {'F'=>Some(Direction::Fwd),'B'=>Some(Direction::Back),_=>None}});
                 Strip::Lane {width,dir:l.direction().unwrap_or(Direction::Fwd),bus_only:l.kind=="TransportVehicle"&&l.car(),path_offset,track}
             } else {
@@ -319,5 +338,79 @@ pub(crate) mod tests {
         let n=super::super::network(&[w1,way(2,[3,2],[p[2],p[1]],a)]);
         assert_eq!(n.streets.len(),2);
         assert_eq!(n.cs1_sections.len(),2);
+    }
+}
+
+#[cfg(test)]
+mod surface_regressions {
+    use super::*;
+    use Direction::{Fwd, Back};
+    const TROLLEY: &str = "Pedestrian/None/2/-14/4;None/TrolleybusRightPole/F/-10.1/0.1;Parking/Car/F/-10/2;None/TrolleybusLeftPole/F/-8.9/0.1;Vehicle/Car, Trolleybus/F/-7.5/3;Vehicle/Car/F/-4.5/3;None/None/0/0/6;Vehicle/Car/B/4.5/3;Vehicle/Car, Trolleybus/B/7.5/3;None/TrolleybusLeftPole/B/8.9/0.1;Parking/Car/B/10/2;None/TrolleybusRightPole/B/10.1/0.1;Pedestrian/None/2/14/4";
+    const BICYCLE: &str = "Pedestrian/None/2/-7/2;Vehicle/Bicycle/F/-4/2;Vehicle/Car/F/-1.5/3;Vehicle/Car/B/1.5/3;Vehicle/Bicycle/B/4/2;Pedestrian/None/2/7/2";
+    const MONORAIL: &str = "Pedestrian/None/2/-14/4;Parking/Car/F/-10/2;Vehicle/Car/F/-7.5/3;Vehicle/Car/F/-4.5/3;Vehicle/Monorail/F/-1.5/3;None/None/0/0/4;Vehicle/Monorail/B/1.5/3;Vehicle/Car/B/4.5/3;Vehicle/Car/B/7.5/3;Parking/Car/B/10/2;Pedestrian/None/2/14/4";
+    fn spec(kind: &str, raw: &str, bike: bool) -> RoadSpec {
+        Section { kind: kind.into(), lanes: parse(raw).unwrap(), inputs: vec![] }.road_spec_with_bicycles(Path::new("road.bmp"), Path::new("paving.bmp"), &TrackTextures::default(), true, bike)
+    }
+    fn kinds(s: &RoadSpec) -> Vec<&'static str> {
+        s.strips.iter().map(|s| match s {
+            Strip::Footway { path: true, .. } => "walk",
+            Strip::Median { raised: true, track: None, .. } => "raised",
+            Strip::Median { raised: false, track: None, .. } => "flat",
+            Strip::Lane { dir: Fwd, bus_only: false, track: None, .. } => "F",
+            Strip::Lane { dir: Back, bus_only: false, track: None, .. } => "B",
+            _ => "unexpected"
+        }).collect()
+    }
+    fn car_paths(s: &RoadSpec) -> Vec<(f32, i32)> {
+        let sli = s.sli(true);
+        sli.split("[path]\n").skip(1).filter_map(|p| {
+            let p: Vec<_> = p.lines().take(5).collect();
+            (p[0] == "0").then(|| (p[3].parse().unwrap(), p[4].parse().unwrap()))
+        }).collect()
+    }
+    #[test]
+    fn cs1_trolley_poles_never_become_surface_strips() {
+        let s = spec("Medium Road Trolleybus", TROLLEY, false);
+        assert_eq!(kinds(&s), vec!["walk","flat","F","F","raised","B","B","flat","walk"]);
+        assert_eq!(car_paths(&s).len(), 4);
+        assert!((s.strips[4].width()-6.0).abs()<0.001);
+    }
+    #[test]
+    fn cs1_monorail_is_not_a_ground_surface() {
+        let s = spec("Medium Road Monorail", MONORAIL, false);
+        assert_eq!(kinds(&s), vec!["walk","flat","F","F","raised","B","B","flat","walk"]);
+        assert_eq!(car_paths(&s).len(), 4);
+        assert!((s.strips[4].width()-5.0).abs()<0.001);
+    }
+    #[test]
+    fn cs1_bicycle_paths_require_group_and_have_uvg_rules() {
+        let groups = vec![("Normal Cars".into(),1),("Trucks".into(),1),("Commercials".into(),1),("Ambulance".into(),1),("Byicycles".into(),0)];
+        let group = crate::road_rules::bicycle_group(&groups,None).unwrap();
+        assert_eq!(group,4);
+        assert_eq!(crate::road_rules::bicycle_group(&groups[..4],None),None);
+        let s = spec("Basic Road Bicycle", BICYCLE, true);
+        assert_eq!(kinds(&s),vec!["walk","F","F","B","B","walk"]);
+        assert_eq!(s.bicycle_path_indices(),vec![1,4]);
+        let paths=car_paths(&s);
+        assert_eq!(paths.len(),4);
+        assert_eq!(paths[0],(0.5,0));
+        assert_eq!(paths[3],(0.5,1));
+        assert!((s.strips[1].width()-2.0).abs()<0.001);
+        let mut rules=crate::road_rules::TypeRules::default();
+        rules.set_bicycles(&s.bicycle_path_indices(),group);
+        let rules:crate::road_rules::TypeRules=serde_json::from_str(&serde_json::to_string(&rules).unwrap()).unwrap();
+        let mut written=Vec::new();
+        rules.apply(&mut written,&[(1,2),(0,0),(0,0),(0,1),(0,1),(1,2)]);
+        assert_eq!(written.len(),4);
+        for p in [1,4] {
+            assert!(written.iter().any(|r|r.path_index==p&&r.kind=="trafficdensity"&&r.extra==0.0&&r.value==0.0&&!r.kill));
+            assert!(written.iter().any(|r|r.path_index==p&&r.kind=="trafficdensity"&&r.extra==4.0&&r.value==1.0&&!r.kill));
+            assert!(crate::road_rules::normal_cars_closed(&written,p as usize));
+        }
+        let no=spec("Basic Road Bicycle",BICYCLE,false);
+        assert_eq!(kinds(&no),vec!["walk","flat","F","B","flat","walk"]);
+        assert_eq!(car_paths(&no).len(),2);
+        assert!(no.bicycle_path_indices().is_empty());
+        assert_ne!(s.file_stem(),no.file_stem());
     }
 }

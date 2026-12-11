@@ -55,7 +55,7 @@ pub fn lay(ed: &mut Editor, assets: &mut Assets, roots: &crate::install::Roots, 
                     lights: Default::default(),
                     crossings: plan.junctions.crossings.clone(),
                 };
-                let sr = ed.build_streets(assets, &r.net, &types);
+                let sr = ed.build_streets_with_bicycle_group(assets, &r.net, &types, opt.bicycle_group.as_deref());
                 embedded_owners = sr.embedded_track_ways.clone();
                 rep.roads = sr.pieces;
                 rep.junctions = sr.plates;

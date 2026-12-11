@@ -24,6 +24,8 @@ use crate::lidar::surface::Surface;
 #[derive(Clone, Debug)]
 pub struct Options {
     pub roads: bool,
+    /// Manual override for a zero-default-density UVG if the name is not recognized.
+    pub bicycle_group: Option<String>,
     /// Footways and paths (not sidewalks: those are part of the roads).
     pub paths: bool,
     pub buildings: bool,
@@ -61,6 +63,7 @@ impl Default for Options {
     fn default() -> Options {
         Options {
             roads: true,
+            bicycle_group: None,
             paths: true,
             buildings: true,
             vegetation: true,

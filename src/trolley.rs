@@ -611,7 +611,7 @@ pub fn over_roads(doc: &Document, assets: &mut crate::assets::Assets, sel: &[Sel
         // (each street lane: its points the way traffic goes, whether it goes with the road, and
         // how far right of its own way it lies off the road's middle)
         let mut lanes: Vec<(Vec<DVec3>, bool, f64)> = Vec::new();
-        for l in crate::lanes::of_one(doc, assets, *s).into_iter().filter(|l| l.kind == 0) {
+        for l in crate::lanes::of_one(doc, assets, *s).into_iter().filter(|l| l.kind == 0 && !crate::road_rules::normal_cars_closed(&sp.rules, l.index)) {
             let pts = travel(&l);
             if pts.len() < 2 {
                 continue;

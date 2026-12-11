@@ -158,6 +158,16 @@ impl MapgenUi {
                     ui.add_enabled_ui(o.roads, |ui| {
                         ui.checkbox(&mut o.paths, tr("Footpaths and cycleways", "Пешеходные и велодорожки"));
                         ui.checkbox(&mut o.crossings, tr("Zebra crossings at junctions", "Пешеходные переходы на перекрёстках"));
+                        let groups = &doc.traffic.veh_groups;
+                        let detected = crate::road_rules::bicycle_group(groups, o.bicycle_group.as_deref());
+                        let shown = detected.and_then(|i| groups.get(i)).map(|g| g.0.as_str()).unwrap_or(tr("No bicycle group (surface only)", "Нет группы велосипедов (только покрытие)")).to_string();
+                        egui::ComboBox::from_id_salt("mapgen bicycle UVG").selected_text(shown).show_ui(ui, |ui| {
+                            ui.selectable_value(&mut o.bicycle_group, None, tr("Automatic by name", "Автоматически по имени"));
+                            for (i, (name, density)) in groups.iter().enumerate() {
+                                if i > 0 && *density == 0 { ui.selectable_value(&mut o.bicycle_group, Some(name.clone()), name); }
+                            }
+                        });
+                        if detected.is_none() { ui.weak(tr("Bicycle paths require an existing vehicle group with default density 0.", "Для велопутей нужна группа транспорта с плотностью по умолчанию 0.")); }
                     });
                 });
                 ui.end_row();
