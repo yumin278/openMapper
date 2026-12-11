@@ -8,6 +8,7 @@ on:
       - feature/road-drawing-workflow
       - feature/junction-path-and-signal-fixes
       - feature/footway-path-alignment
+      - feature/structured-conflict-report
   workflow_dispatch:
 
 permissions:
@@ -45,6 +46,10 @@ jobs:
       - name: Footway alignment regression tests
         if: github.ref_name == 'feature/footway-path-alignment'
         run: cargo test --release --locked footway -- --nocapture
+
+      - name: Structured conflict report tests
+        if: github.ref_name == 'feature/structured-conflict-report'
+        run: 'cargo test --release --locked ui_timetable:: -- --nocapture'
 
       - name: Build portable Windows x64 ZIP
         shell: pwsh

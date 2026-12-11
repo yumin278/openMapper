@@ -56,6 +56,7 @@ The complete list. A short overview is in the [README](../README.md).
   named), "Make the way back" turns a trip round, a line is copied with its trips and tours (a variant to change), departures fill themselves from a first and a
   last time with a break, and a map without a depot gets one so AI buses drive the tours. The
   files of a stock map stay as they are until its timetable is edited.
+  **Recalculate all trips** writes `openmapper_conflicts.txt` (grouped human-readable diagnostics) and `openmapper_conflicts.json` (machine-readable, overwritten each batch): directed stop pairs, complete StnLink variants grouped by exact equality and sorted by length, trip names and zero-based stop indices, original links and conflict provenance; direct disagreements are included even when all their trips were already rejected on another pair.
 * **Traffic and AI** (Map menu or `T`): the road and passenger density over the day as a
   curve with draggable points, car groups and depots of `ailists.cfg` with vehicles picked
   from the installation, which groups drive about on their own, parked cars and people. A group
