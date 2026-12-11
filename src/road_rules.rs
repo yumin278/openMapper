@@ -172,6 +172,7 @@ impl TypeRules {
 
     pub fn set_bicycles(&mut self, paths: &[i32], group: usize) {
         for lane in self.lanes.values_mut() { lane.bicycle_group = None; }
+        self.lanes.retain(|_, lane| !lane.is_empty());
         for &p in paths { self.lanes.entry(p).or_default().bicycle_group = Some(group); }
     }
 }
