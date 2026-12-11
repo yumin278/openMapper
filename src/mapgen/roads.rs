@@ -323,6 +323,39 @@ mod tests {
     }
 
     #[test]
+    fn cs1_embedded_tram_owners_are_deferred_but_independent_rails_remain() {
+        let profile = "Vehicle/Car, Tram/F/-1.5/3;Vehicle/Car/B/1.5/3";
+        let e = ev(vec![
+            way(11, &[("highway", "primary"), ("cs1:type", "Tram Road"), ("cs1:lanes", profile)], &[(0.0, 0.0), (0.0, 150.0)], &[1, 2]),
+            way(12, &[("highway", "primary"), ("cs1:type", "Plain Road"), ("cs1:lanes", "Vehicle/Car/F/-1.5/3;Vehicle/Car/B/1.5/3")], &[(100.0, 0.0), (100.0, 150.0)], &[3, 4]),
+            way(21, &[("railway", "tram"), ("embedded", "yes"), ("cs1:road", "11")], &[(-1.5, 0.0), (-1.5, 150.0)], &[5, 6]),
+            way(22, &[("railway", "tram"), ("cs1:road", "12")], &[(98.5, 0.0), (98.5, 150.0)], &[7, 8]),
+            way(23, &[("railway", "tram")], &[(200.0, 0.0), (200.0, 150.0)], &[9, 10]),
+            way(24, &[("railway", "rail")], &[(300.0, 0.0), (300.0, 150.0)], &[11, 12]),
+        ]);
+        let p = plan(&e, &Options::default());
+        assert_eq!(p.embedded_tracks.len(), 1);
+        assert_eq!(p.embedded_tracks[0].1, 11);
+        assert_eq!(p.tracks.len(), 3);
+        assert_eq!(p.tracks.iter().filter(|t| t.1).count(), 2);
+        assert_eq!(p.net.cs1_sections.len(), 2);
+    }
+
+    #[test]
+    fn cs1_oneway_minus_one_mirrors_source_lanes_once() {
+        let raw = "Vehicle/Car, Tram/B/2/3;Vehicle/Car/B/-2/3";
+        let e = ev(vec![way(11, &[("highway", "primary"), ("oneway", "-1"), ("cs1:type", "Asymmetric"), ("cs1:lanes", raw)], &[(0.0,0.0),(0.0,150.0)], &[1,2])]);
+        let p = plan(&e, &Options::default());
+        let s = &p.net.cs1_sections[&0];
+        assert!(s.inputs[0].reversed);
+        assert_eq!(s.inputs[0].raw, raw);
+        let spec = s.road_spec(std::path::Path::new("road.bmp"), std::path::Path::new("paving.bmp"), &Default::default(), true);
+        use crate::road_maker::{Direction, Strip};
+        assert!(matches!(&spec.strips[0], Strip::Lane { dir: Direction::Fwd, track: Some(_), .. }));
+        assert!(matches!(&spec.strips[1], Strip::Lane { dir: Direction::Fwd, track: None, .. }));
+    }
+
+    #[test]
     fn two_carriageways_tagged_two_lanes_each_are_one_four_lane_road() {
         let e = ev(vec![
             way(1, &[("highway", "primary"), ("oneway", "yes"), ("lanes", "2")], &[(0.0, 0.0), (300.0, 0.0)], &[1, 2]),

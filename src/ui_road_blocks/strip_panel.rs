@@ -120,12 +120,22 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
                     }
                     _ => {}
                 }
+                let is_lane = matches!(strip, Strip::Lane { .. });
                 if let Strip::Lane { track, .. } | Strip::Median { track, .. } = strip {
                     let mut on = track.is_some();
                     if ui.checkbox(&mut on, tr("Tram track", "Путь трамвая")).changed() {
                         set_track(track, &mut s.wire_tex, &mut s.wire_pickup_tex, on, had_track, textures);
                     }
                     if let Some(track) = track {
+                        if is_lane {
+                            ui.checkbox(&mut track.tram_only, tr("Tram only (no car path)", "Только трамвай (без пути автомобилей)"));
+                        }
+                        ui.horizontal(|ui| {
+                            ui.label(tr("Rail direction", "Направление рельсов"));
+                            ui.selectable_value(&mut track.direction, None, tr("Both", "Оба"));
+                            ui.selectable_value(&mut track.direction, Some(Direction::Fwd), tr("Forward", "По ходу"));
+                            ui.selectable_value(&mut track.direction, Some(Direction::Back), tr("Backward", "Против хода"));
+                        });
                         texture_picker(ui, tr("Rail texture", "Текстура рельсов"), &mut track.rail_tex, textures,
                             tr("No texture (first texture)", "Без текстуры (первая текстура)"));
                     }

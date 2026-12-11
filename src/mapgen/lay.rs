@@ -77,7 +77,7 @@ pub fn lay(ed: &mut Editor, assets: &mut Assets, roots: &crate::install::Roots, 
             }
         }
         let types: Vec<(crate::osm::Class, String)> = [(crate::osm::Class::Tram, &cat.tram_track), (crate::osm::Class::Rail, &cat.rail_track)].into_iter().filter_map(|(c, t)| t.clone().map(|t| (c, t))).collect();
-        if types.is_empty() {
+        if !list.is_empty() && types.is_empty() {
             rep.problems.push(tr("No track spline in the catalogue: rails and tram tracks were left out", "В каталоге нет сплайна путей: рельсы и трамвайные пути не построены").into());
         } else if !list.is_empty() {
             let (n, _) = ed.build_osm(assets, &list, &types, None);

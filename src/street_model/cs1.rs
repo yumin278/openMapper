@@ -258,6 +258,48 @@ pub(crate) mod tests {
         let ordinary=spec(&section("Oneway Road Tram",&ONE.replace("Car, Tram","Car")));
         assert_ne!(o.file_stem(),ordinary.file_stem());
     }
+    #[test]
+    fn cs1_distinct_splines_round_trip_with_map_local_resources() {
+        let root=std::env::temp_dir().join(format!("openmapper-cs1-write-{}",std::process::id()));
+        let _=std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let asphalt=root.join("asphalt.png");
+        let paving=root.join("paving.png");
+        let rail=root.join("rail.png");
+        let wire=root.join("wire.png");
+        let pickup=root.join("pickup.png");
+        for p in [&asphalt,&paving,&rail,&wire,&pickup] {
+            image::RgbaImage::from_pixel(8,8,image::Rgba([80,80,80,255])).save(p).unwrap();
+        }
+        let textures=TrackTextures{rail,wire,pickup};
+        let m=section("Same road",ONE).road_spec(&asphalt,&paving,&textures,true);
+        let n=section("Same road",&ONE.replace("Car, Tram","Car")).road_spec(&asphalt,&paving,&textures,true);
+        let map=root.join("maps").join("CS1 City");
+        let a=m.write_generated_type(&root,&map,true).unwrap();
+        let b=n.write_generated_type(&root,&map,true).unwrap();
+        assert_ne!(a,b);
+        assert!(a.starts_with(r"Splines\openMapper\CS1 City\cs1_"));
+        let path=crate::doc::safe::own_path(&root,&a);
+        let old=std::fs::read(&path).unwrap();
+        assert_eq!(m.write_generated_type(&root,&map,true).unwrap(),a);
+        assert_eq!(std::fs::read(&path).unwrap(),old);
+        assert_eq!(RoadSpec::of_with_traffic(&path,true).unwrap().strips,m.strips);
+        let wire_path=path.with_file_name(format!("{}_wire.sli",path.file_stem().unwrap().to_string_lossy()));
+        assert!(wire_path.is_file());
+        let sli=omsi_scenery::Spline::load(&path).unwrap();
+        assert_eq!(sli.paths.iter().filter(|p|p.kind==2).count(),1);
+        assert_eq!(sli.paths.iter().filter(|p|p.kind==0).count(),2);
+        let normal=omsi_scenery::Spline::load(&crate::doc::safe::own_path(&root,&b)).unwrap();
+        assert_eq!(normal.paths.iter().filter(|p|p.kind==2).count(),0);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cs1_separate_rail_entry_at_same_x_shares_car_lane() {
+        let s=spec(&section("Coincident","Vehicle/Car/F/-1.5/3;Vehicle/Tram/F/-1.5/3;Vehicle/Car/B/1.5/3"));
+        assert_eq!(lanes(&s),vec![(Direction::Fwd,false,true,false),(Direction::Back,false,false,false)]);
+    }
+
     fn way(id:i64, nodes:[i64;2],pts:[DVec2;2],raw:&str)->RawWay {
         RawWay{id,nodes:nodes.to_vec(),pts:pts.to_vec(),tags:[("highway".into(),"secondary".into()),("cs1:type".into(),"Asymmetric".into()),("cs1:lanes".into(),raw.into())].into_iter().collect()}
     }
