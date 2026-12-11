@@ -396,16 +396,9 @@ impl Editor {
             let made_type = match (&types.make, &self.content_dir) {
                 (Some((asph, pave)), Some(content)) => {
                     let spec = crate::street_model::road_spec(s, asph, pave);
-                    let rel = format!("Splines\\openMapper\\{}.sli", spec.file_stem());
                     let left_hand = spec.left_hand.unwrap_or(doc.global.left_hand_traffic);
-                    log::debug!("street {si}: generated road type {rel}");
-                    // Reuse the maker's own identical resource on subsequent builds.
-                    // A different spec at the same name still hits the normal no-overwrite guard.
-                    let result = if spec.matches_generated_type(content, left_hand) {
-                        Ok(rel)
-                    } else {
-                        spec.write_in_maker(content, left_hand, None)
-                    };
+                    // Generate and reuse road types only inside this map's own resource folder.
+                    let result = spec.write_generated_type(content, &doc.dir, left_hand);
                     match result {
                         Ok(r) => {
                             if made_types.insert(r.clone()) {
@@ -1008,13 +1001,21 @@ mod generated_road_tests {
         }).collect();
         let net = Network { nodes, streets, ..Default::default() };
         let types = StreetTypes { make: Some((asphalt.clone(), paving.clone())), ..Default::default() };
-        let rels: Vec<_> = net.streets.iter().map(|s| crate::street_model::road_spec(s, &asphalt, &paving).maker_filename(None)).collect();
+        let map_a = content.join("maps").join("Map A");
+        let map_b = content.join("maps").join("Map B");
+        let rels_for = |map: &std::path::Path| -> Vec<String> {
+            net.streets.iter().map(|s| crate::street_model::road_spec(s, &asphalt, &paving).generated_filename(map).unwrap()).collect()
+        };
+        let rels = rels_for(&map_a);
         let path = crate::doc::safe::own_path(&content, &rels[0]);
+        assert_eq!(path.parent().unwrap(), content.join("Splines").join("openMapper").join("Map A"));
         let json = path.with_extension("road.json");
-        let run = |label: &str| {
+        let run = |label: &str, map: &std::path::Path| {
+            let rels = rels_for(map);
             let mut ed = Editor::default();
             let mut doc = crate::selection::tests::flat_map(1);
             doc.global.left_hand_traffic = false;
+            doc.dir = map.to_path_buf();
             ed.doc = Some(doc);
             ed.content_dir = Some(content.clone());
             let mut assets = Assets::new(root.join("omsi"), content.clone());
@@ -1023,10 +1024,10 @@ mod generated_road_tests {
             println!("{label} output: {report:#?}");
             report
         };
-        let first = run("first build");
+        let first = run("first build", &map_a);
         assert!(first.pieces > 0, "{first:#?}");
         let before = [std::fs::read(&path).unwrap(), std::fs::read(&json).unwrap()];
-        let second = run("second build (fresh map, same content)");
+        let second = run("second build (fresh map, same content)", &map_a);
         assert_eq!(second.pieces, first.pieces, "{second:#?}");
         assert!(second.skipped.is_empty(), "{second:#?}");
         assert_eq!(before, [std::fs::read(&path).unwrap(), std::fs::read(&json).unwrap()]);
@@ -1036,11 +1037,22 @@ mod generated_road_tests {
         edited["kerb"] = serde_json::json!(0.25);
         let edited = serde_json::to_vec_pretty(&edited).unwrap();
         std::fs::write(&json, &edited).unwrap();
-        let conflict = run("third build (different existing spec)");
+        let conflict = run("third build (different existing spec)", &map_a);
         assert_eq!(conflict.pieces, 0, "{conflict:#?}");
         assert!(conflict.skipped.iter().any(|s| s.contains(&rels[0])), "{conflict:#?}");
         assert_eq!(std::fs::read(&path).unwrap(), before[0]);
         assert_eq!(std::fs::read(&json).unwrap(), edited);
+
+        // The identical layout in a different map has its own SLI, JSON and textures.
+        let other = run("fourth build (different map, same content)", &map_b);
+        assert_eq!(other.pieces, first.pieces, "{other:#?}");
+        let other_path = crate::doc::safe::own_path(&content, &rels_for(&map_b)[0]);
+        assert_ne!(other_path, path);
+        assert_eq!(std::fs::read(&other_path).unwrap(), before[0]);
+        assert_eq!(std::fs::read(other_path.with_extension("road.json")).unwrap(), before[1]);
+        assert_eq!(std::fs::read(&json).unwrap(), edited);
+        assert!(other_path.parent().unwrap().join("texture").is_dir());
+        assert!(!path.parent().unwrap().parent().unwrap().join(path.file_name().unwrap()).exists());
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

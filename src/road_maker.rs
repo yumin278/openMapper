@@ -920,25 +920,38 @@ impl RoadSpec {
     }
 
     pub fn write_in_maker(&self, content: &Path, left_hand: bool, edit: Option<&MakerTarget>) -> anyhow::Result<String> {
-        self.write_in_maker_as(content, left_hand, edit, false)
+        self.write_in_maker_as(content, left_hand, edit, false, None)
     }
 
     /// Write an edited road under the name currently entered instead of replacing its source.
     pub fn write_in_maker_as_new(&self, content: &Path, left_hand: bool, edit: &MakerTarget) -> anyhow::Result<String> {
-        self.write_in_maker_as(content, left_hand, Some(edit), true)
+        self.write_in_maker_as(content, left_hand, Some(edit), true, None)
     }
 
-    fn write_in_maker_as(&self, content: &Path, left_hand: bool, edit: Option<&MakerTarget>, save_as: bool) -> anyhow::Result<String> {
+    pub(crate) fn write_generated_type(&self, content: &Path, map_dir: &Path, left_hand: bool) -> anyhow::Result<String> {
+        let rel = self.generated_filename(map_dir)?;
+        self.write_in_maker_as(content, left_hand, None, false, Some(rel))
+    }
+
+    fn write_in_maker_as(&self, content: &Path, left_hand: bool, edit: Option<&MakerTarget>, save_as: bool, generated: Option<String>) -> anyhow::Result<String> {
         let mut spec = self.normalised(left_hand);
         spec.bus_paths = spec.bus_path_indices();
         spec.bay_paths = spec.bay_path_indices();
         spec.validate().map_err(anyhow::Error::msg)?;
         let destination_edit = if save_as { None } else { edit };
-        let rel = spec.maker_filename(destination_edit);
+        let is_generated = generated.is_some();
+        let rel = generated.unwrap_or_else(|| if save_as { spec.maker_new_filename(edit) } else { spec.maker_filename(destination_edit) });
         static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let _guard = WRITE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        spec.check_maker_target(content, destination_edit)?;
         let path = crate::doc::safe::own_path(content, &rel);
+        if is_generated && spec.matches_generated_type(&path, left_hand) {
+            return Ok(rel);
+        }
+        if is_generated || save_as {
+            spec.check_maker_destination(content, &rel, destination_edit)?;
+        } else {
+            spec.check_maker_target(content, destination_edit)?;
+        }
         if let Some(edit) = edit {
             log::info!("road maker: original filename {:?}, new filename {:?}, action {}, destination {:?}",
                 edit.rel(), spec.maker_filename(None), if save_as { "save as" } else { "overwrite" }, rel);
@@ -1127,8 +1140,7 @@ impl RoadSpec {
 
     /// Automatic street generation may reuse an identical complete resource, but
     /// must never overwrite another road or adopt an unfinished JSON-only draft.
-    pub(crate) fn matches_generated_type(&self, content: &Path, left_hand: bool) -> bool {
-        let path = crate::doc::safe::own_path(content, &self.maker_filename(None));
+    fn matches_generated_type(&self, path: &Path, left_hand: bool) -> bool {
         if !path.is_file() || path.with_extension("marks.png").exists() {
             return false;
         }
