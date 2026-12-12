@@ -1,7 +1,7 @@
 use super::*;
 use crate::editor::{Editor, StreetTypes};
 use crate::mapgen::{Evidence, osm};
-use crate::street_model::cs1::tests::TRAM;
+use crate::street_model::cs1::tests::{MEDIUM, TRAM};
 
 const SINGLE: &str = "Pedestrian/None/2/-3.25/1.5;Vehicle/Tram/F/0/3;Pedestrian/None/2/3.25/1.5";
 const SHARED: &str = "Pedestrian/None/2/-7/2;Vehicle/Car/B/-4.2/2.8;Vehicle/Car, Tram/B/-1.4/2.8;Vehicle/Car, Tram/F/1.4/2.8;Vehicle/Car/F/4.2/2.8;Pedestrian/None/2/7/2";
@@ -81,6 +81,18 @@ pub(super) fn trace(
             p.seg.length,
             p.kind == 2
         );
+    }
+    let walks = paths.iter().filter(|p| p.kind == 1).count();
+    if matches!(case, "missing" | "42c957") {
+        assert_eq!(walks, 0, "an open cut has no footway to join");
+    } else {
+        assert!(walks >= 2, "both outer sidewalks must be present");
+    }
+    for (i,g) in geo.iter().enumerate() {
+        for l in lanes.iter().filter(|l|l.arm==i && l.kind==1) {
+            let x=(l.pos-g.end).truncate().dot(roads::right(g.out));
+            assert!(x < -g.left_w || x > g.right_w, "walk inside roadway {l:?}");
+        }
     }
     let expected = match case {
         "ebec1c" => vec![(189, 9), (279, 9), (279, 189)],
@@ -252,3 +264,59 @@ fn cs1_42c957() {
     );
 }
 
+pub(super) fn active() -> bool {
+    !CASE.get().is_empty()
+}
+#[test]
+fn cs1_walk_straight() {
+    generate(
+        "straight",
+        &[
+            (189., true, TRAM, DOUBLE, "bridge"),
+            (9., false, SINGLE, ONE, "bridge"),
+            (279., true, SINGLE, ONE, "bridge"),
+        ],
+    );
+}
+#[test]
+fn cs1_walk_missing() {
+    generate(
+        "missing",
+        &[
+            (9., false, TRAM, DOUBLE, "bridge"),
+            (189., true, SLOPE, "Tram Track Slope", "portal"),
+        ],
+    );
+}
+#[test]
+fn cs1_walk_median() {
+    generate(
+        "median",
+        &[
+            (9., false, MEDIUM, "Medium Road Tram", ""),
+            (189., true, TRAM, "Tram Track", ""),
+        ],
+    );
+}
+#[test]
+fn cs1_walk_bridge() {
+    generate(
+        "bridge",
+        &[
+            (9., false, SHARED, "Shared Tram Elevated", "bridge"),
+            (189., true, SINGLE, ONE, "bridge"),
+        ],
+    );
+}
+#[test]
+fn cs1_walk_width() {
+    let wide = TRAM.replace("4.25/1.5", "5/4");
+    let narrow = TRAM.replace("4.25/1.5", "4/2");
+    generate(
+        "width",
+        &[
+            (9., false, &wide, "Wide", ""),
+            (189., true, &narrow, "Narrow", ""),
+        ],
+    );
+}
