@@ -24,6 +24,7 @@ pub(crate) const BUS_BAY_SUFFIX: &str = "_busbay";
 pub(crate) const TURN_LEAD: f64 = 1.5;
 
 mod footways;
+mod pavement;
 mod lanes_conn;
 mod routing;
 mod rails;
@@ -706,6 +707,7 @@ struct Corner {
 /// with their material, and the materials' textures.
 #[derive(Default)]
 struct Mesh {
+    paving: Vec<usize>,
     verts: Vec<([f64; 3], [f64; 3], [f64; 2])>,
     tris: Vec<([usize; 3], usize)>,
     textures: Vec<Option<PathBuf>>,
@@ -914,6 +916,14 @@ fn junction_mesh(arms: &[ArmGeo], centre: DVec3, core_tex: Option<PathBuf>, peri
                 // of ground between)
                 let turn = |h: f64, s: f64| if joint { let from = roads::norm_deg(a.out + 180.0); from + signed_turn(from, b.out) * (s / total) } else { h };
                 let (h0, h1) = (turn(h0, s0), turn(h1, s1));
+                // A straight kerb between offset mouths is oblique. Meet both
+                // arm cross sections squarely, including the snapped path ends.
+                let (p0,h0) = if s0 < 1e-6 && prof.walk {
+                    (from + roads::dir(a.out)*PLATE_GRID_M, a.out+180.)
+                } else {(p0,h0)};
+                let (p1,h1) = if total-s1 < 1e-6 && prof.walk {
+                    (to + roads::dir(b.out)*PLATE_GRID_M, b.out)
+                } else {(p1,h1)};
                 let (w0, w1) = (at(s0 / total), at(s1 / total));
                 for i in 0..n.saturating_sub(1) {
                     let (d0, z0, u0, vs0) = w0[i];
@@ -940,8 +950,10 @@ fn junction_mesh(arms: &[ArmGeo], centre: DVec3, core_tex: Option<PathBuf>, peri
                     let nrm = if nrm.length() < 1e-9 { DVec3::Z } else { nrm };
                     let (ua, ub) = ([u0, v(s0, vs0)], [u1, v(s0, vs1)]);
                     let (uc, ud) = ([u0, v(s1, vs0)], [u1, v(s1, vs1)]);
+                    let first = mesh.tris.len();
                     mesh.tri([pa, pb, pc], [ua, ub, uc], nrm, mat);
                     mesh.tri([pb, pd, pc], [ub, ud, uc], nrm, mat);
+                    if prof.walk && (dd > 0.01 || e1-e0>0.01) { mesh.paving.extend(first..mesh.tris.len()); }
                 }
             }
         }
@@ -2337,6 +2349,9 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
     let name = format!("junction_{hash:016x}");
     #[cfg(test)]
     cs1_tests::trace(doc, assets, arms, &geo, &lanes, &plate, &recs, &mesh);
+    let _failures = pavement::check(&name, &mesh, &recs);
+    #[cfg(test)]
+    if cs1_tests::active() {assert_eq!(_failures,0);}
     let model_path = dir.join("model").join(format!("{name}.x"));
     let sco_path = dir.join(format!("{name}.sco"));
     if !(model_path.is_file() && sco_path.is_file()) {
