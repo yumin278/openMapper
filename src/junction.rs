@@ -697,20 +697,27 @@ fn junction_mesh(arms: &[ArmGeo], centre: DVec3, core_tex: Option<PathBuf>, peri
     let far = arms.iter().map(|a| (a.end - centre).truncate().length()).fold(0.0, f64::max) * 2.0 + 1.0;
     let ang = |i: usize| { let d = roads::dir(arms[i].out) * far + (arms[i].end - centre).truncate(); d.y.atan2(d.x) };
     order.sort_by(|a, b| ang(*a).total_cmp(&ang(*b)));
+    let blocks = arms.iter().all(|a| a.blocks);
     let mut outline: Vec<DVec3> = Vec::new();
     for k in 0..order.len() {
         let (i, j) = (order[k], order[(k + 1) % order.len()]);
         let (a, b) = (&arms[i], &arms[j]);
-        let r_pt = a.end.truncate() + roads::right(a.out) * a.right_w;
         let l_pt = a.end.truncate() + roads::right(a.out) * -a.left_w;
-        outline.push(DVec3::new(r_pt.x, r_pt.y, a.end.z));
-        outline.push(DVec3::new(l_pt.x, l_pt.y, a.end.z));
+        if !blocks {
+            let r_pt = a.end.truncate() + roads::right(a.out) * a.right_w;
+            outline.push(DVec3::new(r_pt.x, r_pt.y, a.end.z));
+            outline.push(DVec3::new(l_pt.x, l_pt.y, a.end.z));
+        }
         // the kerb from this arm's left kerb line round to the next arm's right one
         let from = l_pt;
         let to = b.end.truncate() + roads::right(b.out) * b.right_w;
         let segs = kerb_round(from, a.out, to, b.out);
         let total: f64 = segs.iter().map(|s| s.length).sum();
         if total < 0.05 {
+            if blocks {
+                outline.push(rel(from.extend(a.end.z + a.road_z)));
+                if from.distance(to) > 1e-6 { outline.push(rel(to.extend(b.end.z + b.road_z))); }
+            }
             continue;
         }
         // stations along the kerb: (point, heading, distance); every 0.75 m round a curve, a
@@ -733,13 +740,23 @@ fn junction_mesh(arms: &[ArmGeo], centre: DVec3, core_tex: Option<PathBuf>, peri
         if n < 1 {
             continue;
         }
-        for p in st.iter().skip(1).take(n.saturating_sub(1)) {
-            let t = p.2 / total;
-            outline.push(DVec3::new(p.0.x, p.0.y, a.end.z + (b.end.z - a.end.z) * t));
+        // Each block corner owns both mouth vertices. Its inner row is
+        // shared by the kerb (or barrier foot) and the asphalt triangulation.
+        // The segment connecting successive rows closes the arm mouth.
+        let row = outline.len();
+        if blocks {
+            st[0] = (from, a.out + 180., 0.);
+            st[n] = (to, b.out, total);
+            outline.extend(st.iter().map(|&(p,_,s)| {
+                let t = s / total;
+                rel(p.extend((a.end.z + a.road_z) * (1.-t) + (b.end.z + b.road_z)*t))
+            }));
+        } else {
+            for p in st.iter().skip(1).take(n.saturating_sub(1)) {
+                let t = p.2 / total;
+                outline.push(DVec3::new(p.0.x, p.0.y, a.end.z + (b.end.z - a.end.z) * t));
+            }
         }
-        // the corner's kerb and footway: this arm's left side or the next arm's right one,
-        // whichever reaches further out (the narrower one then runs into it, as a footway
-        // meets a verge), swept along the curve (it lies to the right of the way round)
         let reach = |v: &[SideProfile]| v.iter().flat_map(|p| p.points.iter()).map(|q| q.0).fold(0.0, f64::max);
         let (v0, vdir, back) = if reach(&b.right) > reach(&a.left) + 0.5 { (b.v0, b.vdir, true) } else { (a.v0, a.vdir, false) };
         let (from_arm, to_arm) = (&a.left, &b.right);
@@ -774,7 +791,7 @@ fn junction_mesh(arms: &[ArmGeo], centre: DVec3, core_tex: Option<PathBuf>, peri
                     })
                     .collect()
             };
-            for q in st.windows(2) {
+            for (station, q) in st.windows(2).enumerate() {
                 let (p0, h0, s0) = q[0];
                 let (p1, h1, s1) = q[1];
                 // (between two roads the strip's cross-sections are turned from the one's
@@ -782,14 +799,6 @@ fn junction_mesh(arms: &[ArmGeo], centre: DVec3, core_tex: Option<PathBuf>, peri
                 // of ground between)
                 let turn = |h: f64, s: f64| if joint { let from = roads::norm_deg(a.out + 180.0); from + signed_turn(from, b.out) * (s / total) } else { h };
                 let (h0, h1) = (turn(h0, s0), turn(h1, s1));
-                // A straight kerb between offset mouths is oblique. Meet both
-                // arm cross sections squarely, including the snapped path ends.
-                let (p0,h0) = if s0 < 1e-6 && a.blocks && prof.walk {
-                    (from + roads::dir(a.out)*PLATE_GRID_M, a.out+180.)
-                } else {(p0,h0)};
-                let (p1,h1) = if total-s1 < 1e-6 && a.blocks && prof.walk {
-                    (to + roads::dir(b.out)*PLATE_GRID_M, b.out)
-                } else {(p1,h1)};
                 let (w0, w1) = (at(s0 / total), at(s1 / total));
                 for i in 0..n.saturating_sub(1) {
                     let (d0, z0, u0, vs0) = w0[i];
@@ -799,17 +808,23 @@ fn junction_mesh(arms: &[ArmGeo], centre: DVec3, core_tex: Option<PathBuf>, peri
                     // the face's normal in the cross-section: up for a flat part, towards the road
                     // for the face of a kerb
                     let (dd, dz) = (d1 - d0, z1 - z0);
-                    let base = |p: DVec2, h: f64, s: f64, d: f64, z: f64| {
+                    let base = |index: usize, p: DVec2, h: f64, s: f64, d: f64, z: f64| {
+                        if blocks {
+                            let foot = outline[row + index];
+                            let height = z - a.road_z;
+                            if d.abs()<1e-6 && height.abs()<1e-6 {return foot}
+                            return foot + (roads::right(h) * d).extend(height);
+                        }
                         let xy = p + roads::right(h) * d;
                         let zz = a.end.z + (b.end.z - a.end.z) * (s / total) + z;
                         rel(DVec3::new(xy.x, xy.y, zz))
                     };
                     // (the texture runs on from the arm it is taken from)
                     let v = |s: f64, vs: f64| if back { v0 - vdir * vs * (total - s) } else { v0 + vdir * vs * s };
-                    let pa = base(p0, h0, s0, d0, z0);
-                    let pb = base(p0, h0, s0, d1, z1);
-                    let pc = base(p1, h1, s1, e0, y0);
-                    let pd = base(p1, h1, s1, e1, y1);
+                    let pa = base(station, p0, h0, s0, d0, z0);
+                    let pb = base(station, p0, h0, s0, d1, z1);
+                    let pc = base(station+1, p1, h1, s1, e0, y0);
+                    let pd = base(station+1, p1, h1, s1, e1, y1);
                     let r = roads::right((h0 + h1) * 0.5 + if (h1 - h0).abs() > 180.0 { 180.0 } else { 0.0 });
                     // (in the cross-section, the left of the way outward: up, or towards the road)
                     let nrm = DVec3::new(-r.x * dz, -r.y * dz, dd);
@@ -832,10 +847,12 @@ fn junction_mesh(arms: &[ArmGeo], centre: DVec3, core_tex: Option<PathBuf>, peri
     // the roadway: a fan round the centre, its texture laid flat on the map
     // (at the height the roads' surface lies, not the line they are laid along)
     let road_z = arms.iter().map(|a| a.road_z).sum::<f64>() / arms.len().max(1) as f64;
-    let mid = DVec3::new(0.0, 0.0, outline.iter().map(|p| p.z - centre.z).sum::<f64>() / outline.len().max(1) as f64 + road_z);
+    let mid = if blocks {
+        DVec3::Z * (outline.iter().map(|p| p.z).sum::<f64>() / outline.len().max(1) as f64)
+    } else { DVec3::new(0.0, 0.0, outline.iter().map(|p| p.z - centre.z).sum::<f64>() / outline.len().max(1) as f64 + road_z) };
     let (fwd, side) = (roads::dir(along), roads::right(along));
     let uv = |p: DVec3| [(p.x * side.x + p.y * side.y) / period, -(p.x * fwd.x + p.y * fwd.y) / period];
-    let ring: Vec<DVec3> = outline.iter().map(|p| rel(*p) + DVec3::Z * road_z).collect();
+    let ring: Vec<DVec3> = if blocks { outline } else { outline.iter().map(|p| rel(*p) + DVec3::Z * road_z).collect() };
     for [p0, p1, p2] in roadway_tris(&ring, mid) {
         mesh.tri([p0, p1, p2], [uv(p0), uv(p1), uv(p2)], DVec3::Z, core);
         mesh.roadway.push([p0, p1, p2]);
@@ -1994,7 +2011,18 @@ fn plate_frame(geo: &[ArmGeo], files: &[String], lanes: &[LaneEnd], centre: DVec
         .iter()
         .enumerate()
         .flat_map(|(n, i)| lanes.iter().filter(move |l| l.arm == *i).map(move |l| (n, l)))
-        .map(|(n, l)| LaneEnd { arm: n, pos: frame(l.pos), flow: heading(l.flow), ..*l })
+        .map(|(n, l)| {
+            let mut pos = frame(l.pos);
+            let g = &geo[l.arm];
+            if g.blocks && l.kind == 1 {
+                // Snap the mouth once. Independently rounding a walk endpoint
+                // can place it outside the last triangle on an oblique arm.
+                let mouth = frame(g.end);
+                let lateral = (l.pos - g.end).truncate().dot(roads::right(g.out));
+                pos = (mouth.truncate() + roads::right(heading(g.out)) * lateral).extend(pos.z);
+            }
+            LaneEnd { arm: n, pos, flow: heading(l.flow), ..*l }
+        })
         .collect();
     PlateFrame { order, turn, arms, lanes }
 }
@@ -2216,6 +2244,8 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
     let name = format!("junction_{hash:016x}");
     #[cfg(test)]
     cs1_tests::trace(doc, assets, arms, &geo, &lanes, &plate, &recs, &mesh);
+    #[cfg(test)]
+    cs1_tests::record(&name, centre, &plate, &files, assets);
     let _failures = pavement::check(&name, &mesh, &recs);
     #[cfg(test)]
     if cs1_tests::active() {assert_eq!(_failures,0);}
