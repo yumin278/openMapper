@@ -1932,6 +1932,7 @@ pub fn smooth_joints(net: &mut Network) {
 /// they run.
 #[derive(Clone, Debug, Default)]
 pub struct Heights {
+    pub(crate) from_cs1_ele: bool,
     /// (point, height, way, place along the way's points)
     pts: Vec<(DVec2, f64, usize, usize)>,
     /// Each way's points, by index into `pts`.
@@ -1958,7 +1959,8 @@ impl Heights {
             if let Some(p) = nodes.last() { points.push(p.to_array()); }
             lines.push((w.id,points));
         }
-        let h = Self::of_ways(&lines);
+        let mut h = Self::of_ways(&lines);
+        h.from_cs1_ele = true;
         (!h.is_empty()).then(||std::sync::Arc::new(h))
     }
 

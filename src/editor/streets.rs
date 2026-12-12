@@ -600,6 +600,9 @@ impl Editor {
                 let pieces = roads::split(&run, if leaves { 15.0 } else { 50.0 });
                 let (q0, q1) = (pieces[0].start, pieces.last().unwrap().end());
                 let (z0, z1) = (doc.ground(q0), doc.ground(q1));
+                // Only OSM CS1 profiles are authoritative. MCP designs retain the grade limits.
+                let exact = net.cs1_sections.contains_key(&si) && design.is_some_and(|h| h.from_cs1_ele)
+                    && elevations.iter().all(Option::is_some);
                 let given = leaves.then(|| {
                     let mut at: Vec<(DVec2, f64)> = pieces.iter().map(|g| (g.start, g.heading)).collect();
                     at.push((q1, pieces.last().unwrap().end_heading()));
@@ -612,6 +615,7 @@ impl Editor {
                     // two nodes too far apart in height for that, straight from the one to the other)
                     let total = *s.last().unwrap();
                     for i in 0..z.len() {
+                        if exact { break; }
                         let (mut lo, mut hi) = (f64::MIN, f64::MAX);
                         if let Some(a) = nz0 {
                             lo = lo.max(a - 0.06 * s[i]);
@@ -632,7 +636,7 @@ impl Editor {
                     (0..n).map(|i| {
                         let (a, b) = (i.saturating_sub(1), (i + 1).min(n - 1));
                         let g = if b > a { (z[b] - z[a]) / (s[b] - s[a]).max(0.1) * 100.0 } else { 0.0 };
-                        (z[i], g.clamp(-8.0, 8.0))
+                        (z[i], if exact { g } else { g.clamp(-8.0, 8.0) })
                     }).collect::<Vec<(f64, f64)>>()
                 });
                 let start = Anchor { pos: DVec3::new(q0.x, q0.y, z0), heading: pieces[0].heading, ..Default::default() };
@@ -1062,11 +1066,13 @@ mod generated_road_tests {
             ("Two Lane Highway Slope","portal",-10.,0.),
             ("Two Lane Highway Slope","portal",0.,-10.),
             ("Basic Road","",0.,0.),("Basic Road","",0.,0.),
+            ("Shared Tram Tunnel","tunnel",51.,42.),
         ].into_iter().enumerate() {
+            let lat = if i == 6 { 0.00054262 } else { 0.0018 };
             let ele=|z:f64| if i==5 {String::new()} else {format!(r#"<tag k="ele" v="{z}"/>"#)};
             let xml=format!(r#"<osm version="0.6">
                 <node id="1" lat="0" lon="0">{}</node>
-                <node id="2" lat="0.0018" lon="0">{}</node>
+                <node id="2" lat="{lat}" lon="0">{}</node>
                 <way id="10"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/>
                 <tag k="cs1:lanes" v="Vehicle/Car/B/-1.5/3;Vehicle/Car/F/1.5/3"/>
                 <tag k="cs1:type" v="{name}"/><tag k="cs1:structure" v="{structure}"/></way></osm>"#,ele(a),ele(b));
@@ -1097,9 +1103,17 @@ mod generated_road_tests {
             let profile:Vec<_>=doc.tiles.values().flat_map(|t|&t.tile.splines).filter(|s|!s.deleted)
                 .map(|s|(s.pos,s.length,s.delta_h.unwrap_or_default())).collect();
             for (pos,len,dh) in &profile {
-                let expected=|y:f64| a+(b-a)*(y-40.)/(ev.world((0.0018,0.)).y-40.);
+                let expected=|y:f64| a+(b-a)*(y-40.)/(ev.world((lat,0.)).y-40.);
                 assert!((pos[2]-expected(pos[1])).abs()<0.05,"{profile:?}");
                 assert!((pos[2]+dh-expected(pos[1]+len)).abs()<0.05,"{profile:?}");
+            }
+            if i == 6 {
+                assert!(profile.iter().any(|(p,_,dh)| (p[2]+dh-42.).abs()<0.05));
+                for s in doc.tiles.values().flat_map(|t| &t.tile.splines).filter(|s| !s.deleted) {
+                    let grade = s.delta_h.unwrap() * 100. / s.length;
+                    assert!((grade + 15.).abs() < 0.1, "grade={grade} {profile:?}");
+                    assert!((s.grad_start-grade).abs()<0.01 && (s.grad_end-grade).abs()<0.01);
+                }
             }
             if i==4 { baseline=Some(profile.clone()); }
             if i==5 { assert_eq!(baseline.as_ref(),Some(&profile)); }
