@@ -71,7 +71,7 @@ fn an_offset_junctions_roadway_covers_it_once() {
 /// own along a corner, not the kerb face into the footway. Parts already in step stay so.
 #[test]
 fn a_corner_grows_each_part_of_the_footway_into_its_own() {
-    let part = |pts: &[(f64, f64)]| SideProfile { texture: None, points: pts.iter().map(|(d, z)| (*d, *z, 0.0, 0.0)).collect() };
+    let part = |pts: &[(f64, f64)]| SideProfile { walk:true, wall:false, texture: None, points: pts.iter().map(|(d, z)| (*d, *z, 0.0, 0.0)).collect() };
     let kerb = part(&[(0.0, 0.1), (0.0, 0.25)]);
     let walk = part(&[(0.0, 0.25), (4.0, 0.25)]);
     let from = vec![part(&[(0.0, 0.1), (0.0, 0.25)]), part(&[(0.0, 0.25), (4.0, 0.25)])];
@@ -284,7 +284,7 @@ fn painted_road(dir: &Path, painted: bool, one_way: bool) -> SplineModel {
     m
 }
 
-fn test_dir(name: &str) -> PathBuf {
+pub(super) fn test_dir(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("om-junction-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
@@ -582,12 +582,13 @@ fn a_junction_object_carries_its_roads_markings() {
 #[test]
 fn a_junction_mesh_reads_back_through_openomsi() {
     let arm = |end: DVec3, out: f64| ArmGeo {
+        deck:None,
         end,
         out,
         right_w: 3.5,
         left_w: 3.5,
-        right: vec![SideProfile { texture: None, points: vec![(0.0, 0.0, 0.0, 0.2), (0.0, 0.15, 0.1, 0.2), (2.0, 0.15, 0.5, 0.2)] }],
-        left: vec![SideProfile { texture: None, points: vec![(0.0, 0.0, 0.0, 0.2), (0.0, 0.15, 0.1, 0.2), (2.0, 0.15, 0.5, 0.2)] }],
+        right: vec![SideProfile { walk:true, wall:false, texture: None, points: vec![(0.0, 0.0, 0.0, 0.2), (0.0, 0.15, 0.1, 0.2), (2.0, 0.15, 0.5, 0.2)] }],
+        left: vec![SideProfile { walk:true, wall:false, texture: None, points: vec![(0.0, 0.0, 0.0, 0.2), (0.0, 0.15, 0.1, 0.2), (2.0, 0.15, 0.5, 0.2)] }],
         v0: 0.0,
         vdir: 1.0,
         road_tex: None,

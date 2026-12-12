@@ -1,0 +1,254 @@
+use super::*;
+use crate::editor::{Editor, StreetTypes};
+use crate::mapgen::{Evidence, osm};
+use crate::street_model::cs1::tests::TRAM;
+
+const SINGLE: &str = "Pedestrian/None/2/-3.25/1.5;Vehicle/Tram/F/0/3;Pedestrian/None/2/3.25/1.5";
+const SHARED: &str = "Pedestrian/None/2/-7/2;Vehicle/Car/B/-4.2/2.8;Vehicle/Car, Tram/B/-1.4/2.8;Vehicle/Car, Tram/F/1.4/2.8;Vehicle/Car/F/4.2/2.8;Pedestrian/None/2/7/2";
+const SLOPE: &str =
+    "None/None/2/-4.25/1.5;Vehicle/Tram/B/-1.5/3;Vehicle/Tram/F/1.5/3;None/None/2/4.25/1.5";
+
+thread_local! {
+    static TRACED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static CASE: std::cell::Cell<&'static str> = const { std::cell::Cell::new("") };
+}
+
+pub(super) fn trace(
+    doc: &Document,
+    assets: &mut Assets,
+    arms: &[Arm],
+    geo: &[ArmGeo],
+    lanes: &[LaneEnd],
+    plate: &PlateFrame,
+    paths: &[PathRec],
+    mesh: &Mesh,
+) {
+    let case = CASE.get();
+    if case.is_empty() {
+        return;
+    }
+    TRACED.set(true);
+    println!("case {case}");
+    for (i, a) in arms.iter().enumerate() {
+        let s = doc.spline(a.key, a.id).unwrap();
+        let model = assets.spline(&s.file).unwrap();
+        let g = &geo[i];
+        println!(
+            "arm {i} {} end={} mirror={} out={} in={} half={} road=[{},{}] sides={}/{}",
+            s.file,
+            a.at_end,
+            s.mirror,
+            g.out,
+            roads::norm_deg(g.out + 180.),
+            model.half_width,
+            -g.left_w,
+            g.right_w,
+            g.left.len(),
+            g.right.len()
+        );
+        let spec =
+            crate::road_maker::bus_rules::road_spec_for(doc, &s.file, doc.content_root.as_deref())
+                .unwrap()
+                .1;
+        println!("{:?}", spec.strips);
+        for (j, p) in model.def.paths.iter().enumerate() {
+            println!(
+                "sli {j} kind={} dir={} x={}",
+                p.kind, p.direction, p.start[0]
+            );
+        }
+    }
+    for l in lanes {
+        println!("{l:?}");
+    }
+    let bearing = |l: &LaneEnd| (geo[l.arm].out.round() as i32).rem_euclid(360);
+    let mut pairs = Vec::new();
+    for (a, b, d) in rails::movements(lanes) {
+        println!("incoming to outgoing track on different arm {a:?} -> {b:?}, dir={d}");
+        pairs.push((bearing(a), bearing(b)));
+    }
+    pairs.sort();
+    let cars = auto_ways(lanes, arms.len(), false);
+    println!("car pairs by class, turn and lane order {cars:?}");
+    for (i, p) in paths.iter().enumerate() {
+        println!(
+            "path {i} kind={} dir={} {:?} -> {:?} radius={} length={} steel={}",
+            p.kind,
+            p.direction,
+            p.seg.start.extend(p.z0),
+            p.seg.end().extend(p.z1),
+            p.seg.radius,
+            p.seg.length,
+            p.kind == 2
+        );
+    }
+    let expected = match case {
+        "ebec1c" => vec![(189, 9), (279, 9), (279, 189)],
+        "b497c6" => vec![(189, 9)],
+        "42c957" => vec![(9, 189), (189, 9)],
+        _ => return,
+    };
+    // Check the final directed graph too. A rejected biarc must not silently
+    // remove a movement after pairing.
+    let mut actual = Vec::new();
+    let rail_ends: Vec<_> = plate.lanes.iter().filter(|l| l.rail.is_some()).collect();
+    for a in rail_ends.iter().filter(|l| l.incoming) {
+        let mut reachable = vec![a.pos.truncate()];
+        let mut cursor = 0;
+        while cursor < reachable.len() {
+            let p = reachable[cursor];
+            cursor += 1;
+            for r in paths.iter().filter(|r| r.kind == 2) {
+                if r.seg.start.distance(p) < 1e-4
+                    && !reachable.iter().any(|q| q.distance(r.seg.end()) < 1e-4)
+                {
+                    reachable.push(r.seg.end());
+                }
+            }
+        }
+        let heading = |l: &LaneEnd| (geo[plate.order[l.arm]].out.round() as i32).rem_euclid(360);
+        for b in rail_ends.iter().filter(|l| !l.incoming) {
+            if reachable
+                .iter()
+                .any(|q| q.distance(b.pos.truncate()) < 1e-4)
+            {
+                actual.push((heading(a), heading(b)));
+            }
+        }
+    }
+    actual.sort();
+    println!("rail pairs {pairs:?} emitted graph {actual:?} expected {expected:?}");
+    assert_eq!(pairs, expected);
+    assert_eq!(actual, expected);
+    assert!(cars.is_empty() && paths.iter().all(|p| p.kind != 0));
+    for (a, b, _) in rails::movements(lanes) {
+        for l in [a, b] {
+            let off = (l.pos - geo[l.arm].end)
+                .truncate()
+                .dot(roads::right(geo[l.arm].out));
+            if case == "b497c6" && bearing(l) == 9 {
+                assert!((off - 1.4).abs() < 0.01);
+            }
+            if case == "42c957" {
+                assert!((off - if l.incoming { -1.5 } else { 1.5 }).abs() < 0.01);
+            }
+        }
+    }
+    assert!(paths.iter().any(|p| p.kind == 2));
+    for p in paths.iter().filter(|p| p.kind == 2) {
+        for d in [0., p.seg.length] {
+            let centre = p.seg.point(d);
+            for x in [-0.779, 0.779] {
+                let head = (centre + roads::right(p.seg.heading_at(d)) * x)
+                    .extend(if d == 0. { p.z0 } else { p.z1 } + 0.01);
+                assert!(
+                    mesh.verts
+                        .iter()
+                        .any(|v| DVec3::from_array(v.0).distance(head) < 1e-4),
+                    "missing rail head at {head:?}"
+                );
+            }
+        }
+    }
+}
+
+fn generate(case: &'static str, arms: &[(f64, bool, &str, &str, &str)]) {
+    let root = tests::test_dir(case);
+    let tex = root.join("road.png");
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([80, 80, 80, 255]))
+        .save(&tex)
+        .unwrap();
+    let mut xml = String::from(
+        r#"<osm version="0.6"><node id="1" lat="0" lon="0"><tag k="ele" v="69"/></node>"#,
+    );
+    let mut ways = String::new();
+    for (i, &(out, end, lanes, name, structure)) in arms.iter().enumerate() {
+        let p = roads::dir(out) * 0.0009;
+        let id = i + 2;
+        let (a, b) = if end { (id, 1) } else { (1, id) };
+        let tag = if lanes.contains("Car") {
+            r#"<tag k="highway" v="residential"/>"#
+        } else {
+            r#"<tag k="railway" v="tram"/>"#
+        };
+        write!(
+            xml,
+            r#"<node id="{id}" lat="{}" lon="{}"><tag k="ele" v="69"/></node>"#,
+            p.y, p.x
+        )
+        .unwrap();
+        write!(ways,r#"<way id="{id}"><nd ref="{a}"/><nd ref="{b}"/>{tag}<tag k="cs1:lanes" v="{lanes}"/><tag k="cs1:type" v="{name}"/><tag k="cs1:structure" v="{structure}"/></way>"#).unwrap();
+    }
+    xml.push_str(&ways);
+    xml.push_str("</osm>");
+    println!("{case} {xml}");
+    let ev = Evidence {
+        osm: osm::parse_xml(&xml).unwrap(),
+        georef: crate::geo::Georef::Local {
+            at: DVec2::splat(150.),
+            lat: 0.,
+            lon: 0.,
+            rot: 0.,
+        },
+        clip: (DVec2::ZERO, DVec2::splat(300.)),
+        lidar: None,
+    };
+    let plan = crate::mapgen::roads::plan(&ev, &Default::default());
+    let mut ed = Editor::default();
+    let mut doc = crate::selection::tests::flat_map(1);
+    doc.dir = root.join("maps").join(case);
+    doc.content_root = Some(root.clone());
+    ed.doc = Some(doc);
+    ed.content_dir = Some(root.clone());
+    let mut assets = Assets::new(root.join("omsi"), root.clone());
+    let types = StreetTypes {
+        make: Some((tex.clone(), tex)),
+        heights: plan.heights,
+        ..Default::default()
+    };
+    CASE.set(case);
+    let r = ed.build_streets(&mut assets, &plan.net, &types);
+    CASE.set("");
+    assert!(TRACED.replace(false), "{r:?}");
+    assert_eq!(r.plates + r.joined, 1, "{r:?}");
+}
+const DOUBLE: &str = "Tram Track Elevated";
+const ONE: &str = "Oneway Tram Track Elevated";
+#[test]
+fn cs1_ebec1c() {
+    generate(
+        "ebec1c",
+        &[
+            (189., true, TRAM, DOUBLE, "bridge"),
+            (9., false, SINGLE, ONE, "bridge"),
+            (279., true, SINGLE, ONE, "bridge"),
+        ],
+    );
+}
+#[test]
+fn cs1_b497c6() {
+    generate(
+        "b497c6",
+        &[
+            (
+                9.,
+                false,
+                SHARED,
+                "Small 4 Lane Road with Shared Tram Elevated",
+                "bridge",
+            ),
+            (189., true, SINGLE, ONE, "bridge"),
+        ],
+    );
+}
+#[test]
+fn cs1_42c957() {
+    generate(
+        "42c957",
+        &[
+            (9., false, TRAM, DOUBLE, "bridge"),
+            (189., true, SLOPE, "Tram Track Slope", "portal"),
+        ],
+    );
+}
+

@@ -510,6 +510,8 @@ fn footpath(points: &[DVec3]) -> Vec<PathRec> {
 /// points in order outward, as (distance past the kerb line, height, u, v scale).
 #[derive(Clone)]
 struct SideProfile {
+    walk: bool,
+    wall: bool,
     texture: Option<PathBuf>,
     points: Vec<(f64, f64, f64, f64)>,
 }
@@ -517,6 +519,7 @@ struct SideProfile {
 /// An arm as the junction's mesh needs it, seen from the junction looking out along it.
 #[derive(Clone)]
 struct ArmGeo {
+    deck: Option<f64>,
     end: DVec3,
     out: f64,
     /// Roadway edges (the kerb lines) to the right and left of the way out (m).
@@ -543,22 +546,39 @@ fn arm_geometry(doc: &Document, assets: &mut Assets, a: &Arm) -> Option<ArmGeo> 
     let at = if a.at_end { s.length } else { 0.0 };
     let end = c.point_at(at);
     let out = roads::norm_deg(if a.at_end { c.heading_at(at) + 180.0 } else { c.heading_at(at) });
-    Some(arm_geo_of(&model, s.mirror, a.at_end, end, out, at + s.tex_offset))
+    let metadata = crate::road_maker::bus_rules::road_spec_for(doc, &s.file, doc.content_root.as_deref());
+    Some(section_geometry(&model, s.mirror, a.at_end, end, out, at + s.tex_offset, metadata.as_ref().map(|(_,s)|s)))
 }
 
 /// An arm's geometry from its road type: the spline's end at the junction (`at_end`: it is
 /// the spline's end, else its start), `out` the heading out along the road, `v_at` how far
 /// along its texture runs there.
 fn arm_geo_of(model: &SplineModel, mirrored: bool, at_end: bool, end: DVec3, out: f64, v_at: f64) -> ArmGeo {
+    section_geometry(model, mirrored, at_end, end, out, v_at, None)
+}
+
+fn section_geometry(model: &SplineModel, mirrored: bool, at_end: bool, end: DVec3, out: f64, v_at: f64, spec: Option<&crate::road_maker::RoadSpec>) -> ArmGeo {
+    use crate::road_maker::Strip;
     let m = if mirrored { -1.0 } else { 1.0 };
     let profs: Vec<(usize, Vec<(f64, f64, f64, f64)>)> = model.def.profiles.iter().filter(|p| p.points.len() >= 2).map(|p| (p.texture, p.points.iter().map(|q| (q.x as f64 * m, q.z as f64, q.u as f64, q.v_scale as f64)).collect())).collect();
     // the roadway: where the spline's street lanes run (its `[path]`s say it: a half of a
     // divided road has its centre line on the median's edge, with grass on one side); else
     // the profiles that reach the centre line; else the whole width
-    let lanes: Vec<(f64, f64)> = model.def.paths.iter().filter(|q| q.kind == 0).map(|q| (q.start[0] as f64 * m, q.width as f64)).collect();
-    // (the height traffic drives at, from the street lanes: a bridge's or a raised road's
-    // type also has profiles far below it, its deck's underside, that are no roadway)
-    let drive_z = (!lanes.is_empty()).then(|| model.def.paths.iter().filter(|q| q.kind == 0).map(|q| q.start[2] as f64).sum::<f64>() / lanes.len() as f64);
+    // Rails are the reference surface on a track-only legacy spline.
+    let kind = if model.def.paths.iter().any(|p|p.kind==0) { 0 } else { 2 };
+    let lanes: Vec<_> = model.def.paths.iter().filter(|q|q.kind==kind)
+        .map(|q|(q.start[0] as f64*m,q.width as f64)).collect();
+    let drive_z = (!lanes.is_empty()).then(|| model.def.paths.iter().filter(|q|q.kind==kind)
+        .map(|q| q.start[2] as f64).sum::<f64>() / lanes.len() as f64);
+    // Use the writer's layout including imported origin and output offset.
+    let bands: Vec<_> = spec.into_iter().flat_map(|s| {
+        s.strips.iter().zip(s.strip_positions()).map(move |(strip,(lo,hi))|{
+            let (a,b)=(s.output_x(lo) as f64*m,s.output_x(hi) as f64*m);
+            (strip,a.min(b),a.max(b))
+        })
+    }).collect();
+    let bounds = bands.iter().filter(|(strip,_,_)|matches!(strip,Strip::Lane{..}))
+        .map(|&(_,a,b)|(a,b)).reduce(|(l,r),(a,b)|(l.min(a),r.max(b)));
     let z_at = |pts: &Vec<(f64, f64, f64, f64)>, x: f64| -> f64 {
         let mut z = pts[0].1;
         for w in pts.windows(2) {
@@ -579,7 +599,7 @@ fn arm_geo_of(model: &SplineModel, mirrored: bool, at_end: bool, end: DVec3, out
     let all_hi = profs.iter().flat_map(|p| p.1.iter()).map(|q| q.0).fold(0.0, f64::max);
     let touches = |pts: &Vec<(f64, f64, f64, f64)>| pts.iter().map(|q| q.0).fold(f64::MAX, f64::min) <= 0.05 && pts.iter().map(|q| q.0).fold(f64::MIN, f64::max) >= -0.05;
     let span = |pts: &Vec<(f64, f64, f64, f64)>| (pts.iter().map(|q| q.0).fold(f64::MAX, f64::min), pts.iter().map(|q| q.0).fold(f64::MIN, f64::max));
-    let (xl, xr) = if !lanes.is_empty() {
+    let (xl, xr) = if let Some(edges) = bounds { edges } else if !lanes.is_empty() {
         let lo = lanes.iter().map(|(x, w)| x - w / 2.0).fold(f64::MAX, f64::min);
         let hi = lanes.iter().map(|(x, w)| x + w / 2.0).fold(f64::MIN, f64::max);
         // (out to the edges of the profiles the lanes run on: the asphalt often reaches
@@ -606,16 +626,34 @@ fn arm_geo_of(model: &SplineModel, mirrored: bool, at_end: bool, end: DVec3, out
         None => profs.iter().filter(|p| inside(&p.1)).find(spans_mid),
     }
     .or_else(|| profs.iter().find(|p| inside(&p.1)));
+    // A bridge edge continues under the roadway to its centre. Trim it at
+    // the kerb, where the underside of the plate takes over.
+    let deck = spec.filter(|s|s.deck.is_some()).and_then(|_|profs.iter()
+        .flat_map(|(_,pts)|pts.iter().map(|p|p.1)).reduce(f64::min));
     let side = |right: bool| -> Vec<SideProfile> {
         profs
             .iter()
-            .filter(|(_, pts)| if right { pts.iter().all(|q| q.0 >= xr - 0.05) } else { pts.iter().all(|q| q.0 <= xl + 0.05) })
+            .filter(|(_, pts)| {
+                let (lo,hi)=span(pts);
+                let outside=if right {lo>=xr-0.05} else {hi<=xl+0.05};
+                let underside=deck.is_some_and(|z|pts.iter().any(|q|(q.1-z).abs()<0.001))
+                    && if right {hi>xr} else {lo<xl};
+                outside || underside
+            })
             .map(|(t, pts)| {
                 let mut points: Vec<(f64, f64, f64, f64)> = pts.iter().map(|q| ((if right { q.0 - xr } else { xl - q.0 }).max(0.0), q.1, q.2, q.3)).collect();
                 if points.first().map(|p| p.0).unwrap_or(0.0) > points.last().map(|p| p.0).unwrap_or(0.0) {
                     points.reverse();
                 }
-                SideProfile { texture: model.materials.get(*t).and_then(|m| m.texture.clone()), points }
+                let (lo,hi)=span(pts);
+                let walk=if bounds.is_some() {
+                    bands.iter().any(|(strip,l,r)|matches!(strip,Strip::Footway{..}) &&
+                        lo>=l-0.001 && hi<=r+0.001 && hi-lo>0.01)
+                } else { driven(pts) };
+                let wall = bands.iter().any(|(strip,l,r)|matches!(strip,Strip::Barrier{..}) &&
+                    lo>=l-0.001 && hi<=r+0.001) || spec.is_some_and(|s|s.tunnel.is_some()) &&
+                    bands.iter().all(|(_,l,r)| if right {lo>=r-0.001} else {hi<=l+0.001});
+                SideProfile { walk, wall, texture: model.materials.get(*t).and_then(|m| m.texture.clone()), points }
             })
             .collect()
     };
@@ -654,7 +692,7 @@ fn arm_geo_of(model: &SplineModel, mirrored: bool, at_end: bool, end: DVec3, out
             z
         })
         .unwrap_or(0.0);
-    ArmGeo { end, out, right_w, left_w, right, left, v0, vdir, road_tex, road_z }
+    ArmGeo { deck, end, out, right_w, left_w, right, left, v0, vdir, road_tex, road_z }
 }
 
 /// The kerb from one arm's left edge to the next arm's right edge.
@@ -840,20 +878,21 @@ fn junction_mesh(arms: &[ArmGeo], centre: DVec3, core_tex: Option<PathBuf>, peri
         // whichever reaches further out (the narrower one then runs into it, as a footway
         // meets a verge), swept along the curve (it lies to the right of the way round)
         let reach = |v: &[SideProfile]| v.iter().flat_map(|p| p.points.iter()).map(|q| q.0).fold(0.0, f64::max);
-        let (sides, v0, vdir, back) = if reach(&b.right) > reach(&a.left) + 0.5 { (&b.right, b.v0, b.vdir, true) } else { (&a.left, a.v0, a.vdir, false) };
-        // (the strip as it is at the arm it starts from and at the one it ends at: between two
-        // roads of different width it grows from the one's footway to the other's)
+        let (v0, vdir, back) = if reach(&b.right) > reach(&a.left) + 0.5 { (b.v0, b.vdir, true) } else { (a.v0, a.vdir, false) };
         let (from_arm, to_arm) = (&a.left, &b.right);
-        // (every corner grows from the one arm's footway to the other's, so each meets its road
-        // at the road's own width: taken whole from the wider one, a narrower road's footway
-        // would end in a step at its mouth)
-        let blend = !from_arm.is_empty() && from_arm.len() == to_arm.len();
-        let joint = arms.len() == 2 && blend;
-        let strips: Vec<(&SideProfile, &Vec<(f64, f64, f64, f64)>, Vec<(f64, f64, f64, f64)>)> = if blend {
-            matched_parts(from_arm, to_arm).into_iter().map(|(f, t, pts)| (if back { t } else { f }, &f.points, pts)).collect()
-        } else {
-            sides.iter().map(|p| (p, &p.points, p.points.clone())).collect()
-        };
+        let joint = arms.len() == 2 && (!from_arm.is_empty() || !to_arm.is_empty());
+        let matched = matched_parts(from_arm, to_arm);
+        let mut strips: Vec<_> = matched.iter().map(|(f,t,pts)|
+            (if back {*t} else {*f}, f.points.clone(), pts.clone())).collect();
+        // A missing part tapers to the opposite outer edge, never beyond it.
+        for (from, parts, other) in [(true,from_arm,to_arm),(false,to_arm,from_arm)] {
+            for p in parts {
+                if matched.iter().any(|(f,t,_)|std::ptr::eq(p,if from {*f}else{*t})) {continue}
+                let edge = if p.walk || !p.wall {0.} else {reach(other)};
+                let tip=vec![(edge, if from {b.road_z}else{a.road_z},0.,0.)];
+                strips.push(if from {(p,p.points.clone(),tip)} else {(p,tip,p.points.clone())});
+            }
+        }
         for (prof, p_from, p_to) in strips {
             let p_to = &p_to;
             let mat = mesh.material(prof.texture.clone());
@@ -922,6 +961,10 @@ fn junction_mesh(arms: &[ArmGeo], centre: DVec3, core_tex: Option<PathBuf>, peri
     for [p0, p1, p2] in roadway_tris(&ring, mid) {
         mesh.tri([p0, p1, p2], [uv(p0), uv(p1), uv(p2)], DVec3::Z, core);
         mesh.roadway.push([p0, p1, p2]);
+        if let Some(z)=arms.first().and_then(|a|a.deck).filter(|_|arms.iter().all(|g|g.deck.is_some())) {
+            let bottom=[p0,p1,p2].map(|p|p+DVec3::Z*(z-road_z));
+            mesh.tri(bottom,bottom.map(uv),-DVec3::Z,core);
+        }
     }
     mesh
 }
@@ -991,6 +1034,7 @@ fn matched_parts<'a>(from: &'a [SideProfile], to: &'a [SideProfile]) -> Vec<Matc
         // (the part in the same place first, as it was: the others only where it fits worse)
         let mut best: Option<(f64, usize, bool)> = None;
         for (j, t) in to.iter().enumerate().filter(|(j, t)| !used[*j] && !t.points.is_empty()) {
+            if f.walk != t.walk || f.wall != t.wall {continue}
             for rev in [false, true] {
                 let cost = far(&f.points, &t.points, rev) + if j == i && !rev { -1e-6 } else { 0.0 };
                 if best.is_none_or(|b| cost < b.0) {
@@ -2291,6 +2335,8 @@ pub fn make_with(doc: &mut Document, assets: &mut Assets, content: &Path, asphal
         h.finish()
     };
     let name = format!("junction_{hash:016x}");
+    #[cfg(test)]
+    cs1_tests::trace(doc, assets, arms, &geo, &lanes, &plate, &recs, &mesh);
     let model_path = dir.join("model").join(format!("{name}.x"));
     let sco_path = dir.join(format!("{name}.sco"));
     if !(model_path.is_file() && sco_path.is_file()) {
@@ -2629,3 +2675,6 @@ pub fn asphalt_texture(omsi: &Path) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod cs1_tests;
