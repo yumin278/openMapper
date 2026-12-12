@@ -49,9 +49,19 @@ fn chain_length(doc: &Document, k: TileKey, id: i64, from_end: bool) -> f64 {
     total
 }
 
+/// Elevation source for CS1 surface streets only. Structures keep their design.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Cs1Height {
+    #[default]
+    Original,
+    Terrain,
+    Fixed(f64),
+}
+
 /// The spline types a street model is built with.
 #[derive(Clone, Debug, Default)]
 pub struct StreetTypes {
+    pub cs1_height: Cs1Height,
     /// By class (0 main, 1 street, 2 service): two-way type and one-way type.
     pub road: [(String, String); 3],
     pub path: String,
@@ -575,11 +585,15 @@ impl Editor {
         // (one height for each node, for every street meeting there: from the design where it
         // takes a road there off the ground, else the ground. Each street is then laid from its
         // node's height, coming to its own profile no steeper than 6 %)
+        let height_for = |si: usize| match net.cs1_sections.get(&si) {
+            Some(section) if section.structure.is_empty() => types.cs1_height,
+            _ => Cs1Height::Original,
+        };
         let mut node_z: std::collections::HashMap<usize, f64> = Default::default();
         if let (Some(d), Some(doc)) = (types.heights.as_ref().filter(|h| !h.is_empty()), self.doc.as_ref()) {
             let mut acc: std::collections::HashMap<usize, (f64, usize)> = Default::default();
             for (si, st) in net.streets.iter().enumerate() {
-                if typ[si].is_none() || st.axis.len() < 2 {
+                if typ[si].is_none() || st.axis.len() < 2 || height_for(si) != Cs1Height::Original {
                     continue;
                 }
                 for (k, at_end) in [(0usize, false), (1usize, true)] {
@@ -671,7 +685,8 @@ impl Editor {
                 let Some(doc) = self.doc.as_ref() else { break };
                 // (where the design takes the road off the ground, it is laid at the designed
                 // heights in pieces of 15 m, which follow its vertical curves)
-                let design = types.heights.as_ref().filter(|h| !h.is_empty());
+                let source = height_for(si);
+                let design = types.heights.as_ref().filter(|h| source == Cs1Height::Original && !h.is_empty());
                 let off = |p: DVec2, h: f64| design.and_then(|d| d.at_on(p, h, &s.ways)).filter(|z| (z - doc.ground(p)).abs() > 0.05);
                 let (r0, r1) = (run[0].start, run.last().unwrap().end());
                 let end_z = |at_end: bool, q: DVec2| -> Option<f64> {
@@ -691,13 +706,13 @@ impl Editor {
                     }
                 }
                 let leaves = design.is_some() && (nz0.is_some() || nz1.is_some() || run.iter().any(|g| (0..=4).any(|k| { let d = g.length * k as f64 / 4.0; off(g.point(d), g.heading_at(d)).is_some() })));
-                let pieces = roads::split(&run, if leaves { 15.0 } else { 50.0 });
+                let pieces = roads::split(&run, if leaves || source != Cs1Height::Original { 15.0 } else { 50.0 });
                 let (q0, q1) = (pieces[0].start, pieces.last().unwrap().end());
                 let (z0, z1) = (doc.ground(q0), doc.ground(q1));
                 // Only OSM CS1 profiles are authoritative. MCP designs retain the grade limits.
                 let exact = net.cs1_sections.contains_key(&si) && design.is_some_and(|h| h.from_cs1_ele)
                     && elevations.iter().all(Option::is_some);
-                let given = leaves.then(|| {
+                let original = || leaves.then(|| {
                     let mut at: Vec<(DVec2, f64)> = pieces.iter().map(|g| (g.start, g.heading)).collect();
                     at.push((q1, pieces.last().unwrap().end_heading()));
                     let mut z: Vec<f64> = at.iter().map(|(p, h)| off(*p, *h).unwrap_or_else(|| doc.ground(*p))).collect();
@@ -733,6 +748,11 @@ impl Editor {
                         (z[i], if exact { g } else { g.clamp(-8.0, 8.0) })
                     }).collect::<Vec<(f64, f64)>>()
                 });
+                let given = match source {
+                    Cs1Height::Fixed(z) => Some(vec![(z, 0.0); pieces.len() + 1]),
+                    Cs1Height::Terrain => Some(road_profile(&pieces, z0, z1, &mut |p| doc.ground(p), true)),
+                    Cs1Height::Original => original(),
+                };
                 let start = Anchor { pos: DVec3::new(q0.x, q0.y, z0), heading: pieces[0].heading, ..Default::default() };
                 // Keep off() and node_z on the same terrain, even for CS1 streets without a profile.
                 let cs1 = net.cs1_sections.contains_key(&si);
@@ -1090,7 +1110,9 @@ impl Editor {
                 }
             }
         }
-        if self.follow_ground {
+        // The user's terrain is the input in Terrain mode. Neither the road
+        // footprint nor a junction plane should overwrite it after fitting.
+        if self.follow_ground && types.cs1_height != Cs1Height::Terrain {
             terrain.apply(self, net, &typ);
         }
         // hardstanding: an apron where a street ends with nothing there (a yard drive ends on a
@@ -1186,6 +1208,56 @@ mod generated_road_tests {
             assert_eq!(report.plates, 1, "{structure} {report:?}");
             let ground = ed.doc.as_ref().unwrap().ground(centre);
             assert_eq!((ground - 0.88).abs() < 0.001, structure.is_empty(), "{structure} ground={ground}");
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cs1_height_override_keeps_hand_levelled_ground_and_structure_profiles() {
+        use crate::street_model::{Heights, RawWay, network};
+        let root = std::env::temp_dir().join(format!("openmapper-cs1-height-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let tex = root.join("road.png");
+        image::RgbaImage::from_pixel(8, 8, image::Rgba([80, 80, 80, 255])).save(&tex).unwrap();
+        for (i, (cs1_height, structure)) in [
+            (Cs1Height::Terrain, ""), (Cs1Height::Fixed(7.25), ""),
+            (Cs1Height::Terrain, "bridge"), (Cs1Height::Fixed(7.25), "tunnel"),
+            (Cs1Height::Terrain, "portal"),
+        ].into_iter().enumerate() {
+            let ways = [RawWay {
+                id: 1, nodes: vec![1, 2],
+                pts: vec![DVec2::new(80., 40.), DVec2::new(80., 240.)],
+                tags: [
+                    ("highway".into(), "residential".into()),
+                    ("cs1:type".into(), "Basic Road".into()),
+                    ("cs1:lanes".into(), "Vehicle/Car/B/-1.5/3;Vehicle/Car/F/1.5/3".into()),
+                    ("cs1:structure".into(), structure.into()),
+                ].into_iter().collect(),
+            }];
+            let net = network(&ways);
+            let heights = Heights::cs1(&ways, &[(1, 5.), (2, 9.)].into_iter().collect());
+            let types = StreetTypes { cs1_height, heights, make: Some((tex.clone(), tex.clone())), ..Default::default() };
+            let mut doc = crate::selection::tests::flat_map(1);
+            doc.dir = root.join("maps").join(format!("Height{i}"));
+            doc.tiles.get_mut(&(0, 0)).unwrap().terrain.heights.fill(8.85);
+            let mut ed = Editor::default();
+            ed.doc = Some(doc);
+            ed.content_dir = Some(root.clone());
+            let mut assets = Assets::new(root.join("omsi"), root.clone());
+            let report = ed.build_streets(&mut assets, &net, &types);
+            assert!(report.pieces > 0, "{report:?}");
+            let tile = &ed.doc.as_ref().unwrap().tiles[&(0, 0)];
+            for sp in tile.tile.splines.iter().filter(|sp| !sp.deleted) {
+                let curve = omsi_geometry::SplineCurve::from_map(sp, DVec2::ZERO);
+                for p in [curve.point_at(0.), curve.end_point()] {
+                    let expected = if !structure.is_empty() { 5. + (p.y - 40.) * 0.02 }
+                        else if let Cs1Height::Fixed(z) = cs1_height { z } else { 8.85 };
+                    assert!((p.z - expected).abs() < 0.001, "{i} {p:?}");
+                }
+            }
+            if cs1_height == Cs1Height::Terrain || !structure.is_empty() {
+                assert!(tile.terrain.heights.iter().all(|&z| z == 8.85));
+            }
         }
         std::fs::remove_dir_all(root).unwrap();
     }
