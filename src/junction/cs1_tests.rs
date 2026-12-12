@@ -33,6 +33,9 @@ pub(super) fn trace(
         let s = doc.spline(a.key, a.id).unwrap();
         let model = assets.spline(&s.file).unwrap();
         let g = &geo[i];
+        if case == "terrain" {
+            assert!((g.end.z - 29.).abs() < 0.01);
+        }
         assert!(g.blocks, "unexpected fallback {}", s.file);
         assert!(
             g.road_tex.is_some(),
@@ -274,6 +277,9 @@ fn generate(case: &'static str, arms: &[(f64, bool, &str, &str, &str)]) {
     xml.push_str(&ways);
     xml.push_str("</osm>");
     println!("{case} {xml}");
+    if case == "terrain" {
+        xml = xml.replace(r#"v="69""#, r#"v="29""#);
+    }
     let ev = Evidence {
         osm: osm::parse_xml(&xml).unwrap(),
         georef: crate::geo::Georef::Local {
@@ -288,6 +294,10 @@ fn generate(case: &'static str, arms: &[(f64, bool, &str, &str, &str)]) {
     let plan = crate::mapgen::roads::plan(&ev, &Default::default());
     let mut ed = Editor::default();
     let mut doc = crate::selection::tests::flat_map(1);
+    if case == "terrain" {
+        doc.tiles.insert((0, 0), crate::doc::TileDoc::new_flat(20.));
+        ed.follow_ground = true;
+    }
     doc.dir = root.join("maps").join(case);
     doc.content_root = Some(root.clone());
     ed.doc = Some(doc);
@@ -301,6 +311,25 @@ fn generate(case: &'static str, arms: &[(f64, bool, &str, &str, &str)]) {
     CASE.set(case);
     let r = ed.build_streets(&mut assets, &plan.net, &types);
     CASE.set("");
+    if case == "terrain" {
+        let doc = ed.doc.as_ref().unwrap();
+        let mut count = 0;
+        for x in -60..=60 {
+            for y in -60..=60 {
+                if x * x + y * y > 3600 {
+                    continue;
+                }
+                let p = DVec2::splat(150.) + DVec2::new(x as f64, y as f64) * 0.5;
+                assert!(
+                    (doc.ground(p) - 20.).abs() < 1e-5,
+                    "{p:?} height {}",
+                    doc.ground(p)
+                );
+                count += 1;
+            }
+        }
+        println!("terrain bridge z=29 radius=30 samples={count} min=20 max=20 original=20");
+    }
     assert!(TRACED.replace(false), "{r:?}");
     assert_eq!(r.plates + r.joined, 1, "{r:?}");
 }
@@ -437,6 +466,23 @@ fn cs1_mixed_legacy() {
             (0., false, BASIC, "Basic Road", ""),
             (90., false, MONO, "Medium Road Monorail", ""),
             (180., true, WIDE, "Medium Road with Wide Sidewalks", ""),
+        ],
+    );
+}
+
+#[test]
+fn cs1_elevated_two_arm_preserves_terrain() {
+    generate(
+        "terrain",
+        &[
+            (
+                9.,
+                false,
+                SHARED,
+                "Small 4 Lane Road with Shared Tram Elevated",
+                "bridge",
+            ),
+            (189., true, SINGLE, ONE, "bridge"),
         ],
     );
 }
