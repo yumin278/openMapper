@@ -780,6 +780,10 @@ impl RoadSpec {
         }).collect()
     }
 
+    pub(crate) fn structure_faces(&self) -> Vec<structures::Face<'_>> {
+        structures::faces(self, &self.strips, &self.strip_positions())
+    }
+
     pub(crate) fn structure_outline(&self) -> Vec<([f32; 2], [f32; 2])> {
         let positions = strips::positions(&self.strips);
         structures::faces(self, &self.strips, &positions).into_iter()

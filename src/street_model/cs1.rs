@@ -187,7 +187,9 @@ impl Section {
                 self.lanes.iter().find(|t| t.tram() && (t.x-l.x).abs()<0.001)
             } else if l.tram() { Some(l) } else { None };
             let outer_walk = l.walk() && (i < first_road || i > last_road);
-            let raised = l.walk() || l.divider();
+            // Outer None strips on a tram portal are paved shoulders.
+            let shoulder = self.structure == "portal" && self.has_tram() && (i == first_road || i == last_road);
+            let raised = l.walk() || (l.divider() && !shoulder);
             let (lo,hi) = (l.x-l.width/2.0,l.x+l.width/2.0);
             // Interior walkways and divider overlap in CS1; union, never sum their widths.
             if !outer_walk && raised {
