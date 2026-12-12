@@ -72,6 +72,9 @@ pub struct LaneRules {
     pub density: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vehicles: Option<Vehicles>,
+    /// UVG index of the bicycle group; also closes Normal Cars (UVG 0).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bicycle_group: Option<usize>,
 }
 
 impl LaneRules {
@@ -81,8 +84,26 @@ impl LaneRules {
 
     /// This lane's own, and the type's for what it does not set.
     fn over(&self, all: &LaneRules) -> LaneRules {
-        LaneRules { speed: self.speed.or(all.speed), density: self.density.or(all.density), vehicles: self.vehicles.or(all.vehicles) }
+        LaneRules { speed: self.speed.or(all.speed), density: self.density.or(all.density), vehicles: self.vehicles.or(all.vehicles), bicycle_group: self.bicycle_group.or(all.bicycle_group) }
     }
+}
+
+/// The exact Normal Cars zero-density rule used to exclude bicycle paths from trolley wiring.
+pub fn normal_cars_closed(rules: &[MapRule], path: usize) -> bool {
+    rules.iter().any(|r| !r.kill && r.path_index == path as i32 && r.kind == "trafficdensity" && r.extra == 0.0 && r.value == 0.0)
+}
+
+/// Resolve a map's existing zero-default-density bicycle UVG. Index 0 is Normal Cars.
+/// Explicit names are revalidated against the current map, not a stale UI index.
+pub fn bicycle_group(groups: &[(String, i32)], selected: Option<&str>) -> Option<usize> {
+    let eligible = |(i, g): &(usize, &(String, i32))| *i > 0 && g.1 == 0;
+    if let Some(name) = selected {
+        return groups.iter().enumerate().filter(eligible).find(|(_, g)| g.0.eq_ignore_ascii_case(name)).map(|(i, _)| i);
+    }
+    groups.iter().enumerate().filter(eligible).find(|(_, g)| {
+        let name = g.0.to_lowercase();
+        ["bicycle", "byicycle", "fahrrad", "rad"].iter().any(|word| name.contains(word))
+    }).map(|(i, _)| i)
 }
 
 /// A road type's traffic rules: for all its lanes (its paths for cars), and for some lanes by
@@ -122,7 +143,7 @@ impl TypeRules {
     pub fn apply(&self, rules: &mut Vec<MapRule>, paths: &[(i32, i32)]) {
         for (p, r) in self.per_path(paths) {
             let mut put = |kinds: &[&str], with: &[(&str, f64)]| {
-                rules.retain(|q| q.kill || q.path_index != p || !kinds.contains(&q.kind.as_str()));
+                rules.retain(|q| q.kill || q.path_index != p || !kinds.contains(&q.kind.as_str()) || (q.kind == "trafficdensity" && q.extra != 0.0));
                 rules.extend(with.iter().map(|(kind, value)| MapRule { path_index: p, kind: kind.to_string(), value: *value, extra: 0.0, kill: false }));
             };
             if let Some(v) = r.speed {
@@ -135,6 +156,24 @@ impl TypeRules {
                 put(&["trucks", "no_cars", "bus"], v.rules());
             }
         }
+        self.apply_bicycles(rules);
+    }
+
+    /// Two independent UVG-specific density rules, not a blanket no_cars restriction.
+    pub fn apply_bicycles(&self, rules: &mut Vec<MapRule>) {
+        for (&path, lane) in &self.lanes {
+            let Some(group) = lane.bicycle_group.filter(|g| *g > 0) else { continue };
+            for (extra, value) in [(0.0, 0.0), (group as f64, 1.0)] {
+                rules.retain(|r| r.kill || r.path_index != path || r.kind != "trafficdensity" || r.extra != extra);
+                rules.push(MapRule { path_index: path, kind: "trafficdensity".into(), value, extra, kill: false });
+            }
+        }
+    }
+
+    pub fn set_bicycles(&mut self, paths: &[i32], group: usize) {
+        for lane in self.lanes.values_mut() { lane.bicycle_group = None; }
+        self.lanes.retain(|_, lane| !lane.is_empty());
+        for &p in paths { self.lanes.entry(p).or_default().bicycle_group = Some(group); }
     }
 }
 

@@ -11,6 +11,8 @@ use glam::DVec2;
 
 use crate::roads::{self, Seg};
 
+pub(crate) mod cs1;
+
 /// The cell of the grids the network is searched in (m).
 const GRID: f64 = 40.0;
 
@@ -56,10 +58,11 @@ pub fn role(w: &RawWay) -> Option<Role> {
         "motorway" | "trunk" | "primary" | "secondary" => Some(0),
         "tertiary" | "unclassified" | "residential" | "living_street" => Some(1),
         "service" => Some(2),
+        "" if w.tag("railway") == "tram" && !w.tag("cs1:lanes").is_empty() => Some(2),
         _ => None,
     };
     if let Some(c) = class {
-        if off_ground && c == 2 && w.tag("tunnel") != "" && w.tag("tunnel") != "no" {
+        if w.tag("cs1:lanes").is_empty() && off_ground && c == 2 && w.tag("tunnel") != "" && w.tag("tunnel") != "no" {
             return None;
         }
         if c == 2 && matches!(w.tag("service"), "parking_aisle" | "drive-through") {
@@ -348,6 +351,8 @@ pub struct Merge {
 pub struct Network {
     pub nodes: Vec<DVec2>,
     pub streets: Vec<Street>,
+    /// Explicit CS1 cross-sections keyed by street index, in axis orientation.
+    pub(crate) cs1_sections: HashMap<usize, cs1::Section>,
     /// Footways kept as paths (sidewalk lines and crossings taken out).
     pub paths: Vec<Vec<DVec2>>,
     /// Ways recognised as sidewalks: (way id, street index, side 0 left / 1 right, offset from the axis).
@@ -493,6 +498,8 @@ fn resample(line: &[DVec2], step: f64) -> Vec<DVec2> {
 /// Layers A and B: the ways read into a network of streets.
 pub fn network(ways: &[RawWay]) -> Network {
     let mut net = Network::default();
+    let explicit: HashMap<i64, cs1::WaySection> = ways.iter().filter_map(|w| cs1::WaySection::read(w).map(|s| (w.id, s))).collect();
+    let has_cs1 = |id| explicit.contains_key(&id);
     // nodes merged within 1.5 m
     let mut node_of: HashMap<i64, usize> = HashMap::new();
     let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
@@ -822,7 +829,7 @@ pub fn network(ways: &[RawWay]) -> Network {
                     let ((i, ki), (j, kj)) = (at[x], at[y]);
                     // (one-way ones are the two halves of a loop or a divided road: theirs is a
                     // different shape, see the loops and the divided streets)
-                    if i == j || edges[i].oneway || edges[j].oneway {
+                    if i == j || edges[i].oneway || edges[j].oneway || has_cs1(edges[i].way) || has_cs1(edges[j].way) {
                         continue;
                     }
                     let (pi, pj) = (outward(i, ki), outward(j, kj));
@@ -983,7 +990,7 @@ pub fn network(ways: &[RawWay]) -> Network {
     let mut breaks: HashSet<usize> = HashSet::new();
     {
         let inc = incidence(&edges, net.nodes.len());
-        let carriage = |e: &Edge| e.oneway && e.class <= 1 && !links.contains(&e.way);
+        let carriage = |e: &Edge| e.oneway && e.class <= 1 && !links.contains(&e.way) && !has_cs1(e.way);
         let boxes: Vec<(DVec2, DVec2)> = edges.iter().map(|e| bbox(&e.pts)).collect();
         // (edge, point on it, along its segment) to cut at
         let mut cuts: Vec<(usize, usize, DVec2)> = Vec::new();
@@ -1065,6 +1072,7 @@ pub fn network(ways: &[RawWay]) -> Network {
     // street only on along its own way (two one-way roads running into each other are two)
     struct Chain {
         edges: Vec<usize>,
+        reversed: Vec<bool>,
         pts: Vec<DVec2>,
         ends: [usize; 2],
         class: u8,
@@ -1083,6 +1091,7 @@ pub fn network(ways: &[RawWay]) -> Network {
         used[i] = true;
         let e = &edges[i];
         let mut chain: Vec<usize> = vec![i];
+        let mut reversed = vec![false];
         let mut pts = e.pts.clone();
         let mut ends = e.nodes;
         // grow forward and backward through degree-2 nodes
@@ -1093,9 +1102,14 @@ pub fn network(ways: &[RawWay]) -> Network {
                     break;
                 }
                 let along = |k: usize| !e.oneway || (edges[k].nodes[0] == n) == forward;
-                let Some(k) = inc[n].iter().map(|x| x.0).find(|&k| !used[k] && edges[k].class == e.class && edges[k].oneway == e.oneway && along(k)) else { break };
+                let same_section = |k: usize| {
+                    let reversed = (edges[k].nodes[0] == n) != forward;
+                    cs1::compatible(explicit.get(&e.way), explicit.get(&edges[k].way), reversed)
+                };
+                let Some(k) = inc[n].iter().map(|x| x.0).find(|&k| !used[k] && edges[k].class == e.class && edges[k].oneway == e.oneway && along(k) && same_section(k)) else { break };
                 used[k] = true;
                 chain.push(k);
+                reversed.push((edges[k].nodes[0] == n) != forward);
                 let mut q = edges[k].pts.clone();
                 if (edges[k].nodes[0] == n) != forward {
                     q.reverse();
@@ -1117,7 +1131,7 @@ pub fn network(ways: &[RawWay]) -> Network {
             }
         }
         let link = chain.iter().all(|k| links.contains(&edges[*k].way));
-        chains.push(Chain { edges: chain, pts, ends, class: e.class, oneway: e.oneway, link, name: e.name.clone() });
+        chains.push(Chain { edges: chain, reversed, pts, ends, class: e.class, oneway: e.oneway, link, name: e.name.clone() });
     }
     // divided streets: two one-way streets of one class (not slip roads) running opposite at
     // 6–30 m from each other, and ending across from each other (each one's start by the
@@ -1130,7 +1144,7 @@ pub fn network(ways: &[RawWay]) -> Network {
     // meets a carriageway is a merge or a diverge of that carriageway alone; and a short piece
     // is no street of its own)
     let link_at: HashSet<usize> = edges.iter().filter(|e| links.contains(&e.way)).flat_map(|e| e.nodes).collect();
-    let pairable = |c: &Chain| c.oneway && !c.link && c.class <= 1 && c.ends[0] != c.ends[1] && !c.ends.iter().any(|n| link_at.contains(n)) && poly_len(&c.pts) >= 40.0;
+    let pairable = |c: &Chain| !c.edges.iter().any(|k| has_cs1(edges[*k].way)) && c.oneway && !c.link && c.class <= 1 && c.ends[0] != c.ends[1] && !c.ends.iter().any(|n| link_at.contains(n)) && poly_len(&c.pts) >= 40.0;
     // (a chain's partner is looked for among those passing near it: a grid of where they run)
     let mut chain_grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
     for (j, c) in chains.iter().enumerate() {
@@ -1197,7 +1211,7 @@ pub fn network(ways: &[RawWay]) -> Network {
     // one fork node and end across from each other at the junction, too short and too close
     // at the fork for the pairing above): one divided street too, so the junction has one arm
     // there with an island in it, not two arms side by side
-    let short_ok = |c: &Chain| c.oneway && !c.link && c.class <= 1 && c.ends[0] != c.ends[1] && !c.name.is_empty() && !c.ends.iter().any(|n| link_at.contains(n)) && (12.0..90.0).contains(&poly_len(&c.pts));
+    let short_ok = |c: &Chain| !c.edges.iter().any(|k| has_cs1(edges[*k].way)) && c.oneway && !c.link && c.class <= 1 && c.ends[0] != c.ends[1] && !c.name.is_empty() && !c.ends.iter().any(|n| link_at.contains(n)) && (12.0..90.0).contains(&poly_len(&c.pts));
     for i in 0..chains.len() {
         if partner.contains_key(&i) || !short_ok(&chains[i]) {
             continue;
@@ -1276,6 +1290,10 @@ pub fn network(ways: &[RawWay]) -> Network {
             width = default_width(c.class, false);
             ways.extend(chains[j].edges.iter().copied());
         }
+        if let Some(section) = cs1::Section::from_members(c.edges.iter().zip(&c.reversed).filter_map(|(k, rev)| explicit.get(&edges[*k].way).map(|s| (edges[*k].way, s, *rev)))) {
+            width = section.carriageway_width();
+            net.cs1_sections.insert(net.streets.len(), section);
+        }
         net.streets.push(Street {
             ways: ways.iter().map(|k| edges[*k].way).collect::<HashSet<_>>().into_iter().collect(),
             name: c.name.clone(),
@@ -1298,6 +1316,7 @@ impl Network {
     /// Half the width a street takes up from its axis, sidewalks included (its corridor).
     pub fn corridor(&self, si: usize) -> f64 {
         let s = &self.streets[si];
+        if let Some(section) = self.cs1_sections.get(&si) { return section.half_width(); }
         let walk = s.sidewalk[0].unwrap_or(0.0).max(s.sidewalk[1].unwrap_or(0.0)).max(match s.class { 2 => 0.0, _ => 2.25 });
         s.width * 0.5 + s.median * 0.5 + walk
     }
@@ -1913,6 +1932,7 @@ pub fn smooth_joints(net: &mut Network) {
 /// they run.
 #[derive(Clone, Debug, Default)]
 pub struct Heights {
+    pub(crate) from_cs1_ele: bool,
     /// (point, height, way, place along the way's points)
     pts: Vec<(DVec2, f64, usize, usize)>,
     /// Each way's points, by index into `pts`.
@@ -1923,6 +1943,27 @@ pub struct Heights {
 }
 
 impl Heights {
+    /// Only complete CS1 ways supply a design. Fill long straight spans so the
+    /// local point index also finds the profile midway between sparse OSM nodes.
+    pub(crate) fn cs1(ways: &[RawWay], ele: &HashMap<i64,f64>) -> Option<std::sync::Arc<Self>> {
+        let mut lines = Vec::new();
+        for w in ways.iter().filter(|w| !w.tag("cs1:lanes").is_empty()) {
+            let Some(nodes) = w.nodes.iter().zip(&w.pts).map(|(id,p)| {
+                Some(p.extend(*ele.get(id).filter(|z|z.is_finite())?))
+            }).collect::<Option<Vec<_>>>() else { continue };
+            let mut points = Vec::new();
+            for pair in nodes.windows(2) {
+                let n = (pair[0].truncate().distance(pair[1].truncate())/12.0).ceil().max(1.0) as usize;
+                for i in 0..n { points.push(pair[0].lerp(pair[1],i as f64/n as f64).to_array()); }
+            }
+            if let Some(p) = nodes.last() { points.push(p.to_array()); }
+            lines.push((w.id,points));
+        }
+        let mut h = Self::of_ways(&lines);
+        h.from_cs1_ele = true;
+        (!h.is_empty()).then(||std::sync::Arc::new(h))
+    }
+
     /// From the ways' lines of [x, y, z] points, each with its OpenStreetMap id.
     pub fn of_ways(lines: &[(i64, Vec<[f64; 3]>)]) -> Heights {
         let mut h = Heights::default();

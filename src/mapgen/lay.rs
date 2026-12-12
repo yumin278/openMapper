@@ -37,6 +37,7 @@ pub fn lay(ed: &mut Editor, assets: &mut Assets, roots: &crate::install::Roots, 
         let doc = ed.doc.as_mut().unwrap();
         rep.water = crate::osm_water::apply(doc, &mut ed.history, &areas, &islands, 1.5);
     }
+    let mut embedded_owners = std::collections::BTreeSet::new();
     // 3. roads and junctions: each street's own type made with the road maker from its cross-section
     if let Some(r) = &plan.roads {
         let path = lib.assets.iter().find(|a| a.category == Category::Paths).map(|a| a.rel.clone()).unwrap_or_default();
@@ -50,11 +51,14 @@ pub fn lay(ed: &mut Editor, assets: &mut Assets, roots: &crate::install::Roots, 
                     make: Some((asph.clone(), pave)),
                     apron: None,
                     paved: Vec::new(),
-                    heights: None,
+                    heights: r.heights.clone(),
                     lights: Default::default(),
                     crossings: plan.junctions.crossings.clone(),
                 };
-                let sr = ed.build_streets(assets, &r.net, &types);
+                let sr = ed.build_streets_with_bicycle_group(assets, &r.net, &types, opt.bicycle_group.as_deref());
+                embedded_owners = sr.embedded_track_ways.clone();
+                rep.cs1_structures = r.structures;
+                rep.cs1_trams = r.standalone_trams.iter().filter(|id|embedded_owners.contains(*id)).count();
                 rep.roads = sr.pieces;
                 rep.junctions = sr.plates;
                 rep.problems.extend(sr.skipped.into_iter().take(20));
@@ -63,17 +67,19 @@ pub fn lay(ed: &mut Editor, assets: &mut Assets, roots: &crate::install::Roots, 
         }
     }
     // rails and tram tracks: each kind with its track spline, cut to the map's tiles
-    if let Some(r) = plan.roads.as_ref().filter(|r| !r.tracks.is_empty()) {
+    if let Some(r) = plan.roads.as_ref().filter(|r| !r.tracks.is_empty() || !r.embedded_tracks.is_empty()) {
         let tiles: std::collections::HashSet<_> = ed.doc.as_ref().map(|d| d.tiles.keys().copied().collect()).unwrap_or_default();
         let mut list = Vec::new();
-        for (pts, tram) in &r.tracks {
-            let class = if *tram { crate::osm::Class::Tram } else { crate::osm::Class::Rail };
+        let independent = r.tracks.iter().map(|(pts, tram)| (pts, *tram));
+        let fallback = r.embedded_tracks.iter().filter(|(_, owner)| !embedded_owners.contains(owner)).map(|(pts, _)| (pts, true));
+        for (pts, tram) in independent.chain(fallback) {
+            let class = if tram { crate::osm::Class::Tram } else { crate::osm::Class::Rail };
             for run in pts.split(|p| !tiles.contains(&tile_of(*p))).filter(|run| run.len() >= 2) {
                 list.push(crate::osm::Road { class, oneway: false, points: run.to_vec() });
             }
         }
         let types: Vec<(crate::osm::Class, String)> = [(crate::osm::Class::Tram, &cat.tram_track), (crate::osm::Class::Rail, &cat.rail_track)].into_iter().filter_map(|(c, t)| t.clone().map(|t| (c, t))).collect();
-        if types.is_empty() {
+        if !list.is_empty() && types.is_empty() {
             rep.problems.push(tr("No track spline in the catalogue: rails and tram tracks were left out", "В каталоге нет сплайна путей: рельсы и трамвайные пути не построены").into());
         } else if !list.is_empty() {
             let (n, _) = ed.build_osm(assets, &list, &types, None);

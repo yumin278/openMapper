@@ -208,6 +208,9 @@ pub struct StreetReport {
     pub joined: usize,
     pub paths: usize,
     pub skipped: Vec<String>,
+    /// OSM owners for which an embedded CS1 rail cross-section was actually laid.
+    pub embedded_track_ways: std::collections::BTreeSet<i64>,
+    pub bicycle_lanes_without_paths: usize,
 }
 
 impl Editor {
@@ -245,6 +248,8 @@ impl Editor {
         let halves: Vec<f64> = info.iter().map(|e| e.5).collect();
         let doc = self.doc.as_mut().unwrap();
         if info.len() == 2 {
+            let original_arms: Vec<_> = info.iter().map(|e| crate::junction::Arm { key:e.0,id:e.1,at_end:e.2 }).collect();
+            let special = crate::junction::has_special_arms(doc, &original_arms);
             let step = (halves[0] - halves[1]).abs();
             // in line and of one width: the two roads simply go on into each other; where they
             // do not meet exactly (a step or a kink, however small), both are cut back a little
@@ -253,13 +258,16 @@ impl Editor {
             if step < 0.25 {
                 let gap = (info[0].3 - info[1].3).length();
                 let kink = 180.0 - sharpest;
-                if gap < 0.02 && kink < 0.3 {
+                let same_type = doc.spline(info[0].0,info[0].1).zip(doc.spline(info[1].0,info[1].1))
+                    .is_some_and(|(a,b)| a.file.eq_ignore_ascii_case(&b.file) && a.mirror == b.mirror && info[0].2 != info[1].2);
+                if gap < 0.02 && kink < 0.3 && (!special || same_type) {
                     return Ok(crate::check::apply_link(doc, (info[0].0, info[0].1, info[0].2), (info[1].0, info[1].1, info[1].2)));
                 }
                 let shortest = info.iter().map(|e| chain_length(doc, e.0, e.1, e.2)).fold(f64::MAX, f64::min);
                 // (room for an arc of twice the road's half width, at least 4 m, round the bend)
                 let r = (2.0 * halves[0]).max(4.0);
                 let mut back = (r * (kink.to_radians() * 0.5).tan() + 0.5 + gap * 4.0).min(shortest * 0.4);
+                if special { back = back.max((halves[0].max(halves[1])+2.0).min(shortest*0.4)); }
                 if kink >= 30.0 && info.iter().any(|e| doc.spline(e.0, e.1)
                     .and_then(|sp| assets.spline(&sp.file))
                     .is_some_and(|m| m.def.paths.iter().any(|p| p.kind == 1)))
@@ -282,10 +290,11 @@ impl Editor {
                         .and_then(|sp| assets.spline(&sp.file))
                         .is_some_and(|model| model.def.paths.iter().any(|p| p.kind == 1))
                 });
-                if has_walks {
+                if has_walks || crate::junction::has_special_arms(doc, &arms) {
                     let opts = crate::junction::Options::default();
                     match crate::junction::make_with(doc, assets, &content, asphalt.as_deref(), centre, &arms, &opts) {
                         Ok(_) => return Ok(true),
+                        Err(e) if special => return Err(format!("two-arm bicycle/rail plate: {e}")),
                         Err(e) => log::warn!("two-arm sidewalk plate: {e}"),
                     }
                 }
@@ -304,7 +313,9 @@ impl Editor {
             if arms.len() != 2 {
                 return Err(format!("joint: {} arms left after cutting back {back:.1} m", arms.len()));
             }
-            join_two(doc, assets, adapt, follow, &content, asphalt.as_deref(), &arms[0], &arms[1]);
+            if !join_two(doc, assets, adapt, follow, &content, asphalt.as_deref(), &arms[0], &arms[1]) && special {
+                return Err("two-arm bicycle/rail plate could not be generated".into());
+            }
             return Ok(true);
         }
         let corner = info.iter().filter_map(|e| doc.spline(e.0, e.1).map(|s| styles.get(&s.file).corner)).fold(1.0f64, f64::max).clamp(0.5, 3.0);
@@ -365,6 +376,10 @@ impl Editor {
     /// never snapped to anything near), plates where three or more streets meet at a model node,
     /// streets of one node joined, paths laid and linked where they meet. One undo step.
     pub fn build_streets(&mut self, assets: &mut Assets, net: &crate::street_model::Network, types: &StreetTypes) -> StreetReport {
+        self.build_streets_with_bicycle_group(assets, net, types, None)
+    }
+
+    pub fn build_streets_with_bicycle_group(&mut self, assets: &mut Assets, net: &crate::street_model::Network, types: &StreetTypes, selected: Option<&str>) -> StreetReport {
         let mut rep = StreetReport::default();
         let t0 = Instant::now();
         let files: Vec<String> = types.road.iter().flat_map(|t| [t.0.clone(), t.1.clone()]).chain([types.path.clone()]).chain(types.choices.iter().map(|c| c.file.clone())).filter(|f| !f.is_empty()).collect();
@@ -375,6 +390,7 @@ impl Editor {
             }
         }
         let Some(doc) = self.doc.as_ref() else { return rep };
+        let bicycle_group = crate::road_rules::bicycle_group(&doc.traffic.veh_groups, selected);
         self.history.begin(tr("Streets from the street model", "Улицы по модели улиц"));
         let keys: Vec<TileKey> = doc.tiles.keys().copied().collect();
         for k in keys {
@@ -388,6 +404,8 @@ impl Editor {
         // IDCode, and its end here is then found again by its place)
         let mut end_pos: std::collections::HashMap<(TileKey, i64, bool), (DVec2, f64)> = Default::default();
         let mut made_types: std::collections::HashSet<String> = Default::default();
+        let mut embedded_streets = std::collections::HashSet::new();
+        let track_textures = if net.cs1_sections.values().any(|s| s.has_tram() || !s.structure.is_empty()) { assets.cs1_track_textures() } else { Default::default() };
         let mut laid: Vec<(usize, Vec<(TileKey, i64)>, f64, f64)> = Vec::new(); // street, splines, length, half
         // each street's type first (a merge lays its slip road by both roads' widths)
         let mut typ: Vec<Option<(String, f64)>> = vec![None; net.streets.len()];
@@ -395,12 +413,40 @@ impl Editor {
             let (two, one) = &types.road[s.class.min(2) as usize];
             let made_type = match (&types.make, &self.content_dir) {
                 (Some((asph, pave)), Some(content)) => {
-                    let spec = crate::street_model::road_spec(s, asph, pave);
+                    let section = net.cs1_sections.get(&si);
+                    let spec = if let Some(section) = section {
+                        for input in &section.inputs {
+                            log::info!("CS1 street {si}: way={} reversed={} cs1:lanes={}", input.way, input.reversed, input.raw);
+                        }
+                        if bicycle_group.is_none() { rep.bicycle_lanes_without_paths += section.bicycle_count(); }
+                        let spec = section.road_spec_with_bicycles(asph, pave, &track_textures, doc.global.left_hand_traffic, bicycle_group.is_some());
+                        log::info!("CS1 street {si}: name={} strips={:#?}", spec.name, spec.strips);
+                        spec
+                    } else {
+                        crate::street_model::road_spec(s, asph, pave)
+                    };
                     let left_hand = spec.left_hand.unwrap_or(doc.global.left_hand_traffic);
                     // Generate and reuse road types only inside this map's own resource folder.
                     let result = spec.write_generated_type(content, &doc.dir, left_hand);
                     match result {
                         Ok(r) => {
+                            if let Some(group) = bicycle_group.filter(|_| !spec.bicycle_strips.is_empty()) {
+                                if !made_types.contains(&r) {
+                                    let previous = self.road_styles.rules(&r).cloned();
+                                    let mut rules = previous.clone().unwrap_or_default();
+                                    rules.set_bicycles(&spec.bicycle_path_indices(), group);
+                                    if previous.as_ref() != Some(&rules) {
+                                        self.road_styles.set_rules(&r, rules);
+                                        if let Err(e) = self.road_styles.save(content) {
+                                            // Restore the in-memory rules as well. Never lay an unprotected bicycle path.
+                                            self.road_styles.set_rules(&r, previous.unwrap_or_default());
+                                            rep.skipped.push(format!("type {}: could not save bicycle traffic rules: {e}", spec.name));
+                                            continue;
+                                        }
+                                    }
+                                }
+                            }
+                            if section.is_some() && spec.has_track() { embedded_streets.insert(si); }
                             if made_types.insert(r.clone()) {
                                 let t1 = Instant::now();
                                 while assets.spline(&r).is_none() && !assets.spline_failed(&r) && t1.elapsed().as_secs() < 10 {
@@ -538,11 +584,25 @@ impl Editor {
                     let n = s.ends[at_end as usize];
                     if (q - net.nodes[n]).length() < 0.5 { node_z.get(&n).copied() } else { None }
                 };
-                let (nz0, nz1) = (end_z(false, r0), end_z(true, r1));
+                let (mut nz0, mut nz1) = (end_z(false, r0), end_z(true, r1));
+                let structure = net.cs1_sections.get(&si).map(|s|s.structure.as_str()).unwrap_or("");
+                let elevations = [(r0,run[0].heading),(r1,run.last().unwrap().end_heading())]
+                    .map(|(p,h)|design.and_then(|d|d.at_on(p,h,&s.ways)));
+                if structure=="portal" && (nz0.is_some() || nz1.is_some()) {
+                    // Pin a surface endpoint too, so the 6% grade limit cannot pull
+                    // the mouth underground on short ramps. End has no axial handedness.
+                    if let [Some(a),Some(b)] = elevations {
+                        if (a-doc.ground(r0)).abs() <= 0.05 { nz0.get_or_insert(doc.ground(r0)); }
+                        if (b-doc.ground(r1)).abs() <= 0.05 { nz1.get_or_insert(doc.ground(r1)); }
+                    }
+                }
                 let leaves = design.is_some() && (nz0.is_some() || nz1.is_some() || run.iter().any(|g| (0..=4).any(|k| { let d = g.length * k as f64 / 4.0; off(g.point(d), g.heading_at(d)).is_some() })));
                 let pieces = roads::split(&run, if leaves { 15.0 } else { 50.0 });
                 let (q0, q1) = (pieces[0].start, pieces.last().unwrap().end());
                 let (z0, z1) = (doc.ground(q0), doc.ground(q1));
+                // Only OSM CS1 profiles are authoritative. MCP designs retain the grade limits.
+                let exact = net.cs1_sections.contains_key(&si) && design.is_some_and(|h| h.from_cs1_ele)
+                    && elevations.iter().all(Option::is_some);
                 let given = leaves.then(|| {
                     let mut at: Vec<(DVec2, f64)> = pieces.iter().map(|g| (g.start, g.heading)).collect();
                     at.push((q1, pieces.last().unwrap().end_heading()));
@@ -555,6 +615,7 @@ impl Editor {
                     // two nodes too far apart in height for that, straight from the one to the other)
                     let total = *s.last().unwrap();
                     for i in 0..z.len() {
+                        if exact { break; }
                         let (mut lo, mut hi) = (f64::MIN, f64::MAX);
                         if let Some(a) = nz0 {
                             lo = lo.max(a - 0.06 * s[i]);
@@ -575,18 +636,28 @@ impl Editor {
                     (0..n).map(|i| {
                         let (a, b) = (i.saturating_sub(1), (i + 1).min(n - 1));
                         let g = if b > a { (z[b] - z[a]) / (s[b] - s[a]).max(0.1) * 100.0 } else { 0.0 };
-                        (z[i], g.clamp(-8.0, 8.0))
+                        (z[i], if exact { g } else { g.clamp(-8.0, 8.0) })
                     }).collect::<Vec<(f64, f64)>>()
                 });
                 let start = Anchor { pos: DVec3::new(q0.x, q0.y, z0), heading: pieces[0].heading, ..Default::default() };
                 let Some(made) = self.lay_road_with(assets, rel, &pieces, z0, z1, start, None, half, given) else { continue };
+                if !structure.is_empty() {
+                    if let Some(doc)=self.doc.as_ref() {
+                        let profile: Vec<_> = made.iter().filter_map(|&(k,id)|doc.spline(k,id))
+                            .map(|p|(p.pos[2],p.pos[2]+p.delta_h.unwrap_or_default())).collect();
+                        log::info!("CS1 ways={:?} cs1:structure={structure} ele={elevations:?} ground={:?} laid={profile:?}",s.ways,[z0,z1]);
+                    }
+                }
                 rep.streets += 1;
                 rep.pieces += made.len();
+                if embedded_streets.contains(&si) { rep.embedded_track_ways.extend(s.ways.iter().copied()); }
                 laid.push((si, made.clone(), pieces.iter().map(|g| g.length).sum(), half));
                 let Some(doc) = self.doc.as_ref() else { break };
                 // (an end is the street's at its node when the node is on the map and the laid
                 // road reaches it)
                 let node_in = |n: usize| inside(doc, net.nodes[n]);
+                // Class 2 tracks need a plate at a through road, unlike yard drives.
+                let junction_class = if embedded_streets.contains(&si) { s.class.min(1) } else { s.class };
                 if let Some(f) = made.first().filter(|_| node_in(s.ends[0]) && (q0 - target(false)).length() < 0.5) {
                     if merge_arm.contains(&(si, false)) {
                         merge_end.insert((si, false), (f.0, f.1, false));
@@ -594,7 +665,7 @@ impl Editor {
                         at_node.entry(s.ends[0]).or_default().push((f.0, f.1, false));
                     }
                     end_pos.insert((f.0, f.1, false), (q0, pieces[0].heading));
-                    end_info.insert((f.0, f.1, false), (s.class, half));
+                    end_info.insert((f.0, f.1, false), (junction_class, half));
                 }
                 if let Some(l) = made.last().filter(|_| node_in(s.ends[1]) && (q1 - target(true)).length() < 0.5) {
                     if merge_arm.contains(&(si, true)) {
@@ -603,7 +674,7 @@ impl Editor {
                         at_node.entry(s.ends[1]).or_default().push((l.0, l.1, true));
                     }
                     end_pos.insert((l.0, l.1, true), (q1, pieces.last().unwrap().end_heading()));
-                    end_info.insert((l.0, l.1, true), (s.class, half));
+                    end_info.insert((l.0, l.1, true), (junction_class, half));
                 }
             }
         }
@@ -966,7 +1037,11 @@ impl Editor {
                 }
             }
         }
+        if rep.bicycle_lanes_without_paths > 0 {
+            rep.skipped.insert(0, format!("{}: {} {}", tr("No bicycle vehicle group in map", "В карте нет группы велосипедов"), rep.bicycle_lanes_without_paths, tr("bicycle lanes have no AI path", "велодорожек без пути ИИ")));
+        }
         self.finish_step();
+        log::info!("build_streets StreetReport: {rep:#?}");
         rep
     }
 }
@@ -975,6 +1050,132 @@ impl Editor {
 mod generated_road_tests {
     use super::*;
     use crate::street_model::{Network, Street};
+
+    #[test]
+    fn cs1_xml_elevations_and_structures_reach_laid_splines() {
+        use crate::road_maker::{Strip,TunnelMode};
+        use crate::mapgen::{Evidence,osm,roads};
+        let root=std::env::temp_dir().join(format!("openmapper-cs1-structures-{}",std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let tex=root.join("road.png");
+        image::RgbaImage::from_pixel(8,8,image::Rgba([80,80,80,255])).save(&tex).unwrap();
+        let mut baseline=None;
+        for (i,(name,structure,a,b)) in [
+            ("Basic Road Elevated","bridge",8.,8.),
+            ("Two Lane Highway Tunnel","tunnel",-10.,-10.),
+            ("Two Lane Highway Slope","portal",-10.,0.),
+            ("Two Lane Highway Slope","portal",0.,-10.),
+            ("Basic Road","",0.,0.),("Basic Road","",0.,0.),
+            ("Shared Tram Tunnel","tunnel",51.,42.),
+        ].into_iter().enumerate() {
+            let lat = if i == 6 { 0.00054262 } else { 0.0018 };
+            let ele=|z:f64| if i==5 {String::new()} else {format!(r#"<tag k="ele" v="{z}"/>"#)};
+            let xml=format!(r#"<osm version="0.6">
+                <node id="1" lat="0" lon="0">{}</node>
+                <node id="2" lat="{lat}" lon="0">{}</node>
+                <way id="10"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/>
+                <tag k="cs1:lanes" v="Vehicle/Car/B/-1.5/3;Vehicle/Car/F/1.5/3"/>
+                <tag k="cs1:type" v="{name}"/><tag k="cs1:structure" v="{structure}"/></way></osm>"#,ele(a),ele(b));
+            let ev=Evidence{osm:osm::parse_xml(&xml).unwrap(),georef:crate::geo::Georef::Local{
+                at:DVec2::new(80.,40.),lat:0.,lon:0.,rot:0.},clip:(DVec2::ZERO,DVec2::splat(300.)),lidar:None};
+            let plan=roads::plan(&ev,&Default::default());
+            assert_eq!(plan.heights.is_some(),i!=5);
+            let spec=plan.net.cs1_sections[&0].road_spec(&tex,&tex,&Default::default(),false);
+            match structure {
+                "bridge" => {
+                    assert!(spec.deck.is_some() && spec.name.ends_with("_BR"));
+                    for edge in [spec.strips.first(),spec.strips.last()] { assert!(matches!(edge,Some(Strip::Barrier{..}))); }
+                }
+                "tunnel" => assert_eq!(spec.tunnel.unwrap().mode,TunnelMode::Full),
+                "portal" => assert_eq!(spec.tunnel.unwrap().mode,TunnelMode::End),
+                _ => assert!(spec.tunnel.is_none() && spec.deck.is_none()),
+            }
+            let mut ed=Editor::default();
+            let mut doc=crate::selection::tests::flat_map(1);
+            doc.dir=root.join("maps").join(format!("Structure{i}"));
+            ed.doc=Some(doc);
+            ed.content_dir=Some(root.clone());
+            let mut assets=Assets::new(root.join("omsi"),root.clone());
+            let types=StreetTypes{make:Some((tex.clone(),tex.clone())),heights:plan.heights,..Default::default()};
+            let report=ed.build_streets(&mut assets,&plan.net,&types);
+            assert!(report.pieces>0,"{report:?}");
+            let doc=ed.doc.as_ref().unwrap();
+            let profile:Vec<_>=doc.tiles.values().flat_map(|t|&t.tile.splines).filter(|s|!s.deleted)
+                .map(|s|(s.pos,s.length,s.delta_h.unwrap_or_default())).collect();
+            for (pos,len,dh) in &profile {
+                let expected=|y:f64| a+(b-a)*(y-40.)/(ev.world((lat,0.)).y-40.);
+                assert!((pos[2]-expected(pos[1])).abs()<0.05,"{profile:?}");
+                assert!((pos[2]+dh-expected(pos[1]+len)).abs()<0.05,"{profile:?}");
+            }
+            if i == 6 {
+                assert!(profile.iter().any(|(p,_,dh)| (p[2]+dh-42.).abs()<0.05));
+                for s in doc.tiles.values().flat_map(|t| &t.tile.splines).filter(|s| !s.deleted) {
+                    let grade = s.delta_h.unwrap() * 100. / s.length;
+                    assert!((grade + 15.).abs() < 0.1, "grade={grade} {profile:?}");
+                    assert!((s.grad_start-grade).abs()<0.01 && (s.grad_end-grade).abs()<0.01);
+                }
+            }
+            if i==4 { baseline=Some(profile.clone()); }
+            if i==5 { assert_eq!(baseline.as_ref(),Some(&profile)); }
+        }
+        let _=std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn cs1_bicycle_mapgen_persists_and_applies_rules_to_built_pieces() {
+        use crate::street_model::{RawWay, network};
+        let root = std::env::temp_dir().join(format!("openmapper-cs1-bicycle-build-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let asphalt = root.join("asphalt.png");
+        let paving = root.join("paving.png");
+        for p in [&asphalt, &paving] {
+            image::RgbaImage::from_pixel(8, 8, image::Rgba([80,80,80,255])).save(p).unwrap();
+        }
+        let raw = "Pedestrian/None/2/-7/2;Vehicle/Bicycle/F/-4/2;Vehicle/Car/F/-1.5/3;Vehicle/Car/B/1.5/3;Vehicle/Bicycle/B/4/2;Pedestrian/None/2/7/2";
+        let net = network(&[RawWay {
+            id: 1,
+            tags: [("highway".into(),"residential".into()),("cs1:type".into(),"Basic Road Bicycle".into()),("cs1:lanes".into(),raw.into())].into_iter().collect(),
+            nodes: vec![1,2], pts: vec![DVec2::new(80.0,80.0),DVec2::new(80.0,180.0)],
+        }]);
+        for enabled in [false,true] {
+            let mut ed=Editor::default();
+            let mut doc=crate::selection::tests::flat_map(1);
+            doc.dir=root.join("maps").join(if enabled {"Bike"} else {"NoBike"});
+            doc.global.left_hand_traffic=true;
+            doc.traffic.veh_groups=vec![("Normal Cars".into(),1),("Trucks".into(),1),("Commercials".into(),1),("Ambulance".into(),1)];
+            if enabled {doc.traffic.veh_groups.push(("Byicycles".into(),0));}
+            ed.doc=Some(doc);
+            ed.content_dir=Some(root.clone());
+            let mut assets=Assets::new(root.join("omsi"),root.clone());
+            let types=StreetTypes{make:Some((asphalt.clone(),paving.clone())),..Default::default()};
+            let report=ed.build_streets(&mut assets,&net,&types);
+            assert!(report.pieces>0,"{report:#?}");
+            assert_eq!(report.bicycle_lanes_without_paths,if enabled {0}else{2});
+            let doc=ed.doc.as_ref().unwrap();
+            let styles=crate::road_maker::Styles::load(&root);
+            for s in doc.tiles.values().flat_map(|t|t.tile.splines.iter()).filter(|s|!s.deleted) {
+                let path=crate::doc::safe::own_path(&root,&s.file);
+                let model=omsi_scenery::Spline::load(&path).unwrap();
+                assert_eq!(model.paths.iter().filter(|p|p.kind==0).count(),if enabled {4}else{2});
+                if enabled {
+                    let style=styles.rules(&s.file).unwrap();
+                    let mut rules=Vec::new();
+                    style.apply_bicycles(&mut rules);
+                    assert_eq!(rules.len(),4);
+                    for r in &rules {
+                        assert!(s.rules.iter().any(|q|q.path_index==r.path_index&&q.kind==r.kind&&q.value==r.value&&q.extra==r.extra&&!q.kill));
+                    }
+                    // The trolley tool should pick motor lanes, not the bicycle lanes at ±4.
+                    let k=doc.tiles.iter().find_map(|(k,t)|t.tile.splines.iter().any(|q|q.id==s.id).then_some(*k)).unwrap();
+                    let spans=crate::trolley::over_roads(doc,&mut assets,&[crate::doc::Sel::Spline(k,s.id)],crate::trolley::Lay{left_hand:true,..Default::default()});
+                    assert_eq!(spans.len(),2);
+                    assert!(spans.iter().all(|(_,r)|r.is_some_and(|r|r.x.abs()<2.0)));
+                }
+            }
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn mapgen_reuses_identical_road_types_without_overwriting() {

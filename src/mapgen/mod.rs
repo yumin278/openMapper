@@ -24,6 +24,8 @@ use crate::lidar::surface::Surface;
 #[derive(Clone, Debug)]
 pub struct Options {
     pub roads: bool,
+    /// Manual override for a zero-default-density UVG if the name is not recognized.
+    pub bicycle_group: Option<String>,
     /// Footways and paths (not sidewalks: those are part of the roads).
     pub paths: bool,
     pub buildings: bool,
@@ -61,6 +63,7 @@ impl Default for Options {
     fn default() -> Options {
         Options {
             roads: true,
+            bicycle_group: None,
             paths: true,
             buildings: true,
             vegetation: true,
@@ -307,6 +310,8 @@ pub struct Report {
     pub stops: usize,
     /// Rails and tram tracks laid (pieces).
     pub tracks: usize,
+    pub cs1_structures: [usize;4],
+    pub cs1_trams: usize,
     /// Street lamps and furniture put.
     pub props: usize,
     /// Fences and walls laid (pieces).
@@ -327,6 +332,11 @@ impl Report {
                 t += &format!(" · {label} {n}");
             }
         }
+        let [bridges,tunnels,portals,missing] = self.cs1_structures;
+        if bridges+tunnels+portals > 0 {
+            t += &format!(" · CS1 橋 {bridges} 段、隧道 {tunnels} 段、隧道口 {portals} 段，缺 ele 貼地 {missing} 段");
+        }
+        if self.cs1_trams > 0 { t += &format!(" · CS1 獨立電車軌道 {} 段", self.cs1_trams); }
         if self.painted > 0 {
             t += &format!(" · {}", tr("ground painted by land use", "земля окрашена по землепользованию"));
         }

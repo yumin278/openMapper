@@ -133,6 +133,11 @@ impl Editor {
                 let abs = self.known_helpers.get(&o.file.to_lowercase()).map(|h| h.0).unwrap_or(false);
                 let centre = doc.object_world(k, &o, abs);
                 let ends: Vec<DVec3> = arms.iter().map(|a| (selection::turn_point(a.pos.truncate(), pivot, deg) + delta).extend(a.pos.z + dz)).collect();
+                let files = ends.iter().map(|p| {
+                    let (key, id, _) = selection::free_end_at(doc, p.truncate())?;
+                    Some(doc.spline(key, id)?.file.as_str())
+                });
+                if !can_conform(doc, &ends, files) { continue; }
                 let r = ends.iter().map(|e| (e.truncate() - centre.truncate()).length()).fold(3.0, f64::max) * 1.05;
                 self.touch_around(&[centre.truncate()], r + 9.0);
                 let Some(doc) = self.doc.as_mut() else { return };
@@ -536,7 +541,7 @@ impl Editor {
         }
         match arms.len() {
             // (a crossing piece stays a plate of its two arms)
-            n if n >= 3 || (n == 2 && opts.mid_crossing) => match crate::junction::make_with(doc, assets, &content, asphalt.as_deref(), centre, &arms, &opts) {
+            n if n >= 3 || (n == 2 && (opts.mid_crossing || crate::junction::has_special_arms(doc, &arms))) => match crate::junction::make_with(doc, assets, &content, asphalt.as_deref(), centre, &arms, &opts) {
                 Ok(new) => {
                     if was_selected {
                         let k = doc.tiles.iter().find(|(_, t)| t.tile.objects.iter().any(|o| o.id == new)).map(|(k, _)| *k).unwrap_or(jk);

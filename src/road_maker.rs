@@ -23,7 +23,7 @@ mod strips;
 mod migration;
 mod free_layout;
 mod structures;
-mod tram;
+pub(crate) mod tram;
 #[cfg(test)]
 mod tram_tests;
 mod naming;
@@ -282,6 +282,10 @@ pub struct RoadSpec {
     pub source_height_profile: Vec<HeightSpan>,
     /// Canonical cross section, in physical left-to-right order.
     pub strips: Vec<Strip>,
+    /// Physical strip indices of bicycle-only Lane blocks; their kind-0 path is 0.5 m wide.
+    /// Kept separately from surface widths for backward compatibility with existing strip JSON.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bicycle_strips: Vec<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deck: Option<Deck>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -345,7 +349,7 @@ pub struct RoadSpec {
 
 impl Default for RoadSpec {
     fn default() -> Self {
-        RoadSpec { imported_sli: false, x_offset: 0.0, source_x_origin: 0.0, source_height_profile: Vec::new(), bay_paths: Vec::new(), bus_paths: Vec::new(), advanced: false, mode_error: None, strips: Vec::new(), deck: None, tunnel: None, wire_tex: PathBuf::new(), wire_pickup_tex: PathBuf::new(), season_textures: false, left_hand: None, name: String::new(), lanes_fwd: 1, lanes_back: 1, lane_width: 3.5, median: 0.0, median_raised: false, footway: 3.0, footway_right: None, kerb: 0.15, pocket: 0.0, roadway_tex: PathBuf::new(), footway_tex: PathBuf::new(), footway_right_tex: PathBuf::new(), median_tex: PathBuf::new(), marked: false, markings: Vec::new(), hand: None }
+        RoadSpec { imported_sli: false, x_offset: 0.0, source_x_origin: 0.0, source_height_profile: Vec::new(), bay_paths: Vec::new(), bus_paths: Vec::new(), advanced: false, mode_error: None, strips: Vec::new(), bicycle_strips: Vec::new(), deck: None, tunnel: None, wire_tex: PathBuf::new(), wire_pickup_tex: PathBuf::new(), season_textures: false, left_hand: None, name: String::new(), lanes_fwd: 1, lanes_back: 1, lane_width: 3.5, median: 0.0, median_raised: false, footway: 3.0, footway_right: None, kerb: 0.15, pocket: 0.0, roadway_tex: PathBuf::new(), footway_tex: PathBuf::new(), footway_right_tex: PathBuf::new(), median_tex: PathBuf::new(), marked: false, markings: Vec::new(), hand: None }
     }
 }
 
@@ -464,6 +468,11 @@ impl RoadSpec {
         self.output_x(Self::strip_path_center(strip, lo, hi))
     }
 
+    pub fn bicycle_path_indices(&self) -> Vec<i32> {
+        self.strips.iter().enumerate().filter(|(_, s)| s.has_ai_path()).enumerate()
+            .filter_map(|(path, (strip, s))| (self.bicycle_strips.contains(&strip) && matches!(s, Strip::Lane { .. })).then_some(path as i32)).collect()
+    }
+
     pub fn bus_path_indices(&self) -> Vec<usize> {
         self.strips
             .iter()
@@ -486,6 +495,9 @@ impl RoadSpec {
         let mut issues = self.blocking_errors();
         issues.extend(self.warnings());
         let strips = self.effective_strips();
+        if !self.bicycle_strips.is_empty() {
+            issues.push(crate::i18n::tr("Contains bicycle paths", "Есть велосипедные пути").into());
+        }
         if strips.iter().any(|s| s.track().is_some()) {
             issues.push(crate::i18n::tr("Contains a tram track", "Есть путь трамвая").into());
         }
@@ -768,6 +780,10 @@ impl RoadSpec {
         }).collect()
     }
 
+    pub(crate) fn structure_faces(&self) -> Vec<structures::Face<'_>> {
+        structures::faces(self, &self.strips, &self.strip_positions())
+    }
+
     pub(crate) fn structure_outline(&self) -> Vec<([f32; 2], [f32; 2])> {
         let positions = strips::positions(&self.strips);
         structures::faces(self, &self.strips, &positions).into_iter()
@@ -945,6 +961,7 @@ impl RoadSpec {
         let _guard = WRITE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let path = crate::doc::safe::own_path(content, &rel);
         if is_generated && spec.matches_generated_type(&path, left_hand) {
+            log::info!("generated road type reused: {rel}");
             return Ok(rel);
         }
         if is_generated || save_as {
@@ -960,6 +977,7 @@ impl RoadSpec {
             spec.copy_edited_assets(edit.unwrap(), &path)?;
         }
         spec.write_normalised(&path)?;
+        if is_generated { log::info!("generated road type written: {rel}"); }
         if save_as {
             spec.copy_edited_marks(edit.unwrap(), &path)?;
         }

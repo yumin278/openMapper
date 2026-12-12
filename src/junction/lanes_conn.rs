@@ -90,6 +90,10 @@ pub(super) fn arm_along(outs: &[f64], h: f64) -> Option<usize> {
     (0..outs.len()).filter(|i| apart(outs[*i], h) < ARM_MATCH).min_by(|a, b| apart(outs[*a], h).total_cmp(&apart(outs[*b], h)))
 }
 
+fn compatible(a: &LaneEnd, b: &LaneEnd) -> bool {
+    (a.bicycle.is_none() && b.bicycle.is_none()) || (a.bicycle == b.bicycle && a.bicycle.is_some_and(|g| g > 0))
+}
+
 /// The ways `links` name, found on these arms (running out along `outs`) and lanes: those whose
 /// arm or lane is not there any more left out, each once, in order.
 pub(super) fn resolve(lanes: &[LaneEnd], outs: &[f64], links: &[Link]) -> Vec<Way> {
@@ -97,7 +101,9 @@ pub(super) fn resolve(lanes: &[LaneEnd], outs: &[f64], links: &[Link]) -> Vec<Wa
         .iter()
         .filter_map(|l| {
             let (i, j) = (arm_along(outs, l.from)?, arm_along(outs, l.to)?);
-            (i != j && l.lane_in < lanes_of(lanes, i, true).len() && l.lane_out < lanes_of(lanes, j, false).len()).then_some((i, l.lane_in, j, l.lane_out))
+            let a = *lanes_of(lanes, i, true).get(l.lane_in)?;
+            let b = *lanes_of(lanes, j, false).get(l.lane_out)?;
+            (i != j && compatible(a, b)).then_some((i, l.lane_in, j, l.lane_out))
         })
         .collect();
     v.sort();
@@ -132,6 +138,7 @@ pub(super) fn chosen_ways<'a>(lanes: &'a [LaneEnd], arms: usize, ways: &[Way], f
         .filter_map(|&(i, k, j, l)| {
             let a = *lanes_of(lanes, i, true).get(k)?;
             let b = *lanes_of(lanes, j, false).get(l)?;
+            if !compatible(a, b) { return None; }
             let blinker = auto.iter().find(|w| w.3 == i && w.1.arm == j).map(|w| w.2).unwrap_or_else(|| blinker_of(signed_turn(a.flow, b.flow)));
             Some((a, b, blinker, i))
         })
@@ -285,6 +292,8 @@ pub struct ArmView {
     /// meets the junction and the heading its traffic moves with there.
     pub ins: Vec<(DVec2, f64)>,
     pub outs: Vec<(DVec2, f64)>,
+    pub bicycle_ins: Vec<Option<usize>>,
+    pub bicycle_outs: Vec<Option<usize>>,
     /// Whether its road can have a turning lane, or its median end as an island.
     pub turning: super::ArmTurning,
 }
@@ -293,7 +302,7 @@ pub struct ArmView {
 /// road's model is not loaded).
 pub fn lane_view(doc: &Document, assets: &mut Assets, arms: &[Arm], opts: &Options) -> Option<LaneView> {
     let (_, lanes) = arm_ends(doc, assets, arms)?;
-    let geo: Vec<ArmGeo> = arms.iter().map(|a| arm_geometry(doc, assets, a)).collect::<Option<_>>()?;
+    let geo: Vec<ArmGeo> = geometry(doc, assets, arms, None)?;
     let turning: Vec<super::ArmTurning> = arms.iter().zip(&geo).map(|(a, g)| super::turn_lane::arm_turning(doc, assets, a, g)).collect();
     // (the arms with a turning lane as the plate lays them: their mouths in from their roads'
     // ends, the turning lane one more lane coming in)
@@ -303,7 +312,7 @@ pub fn lane_view(doc: &Document, assets: &mut Assets, arms: &[Arm], opts: &Optio
     let PlateFrame { arms: geo, lanes, .. } = frame;
     let outs: Vec<f64> = geo.iter().map(|g| g.out).collect();
     let ends = |i: usize, incoming: bool| lanes_of(&lanes, i, incoming).iter().map(|l| (l.pos.truncate(), l.flow)).collect();
-    let views = geo.iter().enumerate().map(|(i, g)| ArmView { out: g.out, end: g.end.truncate(), right_w: g.right_w, left_w: g.left_w, ins: ends(i, true), outs: ends(i, false), turning: turning[i] }).collect();
+    let views = geo.iter().enumerate().map(|(i, g)| ArmView { out: g.out, end: g.end.truncate(), right_w: g.right_w, left_w: g.left_w, ins: ends(i, true), outs: ends(i, false), bicycle_ins: lanes_of(&lanes, i, true).iter().map(|l| l.bicycle).collect(), bicycle_outs: lanes_of(&lanes, i, false).iter().map(|l| l.bicycle).collect(), turning: turning[i] }).collect();
     Some(LaneView { arms: views, auto: auto_links(&lanes, &outs, opts.fork) })
 }
 
@@ -320,7 +329,7 @@ impl LaneView {
             .iter()
             .filter_map(|l| {
                 let (i, j) = (arm_along(&outs, l.from)?, arm_along(&outs, l.to)?);
-                (i != j && l.lane_in < self.arms[i].ins.len() && l.lane_out < self.arms[j].outs.len()).then_some((i, l.lane_in, j, l.lane_out))
+                self.compatible(i, l.lane_in, j, l.lane_out).then_some((i, l.lane_in, j, l.lane_out))
             })
             .collect();
         v.sort();
@@ -331,6 +340,13 @@ impl LaneView {
     /// The ways chosen once the way from lane `lane_in` of arm `from` to lane `lane_out` of
     /// arm `to` is put in, or taken away if it was there (starting from the junction's own
     /// ways where none were chosen).
+    fn compatible(&self, i: usize, k: usize, j: usize, l: usize) -> bool {
+        if i == j { return false; }
+        let Some(a) = self.arms.get(i).and_then(|a| a.bicycle_ins.get(k)) else { return false };
+        let Some(b) = self.arms.get(j).and_then(|a| a.bicycle_outs.get(l)) else { return false };
+        (a.is_none() && b.is_none()) || (a == b && a.is_some_and(|g| g > 0))
+    }
+
     pub fn toggle(&self, chosen: Option<&[Link]>, from: usize, lane_in: usize, to: usize, lane_out: usize) -> Vec<Link> {
         let mut ways = self.ways(chosen);
         let w = (from, lane_in, to, lane_out);
@@ -338,7 +354,8 @@ impl LaneView {
             Some(n) => {
                 ways.remove(n);
             }
-            None => ways.push(w),
+            None if self.compatible(from, lane_in, to, lane_out) => ways.push(w),
+            None => {},
         }
         ways.sort();
         ways.iter().map(|&(i, k, j, l)| Link { from: self.arms[i].out, lane_in: k, to: self.arms[j].out, lane_out: l }).collect()

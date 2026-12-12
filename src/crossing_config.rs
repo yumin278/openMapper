@@ -114,6 +114,13 @@ impl TemplateRule {
     }
 }
 
+/// The two unscheduled vehicle-group density rules on each bicycle path.
+pub fn bicycle_template_rules(paths: &[(usize, usize)]) -> Vec<TemplateRule> {
+    paths.iter().filter(|(_, g)| *g > 0).flat_map(|&(path, group)| {
+        [(0.0,0.0), (group as f64,1.0)].map(|(extra,value)| TemplateRule { path_index:path as i32, kind:"trafficdensity".into(), value, extra })
+    }).collect()
+}
+
 /// The template a bus bay's own lanes get: buses only, and no cars, as OMSI 2 writes them.
 pub fn bus_template_rules(indices: &[usize]) -> Vec<TemplateRule> {
     indices

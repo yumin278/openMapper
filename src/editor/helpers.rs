@@ -191,13 +191,14 @@ pub(super) fn fold_into_plate(doc: &mut Document, assets: &mut Assets, content: 
 /// from the one to the other (as a junction of two roads), else a bend of the first's type.
 /// Gives back whether the plate was laid (false: the ends are only joined by a bend).
 pub(super) fn join_two(doc: &mut Document, assets: &mut Assets, adapt: bool, follow: bool, content: &Path, asphalt: Option<&Path>, a: &crate::junction::Arm, b: &crate::junction::Arm) -> bool {
-    if adapt && width_step(doc, assets, a, b).is_some() {
+    let special = crate::junction::has_special_arms(doc, &[*a,*b]);
+    if special || (adapt && width_step(doc, assets, a, b).is_some()) {
         let ends = arm_ends_world(doc, &[*a, *b]);
         if ends.len() == 2 {
             let centre = (ends[0] + ends[1]) * 0.5;
             match crate::junction::make_with(doc, assets, content, asphalt, centre, &[*a, *b], &crate::junction::Options::default()) {
                 Ok(_) => {
-                    if follow {
+                    if follow && can_conform(doc, &ends, [a,b].map(|arm|doc.spline(arm.key,arm.id).map(|s|s.file.as_str()))) {
                         let reach = crate::junction::reach(doc, assets, centre, &[*a, *b]).max(4.0);
                         conform_disc(doc, centre, reach, &ends);
                     }
@@ -207,7 +208,8 @@ pub(super) fn join_two(doc: &mut Document, assets: &mut Assets, adapt: bool, fol
             }
         }
     }
-    join_arms(doc, a, b);
+    // A plain bend of the first road would invent missing bicycle/rail connections.
+    if !special { join_arms(doc, a, b); }
     false
 }
 
@@ -886,6 +888,21 @@ pub(super) fn arm_ends_world(doc: &Document, arms: &[crate::junction::Arm]) -> V
             Some(if a.at_end { c.end_point() } else { c.point_at(0.0) })
         })
         .collect()
+}
+
+/// Never reshape terrain for an elevated or buried end. An open cut can
+/// meet the terrain at its surface mouth, but not at its buried end.
+pub(crate) fn can_conform<'a>(
+    doc: &Document, ends: &[DVec3], files: impl IntoIterator<Item = Option<&'a str>>,
+) -> bool {
+    let mut files = files.into_iter();
+    !ends.is_empty() && ends.iter().all(|p| {
+        if (p.z - doc.ground(p.truncate())).abs() > 0.05 { return false; }
+        let Some(Some(file)) = files.next() else { return false };
+        crate::road_maker::bus_rules::road_spec_for(doc, file, doc.content_root.as_deref())
+            .is_none_or(|(_, spec)| spec.deck.is_none() && spec.tunnel.is_none_or(|shell|
+                shell.mode == crate::road_maker::TunnelMode::End))
+    }) && files.next().is_none()
 }
 
 /// Bring the ground under a junction to its plate: within `r` of the centre onto the plane

@@ -25,6 +25,7 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
             ui.group(|ui| {
                 ui.horizontal(|ui| {
                     ui.label(format!("{}", i + 1));
+                    if s.bicycle_strips.contains(&i) { ui.label(tr("Bicycle (0.5 m path)", "Велосипед (путь 0.5 м)")); }
                     ui.strong(match strip {
                         Strip::Lane { .. } => crate::i18n::tr("Lane", "Полоса движения"),
                         Strip::Median { .. } => crate::i18n::tr("Median", "Разделительная полоса"),
@@ -120,12 +121,22 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
                     }
                     _ => {}
                 }
+                let is_lane = matches!(strip, Strip::Lane { .. });
                 if let Strip::Lane { track, .. } | Strip::Median { track, .. } = strip {
                     let mut on = track.is_some();
                     if ui.checkbox(&mut on, tr("Tram track", "Путь трамвая")).changed() {
                         set_track(track, &mut s.wire_tex, &mut s.wire_pickup_tex, on, had_track, textures);
                     }
                     if let Some(track) = track {
+                        if is_lane {
+                            ui.checkbox(&mut track.tram_only, tr("Tram only (no car path)", "Только трамвай (без пути автомобилей)"));
+                        }
+                        ui.horizontal(|ui| {
+                            ui.label(tr("Rail direction", "Направление рельсов"));
+                            ui.selectable_value(&mut track.direction, None, tr("Both", "Оба"));
+                            ui.selectable_value(&mut track.direction, Some(Direction::Fwd), tr("Forward", "По ходу"));
+                            ui.selectable_value(&mut track.direction, Some(Direction::Back), tr("Backward", "Против хода"));
+                        });
                         texture_picker(ui, tr("Rail texture", "Текстура рельсов"), &mut track.rail_tex, textures,
                             tr("No texture (first texture)", "Без текстуры (первая текстура)"));
                     }
@@ -135,8 +146,11 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
     }
     if let Some(i) = remove {
         s.strips.remove(i);
+        s.bicycle_strips.retain(|j| *j != i);
+        for j in &mut s.bicycle_strips { if *j > i { *j -= 1; } }
     } else if let Some((a, b)) = swap {
         s.strips.swap(a, b);
+        for j in &mut s.bicycle_strips { if *j == a { *j = b; } else if *j == b { *j = a; } }
     }
     ui.horizontal(|ui| {
         ui.label(crate::i18n::tr("Add", "Добавить"));
@@ -184,6 +198,7 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
         if ui.button(tr("Centre barrier", "Центральное ограждение")).clicked() {
             let index = s.strips.iter().position(|strip| matches!(strip, Strip::Lane { dir: Direction::Fwd, .. }))
                 .filter(|&index| index > 0).unwrap_or(s.strips.len() / 2);
+            for j in &mut s.bicycle_strips { if *j >= index { *j += 1; } }
             s.strips.insert(index, Strip::CentreBarrier { tex: named_texture(textures, "str_betonplatten.bmp") });
         }
     });
@@ -198,7 +213,7 @@ pub(super) fn set_track(track: &mut Option<Track>, wire_tex: &mut PathBuf, wire_
         *track = None;
         return;
     }
-    *track = Some(Track { rail_tex: named_texture(textures, "rels.bmp") });
+    *track = Some(Track { rail_tex: named_texture(textures, "rels.bmp"), ..Default::default() });
     if !had_track {
         if wire_tex.as_os_str().is_empty() {
             *wire_tex = named_texture(textures, "Tunnelschwarz.tga");
@@ -212,6 +227,7 @@ pub(super) fn set_track(track: &mut Option<Track>, wire_tex: &mut PathBuf, wire_
 fn add_edge(spec: &mut RoadSpec, strip: Strip) {
     let right_occupied = matches!(spec.strips.last(), Some(Strip::Barrier { .. }));
     if right_occupied {
+        for j in &mut spec.bicycle_strips { *j += 1; }
         spec.strips.insert(0, strip);
     } else {
         spec.strips.push(strip);
