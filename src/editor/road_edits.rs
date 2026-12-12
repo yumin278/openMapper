@@ -772,13 +772,13 @@ impl Editor {
     /// The splines of a road, cut into pieces (`roads::split`), put into the map, linked to
     /// what its ends meet; inside an open step that keeps every tile.
     pub(crate) fn lay_road(&mut self, assets: &mut Assets, rel: &str, pieces: &[Seg], z0: f64, z1: f64, start: Anchor, end: Option<Anchor>, half: f64) -> Option<Vec<(TileKey, i64)>> {
-        self.lay_road_with(assets, rel, pieces, z0, z1, start, end, half, None)
+        self.lay_road_with(assets, rel, pieces, z0, z1, start, end, Some(half), None)
     }
 
     /// As `lay_road`, with the heights and grades at the joints given (a designed profile: the
     /// ground is then not brought to the road, the road keeps its own heights).
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn lay_road_with(&mut self, assets: &mut Assets, rel: &str, pieces: &[Seg], z0: f64, z1: f64, start: Anchor, end: Option<Anchor>, half: f64, given: Option<Vec<(f64, f64)>>) -> Option<Vec<(TileKey, i64)>> {
+    pub(super) fn lay_road_with(&mut self, assets: &mut Assets, rel: &str, pieces: &[Seg], z0: f64, z1: f64, start: Anchor, end: Option<Anchor>, terrain_half: Option<f64>, given: Option<Vec<(f64, f64)>>) -> Option<Vec<(TileKey, i64)>> {
         let pieces = pieces.to_vec();
         let designed = given.is_some();
         // (the heights before the map is borrowed to be written: with Surface on, the whole
@@ -906,7 +906,7 @@ impl Editor {
         }
         // (a road laid on a surface keeps that surface: the ground under it is not raised up to it)
         if !designed && self.follow_ground && self.auto_terrain && !self.keep_height && !self.snap_surface && !(self.tool == Tool::Logic) {
-            conform_ground(doc, &curves, half);
+            if let Some(half) = terrain_half { conform_ground(doc, &curves, half); }
         }
         // (the step stays open: the caller may cut the road it joined, in the same step)
         Some(made)
