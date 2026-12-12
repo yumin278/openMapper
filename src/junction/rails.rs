@@ -5,7 +5,7 @@ use crate::road_maker::tram::{LEFT_RAIL, RIGHT_RAIL, RAIL_V};
 fn key(l: &LaneEnd) -> (usize, usize) { (l.arm, l.rail.unwrap()) }
 
 /// Canonical physical endpoints, so two-way track geometry is only emitted once.
-fn movements(lanes: &[LaneEnd]) -> Vec<(&LaneEnd, &LaneEnd, i32)> {
+pub(super) fn movements(lanes: &[LaneEnd]) -> Vec<(&LaneEnd, &LaneEnd, i32)> {
     let mut out = Vec::new();
     for a in lanes.iter().filter(|l| l.kind == 2 && l.rail.is_some() && l.incoming) {
         for b in lanes.iter().filter(|l| l.kind == 2 && l.rail.is_some() && !l.incoming && l.arm != a.arm) {
@@ -136,7 +136,7 @@ mod tests {
         let lanes:Vec<_>=(0..4).flat_map(|i|[end(i,0,true,false),end(i,1,false,false)]).collect();
         let ways=movements(&lanes);
         assert_eq!(ways.len(),12);
-        let mut mesh=Mesh{verts:vec![],tris:vec![],textures:vec![],roadway:vec![],corners:vec![]};
+        let mut mesh=Mesh::default();
         let mat=mesh.material(None);
         for (a,b,d) in ways {
             assert_eq!(d,0); assert_ne!(a.arm,b.arm);
@@ -155,7 +155,7 @@ mod tests {
         let arms:Vec<_>=(0..3).map(|id|Arm{key:(0,0),id,at_end:false}).collect();
         let plate=PlateFrame{order:vec![0,1,2],turn:0.,arms:vec![],
             lanes:[0,2].into_iter().flat_map(|i|[end(i,0,true,true),end(i,0,false,true)]).collect()};
-        let mut mesh=Mesh{verts:vec![],tris:vec![],textures:vec![],roadway:vec![],corners:vec![]};
+        let mut mesh=Mesh::default();
         let paths=build(&doc,&arms,&plate,&mut mesh);
         assert!(paths.iter().all(|p|p.direction==2 && p.seg.radius==0.));
         assert_eq!(paths.iter().filter(|p|(p.seg.length-TURN_LEAD).abs()<1e-6).count(),2);
