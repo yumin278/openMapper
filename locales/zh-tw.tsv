@@ -5785,3 +5785,7 @@ The overhead wire's pantograph strip has no texture	架空線的集電弓偵測�
 The overhead wire is above the tunnel ceiling: raise it to at least {:.3}	架空線高於隧道天花板：天花板至少要 {:.3}
 The tunnel lamp hangs into the overhead wire above a track	隧道燈具懸入軌道上方的架空線
 Pantograph strip texture	集電弓偵測帶貼圖
+Use CS1 elevations	保留 CS1 原始高度
+Follow current terrain	跟隨目前地形
+Fixed elevation	指定統一高度
+CS1 surface road elevation	CS1 地面道路高度
