@@ -33,6 +33,18 @@ pub(super) fn trace(
         let s = doc.spline(a.key, a.id).unwrap();
         let model = assets.spline(&s.file).unwrap();
         let g = &geo[i];
+        assert!(g.blocks, "unexpected fallback {}", s.file);
+        assert!(
+            g.road_tex.is_some(),
+            "missing asphalt {} {:?}",
+            s.file,
+            model
+                .def
+                .textures
+                .iter()
+                .map(|t| &t.file)
+                .collect::<Vec<_>>()
+        );
         println!(
             "arm {i} {} end={} mirror={} out={} in={} half={} road=[{},{}] sides={}/{}",
             s.file,
@@ -50,6 +62,35 @@ pub(super) fn trace(
             crate::road_maker::bus_rules::road_spec_for(doc, &s.file, doc.content_root.as_deref())
                 .unwrap()
                 .1;
+        let mut spans = spec
+            .strips
+            .iter()
+            .zip(spec.strip_positions())
+            .filter(|(strip, _)| {
+                matches!(
+                    strip,
+                    crate::road_maker::Strip::Lane { .. }
+                        | crate::road_maker::Strip::Median { raised: false, .. }
+                        | crate::road_maker::Strip::CentreBarrier { .. }
+                )
+            })
+            .map(|(_, p)| p);
+        let first = spans.next().unwrap();
+        let last = spans.last().unwrap_or(first);
+        let mut expected = [-spec.output_x(first.0) as f64, spec.output_x(last.1) as f64];
+        if s.mirror != a.at_end {
+            expected.swap(0, 1);
+        }
+        assert!((g.left_w - expected[0]).abs() < 0.01 && (g.right_w - expected[1]).abs() < 0.01);
+        if s.file.contains("Basic_Road") {
+            assert!((g.right_w - 5.5).abs() < 0.01);
+        }
+        if s.file.contains("Medium_Road_Monorail") {
+            assert!((g.right_w - 11.5).abs() < 0.01);
+        }
+        if s.file.contains("Tram_Track_Slope") {
+            assert!((g.right_w - 5.).abs() < 0.01);
+        }
         println!("{:?}", spec.strips);
         for (j, p) in model.def.paths.iter().enumerate() {
             println!(
@@ -57,6 +98,41 @@ pub(super) fn trace(
                 p.kind, p.direction, p.start[0]
             );
         }
+    }
+    assert!(
+        mesh.textures[0]
+            .as_ref()
+            .unwrap()
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("str_asphdrk_junction2_"),
+        "{:?}",
+        mesh.textures
+    );
+    if case == "mixed" {
+        let s = doc.spline(arms[2].key, arms[2].id).unwrap();
+        let (file, _) = crate::road_maker::bus_rules::road_spec_for(doc, &s.file, None).unwrap();
+        std::fs::remove_file(file.with_extension("road.json")).unwrap();
+        let mixed = geometry(doc, assets, arms, None).unwrap();
+        assert!(mixed.iter().all(|g| !g.blocks));
+        let reference = arms
+            .iter()
+            .map(|a| arm_geometry(doc, assets, a).unwrap())
+            .collect::<Vec<_>>();
+        let bytes = |gs: &[ArmGeo]| {
+            let m = junction_mesh(gs, DVec3::new(150., 150., 69.), None, 8., 0.);
+            let names = m
+                .textures
+                .iter()
+                .map(|p| {
+                    p.as_ref()
+                        .map_or(String::new(), |p| p.to_string_lossy().into_owned())
+                })
+                .collect::<Vec<_>>();
+            mesh_x(&m, &names).into_bytes()
+        };
+        assert_eq!(bytes(&mixed), bytes(&reference));
     }
     for l in lanes {
         println!("{l:?}");
@@ -88,9 +164,9 @@ pub(super) fn trace(
     } else {
         assert!(walks >= 2, "both outer sidewalks must be present");
     }
-    for (i,g) in geo.iter().enumerate() {
-        for l in lanes.iter().filter(|l|l.arm==i && l.kind==1) {
-            let x=(l.pos-g.end).truncate().dot(roads::right(g.out));
+    for (i, g) in geo.iter().enumerate() {
+        for l in lanes.iter().filter(|l| l.arm == i && l.kind == 1) {
+            let x = (l.pos - g.end).truncate().dot(roads::right(g.out));
             assert!(x < -g.left_w || x > g.right_w, "walk inside roadway {l:?}");
         }
     }
@@ -166,9 +242,13 @@ pub(super) fn trace(
 
 fn generate(case: &'static str, arms: &[(f64, bool, &str, &str, &str)]) {
     let root = tests::test_dir(case);
-    let tex = root.join("road.png");
+    let tex = root.join("str_asphdrk.png");
     image::RgbaImage::from_pixel(8, 8, image::Rgba([80, 80, 80, 255]))
         .save(&tex)
+        .unwrap();
+    let paving = root.join("str_k_gehweg.png");
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([130, 130, 130, 255]))
+        .save(&paving)
         .unwrap();
     let mut xml = String::from(
         r#"<osm version="0.6"><node id="1" lat="0" lon="0"><tag k="ele" v="69"/></node>"#,
@@ -214,7 +294,7 @@ fn generate(case: &'static str, arms: &[(f64, bool, &str, &str, &str)]) {
     ed.content_dir = Some(root.clone());
     let mut assets = Assets::new(root.join("omsi"), root.clone());
     let types = StreetTypes {
-        make: Some((tex.clone(), tex)),
+        make: Some((tex, paving)),
         heights: plan.heights,
         ..Default::default()
     };
@@ -317,6 +397,46 @@ fn cs1_walk_width() {
         &[
             (9., false, &wide, "Wide", ""),
             (189., true, &narrow, "Narrow", ""),
+        ],
+    );
+}
+
+const BASIC: &str = "Pedestrian/None/2/-6.75/2.5;Parking/Car/B/-4.25/2.5;Vehicle/Car/B/-1.5/3;Vehicle/Car/F/1.5/3;Parking/Car/F/4.25/2.5;Pedestrian/None/2/6.75/2.5";
+const MONO: &str = "Pedestrian/None/2/-12.75/2.5;Parking/Car/B/-10.25/2.5;Vehicle/Car/B/-7.5/3;Vehicle/Car/B/-4.25/3.5;Vehicle/Monorail/B/-1.5/3;None/None/0/0/5;Vehicle/Monorail/F/1.5/3;Vehicle/Car/F/4.25/3.5;Vehicle/Car/F/7.5/3;Parking/Car/F/10.25/2.5;Pedestrian/None/2/12.75/2.5";
+const WIDE: &str = "Pedestrian/None/2/-8/4;Vehicle/Car/B/-4.5/3;Vehicle/Car/B/-1.5/3;Vehicle/Car/F/1.5/3;Vehicle/Car/F/4.5/3;Pedestrian/None/2/8/4";
+const BIKE: &str = "Pedestrian/None/2/-6/2;Vehicle/Car/F/-3.5/3;Vehicle/Car/F/-0.5/3;Vehicle/Car/F/2.5/3;Vehicle/Bicycle/F/4.5/1;Pedestrian/None/2/6/2";
+
+#[test]
+fn cs1_basic_shoulders() {
+    generate(
+        "basic",
+        &[
+            (0., false, BASIC, "Basic Road", ""),
+            (90., false, BASIC, "Basic Road", ""),
+            (180., true, BASIC, "Basic Road", ""),
+        ],
+    );
+}
+#[test]
+fn cs1_305ecb() {
+    generate(
+        "305ecb",
+        &[
+            (0., false, MONO, "Medium Road Monorail", ""),
+            (90., false, BIKE, "Small 3 Lane 1 Way Road with Bike", ""),
+            (180., true, WIDE, "Medium Road with Wide Sidewalks", ""),
+        ],
+    );
+}
+
+#[test]
+fn cs1_mixed_legacy() {
+    generate(
+        "mixed",
+        &[
+            (0., false, BASIC, "Basic Road", ""),
+            (90., false, MONO, "Medium Road Monorail", ""),
+            (180., true, WIDE, "Medium Road with Wide Sidewalks", ""),
         ],
     );
 }

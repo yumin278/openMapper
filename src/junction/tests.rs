@@ -582,7 +582,7 @@ fn a_junction_object_carries_its_roads_markings() {
 #[test]
 fn a_junction_mesh_reads_back_through_openomsi() {
     let arm = |end: DVec3, out: f64| ArmGeo {
-        deck:None,
+        blocks:false, deck:None,
         end,
         out,
         right_w: 3.5,

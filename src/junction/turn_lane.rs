@@ -812,8 +812,9 @@ pub(super) fn arm_turning(doc: &Document, assets: &mut Assets, a: &Arm, g: &ArmG
 /// and why is said. `touch` is told of each tile before it changes.
 pub fn fit_roads(doc: &mut Document, assets: &mut Assets, arms: &mut [Arm], old: &[TurnLane], new: &mut Vec<TurnLane>, touch: &mut dyn FnMut(&Document, TileKey)) -> Vec<&'static str> {
     let mut problems = Vec::new();
-    for a in arms.iter_mut() {
-        let Some(g) = arm_geometry(doc, assets, a) else { continue };
+    let sections = blocks::available(doc, assets, arms);
+    for (a,g) in arms.iter_mut().zip(sections) {
+        let Some(g) = g else { continue };
         let was = asked(old, g.out);
         let outs: Vec<f64> = new.iter().map(|t| t.out).collect();
         let at = lanes_conn::arm_along(&outs, g.out);

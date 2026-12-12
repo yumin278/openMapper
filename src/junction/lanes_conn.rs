@@ -302,7 +302,7 @@ pub struct ArmView {
 /// road's model is not loaded).
 pub fn lane_view(doc: &Document, assets: &mut Assets, arms: &[Arm], opts: &Options) -> Option<LaneView> {
     let (_, lanes) = arm_ends(doc, assets, arms)?;
-    let geo: Vec<ArmGeo> = arms.iter().map(|a| arm_geometry(doc, assets, a)).collect::<Option<_>>()?;
+    let geo: Vec<ArmGeo> = geometry(doc, assets, arms, None)?;
     let turning: Vec<super::ArmTurning> = arms.iter().zip(&geo).map(|(a, g)| super::turn_lane::arm_turning(doc, assets, a, g)).collect();
     // (the arms with a turning lane as the plate lays them: their mouths in from their roads'
     // ends, the turning lane one more lane coming in)
