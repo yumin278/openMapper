@@ -158,6 +158,27 @@ impl MapgenUi {
                     ui.add_enabled_ui(o.roads, |ui| {
                         ui.checkbox(&mut o.paths, tr("Footpaths and cycleways", "Пешеходные и велодорожки"));
                         ui.checkbox(&mut o.crossings, tr("Zebra crossings at junctions", "Пешеходные переходы на перекрёстках"));
+                        use crate::editor::Cs1Height;
+                        let original = tr("Use CS1 elevations", "Высоты CS1");
+                        let terrain = tr("Follow current terrain", "По текущему рельефу");
+                        let fixed = tr("Fixed elevation", "Заданная высота");
+                        let label = match o.cs1_height {
+                            Cs1Height::Original => original,
+                            Cs1Height::Terrain => terrain,
+                            Cs1Height::Fixed(_) => fixed,
+                        };
+                        ui.label(tr("CS1 surface road elevation", "Высота наземных дорог CS1"));
+                        egui::ComboBox::from_id_salt("cs1 surface elevation").selected_text(label).show_ui(ui, |ui| {
+                            ui.selectable_value(&mut o.cs1_height, Cs1Height::Original, original);
+                            ui.selectable_value(&mut o.cs1_height, Cs1Height::Terrain, terrain);
+                            if ui.selectable_label(matches!(o.cs1_height, Cs1Height::Fixed(_)), fixed).clicked()
+                                && !matches!(o.cs1_height, Cs1Height::Fixed(_)) {
+                                o.cs1_height = Cs1Height::Fixed(0.0);
+                            }
+                        });
+                        if let Cs1Height::Fixed(z) = &mut o.cs1_height {
+                            ui.add(egui::DragValue::new(z).speed(0.01).suffix(" m").max_decimals(3));
+                        }
                         let groups = &doc.traffic.veh_groups;
                         let detected = crate::road_rules::bicycle_group(groups, o.bicycle_group.as_deref());
                         let shown = detected.and_then(|i| groups.get(i)).map(|g| g.0.as_str()).unwrap_or(tr("No bicycle group (surface only)", "Нет группы велосипедов (только покрытие)")).to_string();

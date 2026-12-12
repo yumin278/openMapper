@@ -52,6 +52,7 @@ pub fn lay(ed: &mut Editor, assets: &mut Assets, roots: &crate::install::Roots, 
                     apron: None,
                     paved: Vec::new(),
                     heights: r.heights.clone(),
+                    cs1_height: opt.cs1_height,
                     lights: Default::default(),
                     crossings: plan.junctions.crossings.clone(),
                 };
