@@ -691,7 +691,9 @@ impl Editor {
             if follow {
                 let ends: Vec<DVec3> = d.ends();
                 let r = plan.arms.iter().map(|a| a.reach).fold(0.0, f64::max) + j.arms.iter().map(|a| a.profile.walk_left.max(a.profile.walk_right)).fold(0.0, f64::max) + 1.0;
-                conform_disc(doc, d.centre.extend(d.z - j.arms.first().map(|a| a.profile.road_z).unwrap_or(0.1)), r, &ends);
+                if crate::editor::can_conform(doc, &ends, j.arms.iter().map(|a| Some(a.road.as_str()))) {
+                    conform_disc(doc, d.centre.extend(d.z - j.arms.first().map(|a| a.profile.road_z).unwrap_or(0.1)), r, &ends);
+                }
             }
             Ok((k, id))
         })();
