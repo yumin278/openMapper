@@ -48,15 +48,25 @@ fn file_name(p: &Path) -> String {
 
 /// Imported JSON-only road designs are selectable before the maker creates an SLI.
 fn imported_drafts(content: &Path, map_left_hand: bool) -> Vec<(String, RoadSpec, MakerTarget)> {
-    let folder = content.join("Splines").join("openMapper");
-    let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
-    let mut drafts = Vec::new();
+    let folder = crate::doc::safe::own_path(content, "Splines\\openMapper");
+    let Ok(entries) = std::fs::read_dir(&folder) else { return Vec::new() };
+    let mut files = Vec::new();
     for entry in entries.flatten() {
-        let json = entry.path();
+        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            if let Ok(children) = std::fs::read_dir(entry.path()) {
+                files.extend(children.flatten().map(|child| child.path()));
+            }
+        } else {
+            files.push(entry.path());
+        }
+    }
+    let mut drafts = Vec::new();
+    for json in files {
         let Some(stem) = json.file_name().and_then(|name| name.to_str())
             .and_then(|name| name.strip_suffix(".road.json")) else { continue };
         let sli = json.with_file_name(format!("{stem}.sli"));
-        let rel = format!("Splines\\openMapper\\{stem}.sli");
+        let Ok(relative) = sli.strip_prefix(&folder) else { continue };
+        let rel = format!("Splines\\openMapper\\{}", relative.to_string_lossy().replace('/', "\\"));
         if let (Some(spec), Some(target)) = (
             RoadSpec::of_with_traffic(&sli, map_left_hand),
             MakerTarget::open(rel.clone(), sli),
@@ -156,7 +166,7 @@ impl RoadBlocks {
                             if let Some(warning) = spec.maker_filename_warning(if renamed { None } else { self.maker_target.as_ref() }) { ui.colored_label(Color32::YELLOW, warning); }
                             ui.add_space(6.0);
                             ui.horizontal(|ui| {
-                                let new_rel = spec.maker_filename(None);
+                                let new_rel = spec.maker_new_filename(self.maker_target.as_ref());
                                 let original_rel = self.maker_target.as_ref().map(|t| t.rel().to_string());
                                 let save_as_label = tr("Save as a new road type: {file}", "Сохранить как новый тип дороги: {file}").replace("{file}", &new_rel);
                                 let overwrite_label = tr("Overwrite: {file}", "Перезаписать: {file}").replace("{file}", original_rel.as_deref().unwrap_or_default());

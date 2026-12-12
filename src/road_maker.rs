@@ -23,7 +23,7 @@ mod strips;
 mod migration;
 mod free_layout;
 mod structures;
-mod tram;
+pub(crate) mod tram;
 #[cfg(test)]
 mod tram_tests;
 mod naming;
@@ -282,6 +282,10 @@ pub struct RoadSpec {
     pub source_height_profile: Vec<HeightSpan>,
     /// Canonical cross section, in physical left-to-right order.
     pub strips: Vec<Strip>,
+    /// Physical strip indices of bicycle-only Lane blocks; their kind-0 path is 0.5 m wide.
+    /// Kept separately from surface widths for backward compatibility with existing strip JSON.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bicycle_strips: Vec<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deck: Option<Deck>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -345,7 +349,7 @@ pub struct RoadSpec {
 
 impl Default for RoadSpec {
     fn default() -> Self {
-        RoadSpec { imported_sli: false, x_offset: 0.0, source_x_origin: 0.0, source_height_profile: Vec::new(), bay_paths: Vec::new(), bus_paths: Vec::new(), advanced: false, mode_error: None, strips: Vec::new(), deck: None, tunnel: None, wire_tex: PathBuf::new(), wire_pickup_tex: PathBuf::new(), season_textures: false, left_hand: None, name: String::new(), lanes_fwd: 1, lanes_back: 1, lane_width: 3.5, median: 0.0, median_raised: false, footway: 3.0, footway_right: None, kerb: 0.15, pocket: 0.0, roadway_tex: PathBuf::new(), footway_tex: PathBuf::new(), footway_right_tex: PathBuf::new(), median_tex: PathBuf::new(), marked: false, markings: Vec::new(), hand: None }
+        RoadSpec { imported_sli: false, x_offset: 0.0, source_x_origin: 0.0, source_height_profile: Vec::new(), bay_paths: Vec::new(), bus_paths: Vec::new(), advanced: false, mode_error: None, strips: Vec::new(), bicycle_strips: Vec::new(), deck: None, tunnel: None, wire_tex: PathBuf::new(), wire_pickup_tex: PathBuf::new(), season_textures: false, left_hand: None, name: String::new(), lanes_fwd: 1, lanes_back: 1, lane_width: 3.5, median: 0.0, median_raised: false, footway: 3.0, footway_right: None, kerb: 0.15, pocket: 0.0, roadway_tex: PathBuf::new(), footway_tex: PathBuf::new(), footway_right_tex: PathBuf::new(), median_tex: PathBuf::new(), marked: false, markings: Vec::new(), hand: None }
     }
 }
 
@@ -464,6 +468,11 @@ impl RoadSpec {
         self.output_x(Self::strip_path_center(strip, lo, hi))
     }
 
+    pub fn bicycle_path_indices(&self) -> Vec<i32> {
+        self.strips.iter().enumerate().filter(|(_, s)| s.has_ai_path()).enumerate()
+            .filter_map(|(path, (strip, s))| (self.bicycle_strips.contains(&strip) && matches!(s, Strip::Lane { .. })).then_some(path as i32)).collect()
+    }
+
     pub fn bus_path_indices(&self) -> Vec<usize> {
         self.strips
             .iter()
@@ -486,6 +495,9 @@ impl RoadSpec {
         let mut issues = self.blocking_errors();
         issues.extend(self.warnings());
         let strips = self.effective_strips();
+        if !self.bicycle_strips.is_empty() {
+            issues.push(crate::i18n::tr("Contains bicycle paths", "Есть велосипедные пути").into());
+        }
         if strips.iter().any(|s| s.track().is_some()) {
             issues.push(crate::i18n::tr("Contains a tram track", "Есть путь трамвая").into());
         }
@@ -768,6 +780,10 @@ impl RoadSpec {
         }).collect()
     }
 
+    pub(crate) fn structure_faces(&self) -> Vec<structures::Face<'_>> {
+        structures::faces(self, &self.strips, &self.strip_positions())
+    }
+
     pub(crate) fn structure_outline(&self) -> Vec<([f32; 2], [f32; 2])> {
         let positions = strips::positions(&self.strips);
         structures::faces(self, &self.strips, &positions).into_iter()
@@ -920,25 +936,39 @@ impl RoadSpec {
     }
 
     pub fn write_in_maker(&self, content: &Path, left_hand: bool, edit: Option<&MakerTarget>) -> anyhow::Result<String> {
-        self.write_in_maker_as(content, left_hand, edit, false)
+        self.write_in_maker_as(content, left_hand, edit, false, None)
     }
 
     /// Write an edited road under the name currently entered instead of replacing its source.
     pub fn write_in_maker_as_new(&self, content: &Path, left_hand: bool, edit: &MakerTarget) -> anyhow::Result<String> {
-        self.write_in_maker_as(content, left_hand, Some(edit), true)
+        self.write_in_maker_as(content, left_hand, Some(edit), true, None)
     }
 
-    fn write_in_maker_as(&self, content: &Path, left_hand: bool, edit: Option<&MakerTarget>, save_as: bool) -> anyhow::Result<String> {
+    pub(crate) fn write_generated_type(&self, content: &Path, map_dir: &Path, left_hand: bool) -> anyhow::Result<String> {
+        let rel = self.generated_filename(map_dir)?;
+        self.write_in_maker_as(content, left_hand, None, false, Some(rel))
+    }
+
+    fn write_in_maker_as(&self, content: &Path, left_hand: bool, edit: Option<&MakerTarget>, save_as: bool, generated: Option<String>) -> anyhow::Result<String> {
         let mut spec = self.normalised(left_hand);
         spec.bus_paths = spec.bus_path_indices();
         spec.bay_paths = spec.bay_path_indices();
         spec.validate().map_err(anyhow::Error::msg)?;
         let destination_edit = if save_as { None } else { edit };
-        let rel = spec.maker_filename(destination_edit);
+        let is_generated = generated.is_some();
+        let rel = generated.unwrap_or_else(|| if save_as { spec.maker_new_filename(edit) } else { spec.maker_filename(destination_edit) });
         static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let _guard = WRITE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        spec.check_maker_target(content, destination_edit)?;
         let path = crate::doc::safe::own_path(content, &rel);
+        if is_generated && spec.matches_generated_type(&path, left_hand) {
+            log::info!("generated road type reused: {rel}");
+            return Ok(rel);
+        }
+        if is_generated || save_as {
+            spec.check_maker_destination(content, &rel, destination_edit)?;
+        } else {
+            spec.check_maker_target(content, destination_edit)?;
+        }
         if let Some(edit) = edit {
             log::info!("road maker: original filename {:?}, new filename {:?}, action {}, destination {:?}",
                 edit.rel(), spec.maker_filename(None), if save_as { "save as" } else { "overwrite" }, rel);
@@ -947,6 +977,7 @@ impl RoadSpec {
             spec.copy_edited_assets(edit.unwrap(), &path)?;
         }
         spec.write_normalised(&path)?;
+        if is_generated { log::info!("generated road type written: {rel}"); }
         if save_as {
             spec.copy_edited_marks(edit.unwrap(), &path)?;
         }
@@ -1098,15 +1129,7 @@ impl RoadSpec {
             None => {}
         }
         // (the spec beside it, so the road can be opened in the maker again)
-        let mut saved = serde_json::to_value(self)?;
-        if !self.imported_sli && self.simple_mode_issues().is_empty() {
-            let projected = serde_json::to_value(self.projection())?;
-            for field in Self::LEGACY_FIELDS { saved[field] = projected[field].clone(); }
-            saved["footway_tex"] = projected["footway_tex"].clone();
-            saved["footway_right_tex"] = projected["footway_right_tex"].clone();
-        } else {
-            for field in Self::LEGACY_FIELDS { saved.as_object_mut().unwrap().remove(field); }
-        }
+        let saved = self.saved_metadata()?;
         crate::doc::safe::write_atomic(&path.with_extension("road.json"), serde_json::to_string_pretty(&saved)?.as_bytes())?;
         log::info!("road maker: wrote {}", path.with_extension("road.json").display());
         let marks = path.with_extension("marks.png");
@@ -1117,6 +1140,37 @@ impl RoadSpec {
             }
         }
         Ok(())
+    }
+
+    /// Serialize the normalized spec exactly as the maker stores its sidecar.
+    fn saved_metadata(&self) -> anyhow::Result<serde_json::Value> {
+        let mut saved = serde_json::to_value(self)?;
+        if !self.imported_sli && self.simple_mode_issues().is_empty() {
+            let projected = serde_json::to_value(self.projection())?;
+            for field in Self::LEGACY_FIELDS { saved[field] = projected[field].clone(); }
+            saved["footway_tex"] = projected["footway_tex"].clone();
+            saved["footway_right_tex"] = projected["footway_right_tex"].clone();
+        } else {
+            for field in Self::LEGACY_FIELDS { saved.as_object_mut().unwrap().remove(field); }
+        }
+        Ok(saved)
+    }
+
+    /// Automatic street generation may reuse an identical complete resource, but
+    /// must never overwrite another road or adopt an unfinished JSON-only draft.
+    fn matches_generated_type(&self, path: &Path, left_hand: bool) -> bool {
+        if !path.is_file() || path.with_extension("marks.png").exists() {
+            return false;
+        }
+        let compare = || -> anyhow::Result<bool> {
+            let saved: RoadSpec = serde_json::from_str(&std::fs::read_to_string(path.with_extension("road.json"))?)?;
+            // The persisted compatibility fields are projected from strips, so
+            // compare the typed round-tripped representation, not the raw input.
+            let expected_json = serde_json::to_string(&self.normalised(left_hand).saved_metadata()?)?;
+            let expected: RoadSpec = serde_json::from_str(&expected_json)?;
+            Ok(saved == expected)
+        };
+        compare().unwrap_or(false)
     }
 
     /// The spec a road type was made with here, if it was.

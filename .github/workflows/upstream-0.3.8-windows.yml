@@ -8,6 +8,8 @@ on:
       - feature/road-drawing-workflow
       - feature/junction-path-and-signal-fixes
       - feature/footway-path-alignment
+      - fix/mapgen-reuse-road-types
+      - feature/cs1-lane-cross-sections
   workflow_dispatch:
 
 permissions:
@@ -45,6 +47,33 @@ jobs:
       - name: Footway alignment regression tests
         if: github.ref_name == 'feature/footway-path-alignment'
         run: cargo test --release --locked footway -- --nocapture
+
+      - name: Map generator road type reuse regression
+        if: github.ref_name == 'fix/mapgen-reuse-road-types'
+        run: |
+          cargo test --release --locked mapgen_reuses_identical_road_types_without_overwriting -- --nocapture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --release --locked map_scoped_generated_roads_are_editable_in_blocks -- --nocapture
+
+      - name: CS1 cross-section regressions
+        if: github.ref_name == 'feature/cs1-lane-cross-sections'
+        run: |
+          cargo test --release --locked cs1 -- --nocapture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --release --locked tram_tests -- --nocapture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --release --locked mapgen_reuses_identical_road_types_without_overwriting -- --nocapture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --release --locked junction:: -- --nocapture
+
+      - name: Upload junction mesh preview
+        if: github.ref_name == 'feature/cs1-lane-cross-sections'
+        uses: actions/upload-artifact@v7
+        with:
+          name: cs1-junction-mesh-preview
+          path: target/junction-preview/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Build portable Windows x64 ZIP
         shell: pwsh

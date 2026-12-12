@@ -39,8 +39,24 @@ impl RoadSpec {
         edit.map(|target| target.rel.clone()).unwrap_or_else(|| format!("Splines\\openMapper\\{}.sli", self.file_stem()))
     }
 
+    /// A renamed copy stays in the source road's directory, including map-scoped roads.
+    pub fn maker_new_filename(&self, edit: Option<&MakerTarget>) -> String {
+        match edit.and_then(|target| target.rel().rsplit_once('\\')) {
+            Some((parent, _)) => format!("{parent}\\{}.sli", self.file_stem()),
+            None => self.maker_filename(None),
+        }
+    }
+
     pub fn maker_name_changed(&self, edit: Option<&MakerTarget>) -> bool {
-        edit.is_some_and(|target| !self.maker_filename(None).eq_ignore_ascii_case(target.rel()))
+        edit.is_some_and(|target| !self.maker_new_filename(edit).eq_ignore_ascii_case(target.rel()))
+    }
+
+    /// Use the actual map folder name, not its localized display name.
+    pub(crate) fn generated_filename(&self, map_dir: &Path) -> anyhow::Result<String> {
+        let name = map_dir.file_name().and_then(|n| n.to_str())
+            .filter(|n| !n.is_empty() && !n.contains(['\\', '/', ':']))
+            .ok_or_else(|| anyhow::anyhow!("Invalid map folder: {}", map_dir.display()))?;
+        Ok(format!("Splines\\openMapper\\{name}\\{}.sli", self.file_stem()))
     }
 
     pub fn maker_filename_warning(&self, edit: Option<&MakerTarget>) -> Option<String> {
@@ -52,12 +68,15 @@ impl RoadSpec {
     }
 
     pub(super) fn check_maker_target(&self, content: &Path, edit: Option<&MakerTarget>) -> anyhow::Result<()> {
-        let rel = self.maker_filename(edit);
-        let path = own_path(content, &rel);
+        self.check_maker_destination(content, &self.maker_filename(edit), edit)
+    }
+
+    pub(super) fn check_maker_destination(&self, content: &Path, rel: &str, edit: Option<&MakerTarget>) -> anyhow::Result<()> {
+        let path = own_path(content, rel);
         if (path.try_exists()? || path.with_extension("road.json").try_exists()?)
             && !edit.is_some_and(|target| target.owns(&path))
         {
-            return Err(conflict(&rel));
+            return Err(conflict(rel));
         }
 
         Ok(())

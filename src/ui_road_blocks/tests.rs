@@ -59,7 +59,7 @@ fn a_new_tram_track_takes_the_stock_pictures_when_installed() {
     let textures = vec![PathBuf::from("x/TUNNELSCHWARZ.tga"), PathBuf::from("x/ol_trans.TGA"), PathBuf::from("x/RELS.bmp")];
     let (mut track, mut wire, mut pickup): (Option<Track>, PathBuf, PathBuf) = (None, PathBuf::new(), PathBuf::new());
     strip_panel::set_track(&mut track, &mut wire, &mut pickup, true, false, &textures);
-    assert_eq!(track, Some(Track { rail_tex: "x/RELS.bmp".into() }));
+    assert_eq!(track, Some(Track { rail_tex: "x/RELS.bmp".into(), ..Default::default() }));
     assert_eq!(wire, PathBuf::from("x/TUNNELSCHWARZ.tga"));
     assert_eq!(pickup, PathBuf::from("x/ol_trans.TGA"));
     // (pictures already chosen are kept; only the empty one is filled)
@@ -81,4 +81,26 @@ fn a_new_tram_track_takes_the_stock_pictures_when_installed() {
     assert!(bare_wire.as_os_str().is_empty() && bare_pickup.as_os_str().is_empty());
     strip_panel::set_track(&mut bare, &mut bare_wire, &mut bare_pickup, false, true, &[]);
     assert!(bare.is_none());
+}
+
+#[test]
+fn map_scoped_generated_roads_are_editable_in_blocks() {
+    let root = std::env::temp_dir().join(format!("om-road-blocks-scoped-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let map = root.join("maps").join("Map A");
+    let spec = RoadSpec { name: "Generated".into(), ..Default::default() };
+    let rel = spec.write_generated_type(&root, &map, false).unwrap();
+    assert_eq!(rel, r"Splines\openMapper\Map A\Generated.sli");
+    let mut drafts = imported_drafts(&root, false);
+    assert_eq!(drafts.len(), 1);
+    let (found, mut draft, target) = drafts.pop().unwrap();
+    assert_eq!(found, rel);
+    assert!(draft.advanced && !draft.strips.is_empty());
+    assert!(!draft.maker_name_changed(Some(&target)));
+    assert_eq!(draft.write_in_maker(&root, false, Some(&target)).unwrap(), rel);
+    let path = crate::doc::safe::own_path(&root, &rel);
+    let target = MakerTarget::open(rel, path).unwrap();
+    draft.name = "Renamed".into();
+    assert_eq!(draft.write_in_maker_as_new(&root, false, &target).unwrap(), r"Splines\openMapper\Map A\Renamed.sli");
+    std::fs::remove_dir_all(root).unwrap();
 }

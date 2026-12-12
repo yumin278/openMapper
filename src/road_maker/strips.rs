@@ -25,6 +25,12 @@ impl Direction {
 pub struct Track {
     /// The rails' texture (empty: texture 0, with a warning).
     pub rail_tex: PathBuf,
+    /// Rail-only lanes do not emit a parallel motor vehicle path.
+    #[serde(default, skip_serializing_if = "super::is_false")]
+    pub tram_only: bool,
+    /// Explicit imported track direction; legacy manually made tracks remain bidirectional.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<Direction>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -204,6 +210,7 @@ impl Strip {
         match self {
             Self::Median { .. } | Self::Barrier { .. } | Self::CentreBarrier { .. } => false,
             Self::Footway { path, .. } => *path,
+            Self::Lane { track: Some(t), .. } if t.tram_only => false,
             _ => true,
         }
     }

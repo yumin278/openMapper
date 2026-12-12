@@ -7,9 +7,7 @@ fn cm(metres: f32) -> i64 {
 }
 
 impl RoadSpec {
-    /// A name that tells the layout, in ASCII letters, digits, `_` and `-` only.
-    pub fn layout_name(&self) -> String {
-        let strips = self.effective_strips();
+    pub(crate) fn structure_code(&self) -> String {
         let mut structure = String::new();
         if self.deck.is_some() {
             structure.push_str("BR");
@@ -17,6 +15,13 @@ impl RoadSpec {
         if let Some(shell) = &self.tunnel {
             structure.push_str(if shell.mode == TunnelMode::End { "TE" } else { "TN" });
         }
+        structure
+    }
+
+    /// A name that tells the layout, in ASCII letters, digits, `_` and `-` only.
+    pub fn layout_name(&self) -> String {
+        let strips = self.effective_strips();
+        let structure = self.structure_code();
         let (mut back, mut fwd) = (0, 0);
         for strip in strips.iter() {
             if let Strip::Lane { dir, .. } = strip {

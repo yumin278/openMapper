@@ -7,17 +7,17 @@
 use super::*;
 
 /// A rail of `rail.sli` relative to its track path: (dx, dy, u). The rail head lies 1 cm above it.
-pub(super) const LEFT_RAIL: [(f32, f32, f32); 12] = [
+pub(crate) const LEFT_RAIL: [(f32, f32, f32); 12] = [
     (-0.815, -0.144, 1.0), (-0.762, -0.130, 0.85), (-0.762, -0.046, 0.7), (-0.788, -0.032, 0.6),
     (-0.788, 0.001, 0.55), (-0.779, 0.010, 0.525), (-0.727, 0.010, 0.5), (-0.718, 0.001, 0.45),
     (-0.718, -0.032, 0.4), (-0.744, -0.046, 0.3), (-0.744, -0.130, 0.15), (-0.69, -0.144, 0.0),
 ];
-pub(super) const RIGHT_RAIL: [(f32, f32, f32); 12] = [
+pub(crate) const RIGHT_RAIL: [(f32, f32, f32); 12] = [
     (0.69, -0.144, 0.0), (0.744, -0.130, 0.15), (0.744, -0.046, 0.3), (0.718, -0.032, 0.4),
     (0.718, 0.001, 0.45), (0.727, 0.010, 0.5), (0.779, 0.010, 0.525), (0.788, 0.001, 0.55),
     (0.788, -0.032, 0.6), (0.762, -0.046, 0.7), (0.762, -0.130, 0.85), (0.815, -0.144, 1.0),
 ];
-pub(super) const RAIL_V: f32 = 1.5;
+pub(crate) const RAIL_V: f32 = 1.5;
 
 /// The contact wire of `Oberleitung 4,80 SO (5,25)` laid on `rail.sli`, from the track path:
 /// the wire is 5.25 to 5.29 above the spline and ±0.02 across, its pantograph strip at 5.25 and

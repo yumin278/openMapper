@@ -120,7 +120,7 @@ pub fn change_rules(rules: &mut Vec<omsi_map::MapRule>, paths: &[i32], change: &
         Change::Set(set) => {
             for &p in paths {
                 for r in set {
-                    rules.retain(|q| q.kill || q.path_index != p || q.kind != r.kind);
+                    rules.retain(|q| q.kill || q.path_index != p || q.kind != r.kind || (r.kind == "trafficdensity" && q.extra != r.extra));
                     rules.push(omsi_map::MapRule { path_index: p, kind: r.kind.clone(), value: r.value, extra: r.extra, kill: false });
                     if r.kind == "bus" {
                         crate::ui_edit::close_path_to_cars(rules, p);
