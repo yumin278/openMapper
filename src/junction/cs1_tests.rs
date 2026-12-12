@@ -4,7 +4,7 @@ use crate::mapgen::{Evidence, osm};
 use crate::street_model::cs1::tests::{MEDIUM, TRAM};
 
 const SINGLE: &str = "Pedestrian/None/2/-3.25/1.5;Vehicle/Tram/F/0/3;Pedestrian/None/2/3.25/1.5";
-const SHARED: &str = "Pedestrian/None/2/-7/2;Vehicle/Car/B/-4.2/2.8;Vehicle/Car, Tram/B/-1.4/2.8;Vehicle/Car, Tram/F/1.4/2.8;Vehicle/Car/F/4.2/2.8;Pedestrian/None/2/7/2";
+const SHARED: &str = "Pedestrian/None/2/-7/2;Vehicle/Car/B/-4.2/2.8;Vehicle/Car, Tram/B/-1.4/2.8;None/None/0/0/0;Vehicle/Car, Tram/F/1.4/2.8;Vehicle/Car/F/4.2/2.8;Pedestrian/None/2/7/2";
 const SLOPE: &str =
     "None/None/2/-4.25/1.5;Vehicle/Tram/B/-1.5/3;Vehicle/Tram/F/1.5/3;None/None/2/4.25/1.5";
 
@@ -113,29 +113,83 @@ pub(super) fn trace(
         "{:?}",
         mesh.textures
     );
+    // Exact vertex reuse, including the outer shoulder. Mesh::tri stores
+    // separate normals/UVs for the vertical and horizontal faces.
+    for g in &plate.arms {
+        for (offset, side) in [(-g.left_w, &g.left), (g.right_w, &g.right)] {
+            let point = g.end + (roads::right(g.out) * offset).extend(g.road_z);
+            assert!(
+                mesh.roadway
+                    .iter()
+                    .flatten()
+                    .any(|p| p.distance(point) < 1e-6),
+                "missing core edge {point:?}"
+            );
+            if side.iter().any(|p| p.walk) {
+                assert!(
+                    mesh.tris.iter().any(|(ids, _)| {
+                        let vertices = ids.map(|i| DVec3::from_array(mesh.verts[i].0));
+                        vertices.iter().any(|v| *v == point)
+                            && vertices.iter().any(|v| v.z > point.z + 0.05)
+                    }),
+                    "no shared kerb at {point:?}"
+                );
+            }
+        }
+    }
+    if case == "basic" {
+        let a = arms[0];
+        let s = doc.spline(a.key, a.id).unwrap();
+        let (_, mut spec) =
+            crate::road_maker::bus_rules::road_spec_for(doc, &s.file, None).unwrap();
+        let model = assets.spline(&s.file).unwrap();
+        let check = |model: &SplineModel, spec: &crate::road_maker::RoadSpec| {
+            blocks::section_from_blocks(model, spec, true, true, DVec3::ZERO, 0., 0.)
+        };
+        let mut def =
+            omsi_scenery::Spline::parse(&omsi_cfg::CfgFile::from_str("hand.sli", &spec.sli(false)));
+        for p in &mut def.profiles {
+            if p.points.iter().all(|q| (q.x - 5.5).abs() < 0.001) {
+                for q in &mut p.points {
+                    q.x += 0.02;
+                }
+            }
+        }
+        let modified = SplineModel {
+            def,
+            materials: vec![],
+            half_width: 8.,
+        };
+        assert!(check(&modified, &spec).is_err());
+        spec.roadway_tex = "absent.bmp".into();
+        assert!(check(&model, &spec).unwrap().road_tex.is_none());
+    }
     if case == "mixed" {
         let s = doc.spline(arms[2].key, arms[2].id).unwrap();
         let (file, _) = crate::road_maker::bus_rules::road_spec_for(doc, &s.file, None).unwrap();
         std::fs::remove_file(file.with_extension("road.json")).unwrap();
         let mixed = geometry(doc, assets, arms, None).unwrap();
         assert!(mixed.iter().all(|g| !g.blocks));
-        let reference = arms
-            .iter()
-            .map(|a| arm_geometry(doc, assets, a).unwrap())
-            .collect::<Vec<_>>();
+
         let bytes = |gs: &[ArmGeo]| {
             let m = junction_mesh(gs, DVec3::new(150., 150., 69.), None, 8., 0.);
             let names = m
                 .textures
                 .iter()
                 .map(|p| {
-                    p.as_ref()
-                        .map_or(String::new(), |p| p.to_string_lossy().into_owned())
+                    p.as_ref().map_or(String::new(), |p| {
+                        p.file_name().unwrap().to_string_lossy().into_owned()
+                    })
                 })
                 .collect::<Vec<_>>();
             mesh_x(&m, &names).into_bytes()
         };
-        assert_eq!(bytes(&mixed), bytes(&reference));
+        // Snapshot made with arm_geo_of, junction_mesh and mesh_x from
+        // 72bdd96, before either of the CS1 geometry changes.
+        let expected = include_bytes!("fixtures/mixed-upstream.x");
+        let actual = bytes(&mixed);
+        assert_eq!(actual.len(), expected.len());
+        assert_eq!(actual.iter().zip(expected).position(|(a, b)| a != b), None);
     }
     for l in lanes {
         println!("{l:?}");
@@ -430,10 +484,10 @@ fn cs1_walk_width() {
     );
 }
 
-const BASIC: &str = "Pedestrian/None/2/-6.75/2.5;Parking/Car/B/-4.25/2.5;Vehicle/Car/B/-1.5/3;Vehicle/Car/F/1.5/3;Parking/Car/F/4.25/2.5;Pedestrian/None/2/6.75/2.5";
-const MONO: &str = "Pedestrian/None/2/-12.75/2.5;Parking/Car/B/-10.25/2.5;Vehicle/Car/B/-7.5/3;Vehicle/Car/B/-4.25/3.5;Vehicle/Monorail/B/-1.5/3;None/None/0/0/5;Vehicle/Monorail/F/1.5/3;Vehicle/Car/F/4.25/3.5;Vehicle/Car/F/7.5/3;Parking/Car/F/10.25/2.5;Pedestrian/None/2/12.75/2.5";
-const WIDE: &str = "Pedestrian/None/2/-8/4;Vehicle/Car/B/-4.5/3;Vehicle/Car/B/-1.5/3;Vehicle/Car/F/1.5/3;Vehicle/Car/F/4.5/3;Pedestrian/None/2/8/4";
-const BIKE: &str = "Pedestrian/None/2/-6/2;Vehicle/Car/F/-3.5/3;Vehicle/Car/F/-0.5/3;Vehicle/Car/F/2.5/3;Vehicle/Bicycle/F/4.5/1;Pedestrian/None/2/6/2";
+const BASIC: &str = "Pedestrian/None/2/-7/2;Parking/Car/B/-4/2;Vehicle/Car/B/-1.5/3;Vehicle/Car/F/1.5/3;Parking/Car/F/4/2;Pedestrian/None/2/7/2";
+const MONO: &str = "Pedestrian/None/2/-14/4;Parking/Car/B/-10/2;Vehicle/Car/B/-7.5/3;Vehicle/Car/B/-4.5/3;Vehicle/Monorail/B/-1.5/3;None/None/0/0/4;Vehicle/Monorail/F/1.5/3;Vehicle/Car/F/4.5/3;Vehicle/Car/F/7.5/3;Parking/Car/F/10/2;Pedestrian/None/2/14/4";
+const WIDE: &str = "Pedestrian/None/2/-12.5/7;Vehicle/Car/B/-4.5/3;Vehicle/Car/B/-1.5/3;None/None/0/0/0;Vehicle/Car/F/1.5/3;Vehicle/Car/F/4.5/3;Pedestrian/None/2/12.5/7";
+const BIKE: &str = "Pedestrian/None/2/-7.25/1;Vehicle/Car/F/-4/3;Vehicle/Car/F/-1/3;None/None/0/0/0;Vehicle/Car/F/2/3;Vehicle/Bicycle/F/4.5/2;Pedestrian/None/2/7.25/1";
 
 #[test]
 fn cs1_basic_shoulders() {
@@ -485,4 +539,126 @@ fn cs1_elevated_two_arm_preserves_terrain() {
             (189., true, SINGLE, ONE, "bridge"),
         ],
     );
+}
+
+// For local acceptance runs use a clean copy of the source map, never an
+// installed map. The manifest describes the exact object-space sections.
+thread_local! {
+    static AUDIT: std::cell::RefCell<Option<Vec<serde_json::Value>>> = const { std::cell::RefCell::new(None) };
+}
+
+pub(super) fn record(
+    name: &str,
+    centre: DVec3,
+    plate: &PlateFrame,
+    files: &[String],
+    assets: &mut Assets,
+) {
+    AUDIT.with_borrow_mut(|slot|{
+        let Some(rows)=slot else{return};
+        let arms=plate.arms.iter().zip(&plate.order).map(|(a,&index)|{
+            let file=&files[index];
+            let model=assets.spline(file).unwrap();
+            let spans=model.def.profiles.iter().flat_map(|p|p.points.windows(2)).map(|q|{
+                let (a0,a1)=(-a.vdir*q[0].x as f64,-a.vdir*q[1].x as f64);
+                [a0.min(a1),a0.max(a1)]
+            }).collect::<Vec<_>>();
+            serde_json::json!({"file":file,"blocks":a.blocks,"end":a.end.to_array(),"out":a.out,"left":a.left_w,"right":a.right_w,"spans":spans})
+        }).collect::<Vec<_>>();
+        rows.push(serde_json::json!({"name":name,"centre":centre.to_array(),"arms":arms}));
+    });
+}
+
+#[test]
+#[ignore = "requires an external OSM, a source map and a fresh output folder"]
+fn cs1_audit_map() {
+    use std::{env, fs};
+    let source = PathBuf::from(env::var_os("CS1_MAP").unwrap());
+    let root = PathBuf::from(env::var_os("CS1_OUTPUT").unwrap());
+    fs::create_dir(&root).unwrap();
+    let roots = crate::install::Roots {
+        omsi: root.join("omsi"),
+        content: root.clone(),
+    };
+    let mut doc = Document::load(&roots, &source.join("global.cfg"), |_| {}).unwrap();
+    let anchor = crate::geo::GeoFile::load(&source).anchor.unwrap();
+    let xml = fs::read_to_string(env::var_os("CS1_OSM").unwrap()).unwrap();
+    let origins = doc
+        .tiles
+        .keys()
+        .map(|&k| tile_origin(k))
+        .collect::<Vec<_>>();
+    let lo = origins.iter().copied().reduce(DVec2::min).unwrap();
+    let hi = origins.iter().copied().reduce(DVec2::max).unwrap() + DVec2::splat(300.);
+    let ev = Evidence {
+        osm: osm::parse_xml(&xml).unwrap(),
+        georef: crate::geo::Georef::local(&anchor, 300.),
+        clip: (lo, hi),
+        lidar: None,
+    };
+    let plan = crate::mapgen::roads::plan(&ev, &Default::default());
+    let junctions = crate::mapgen::junctions::plan(&ev, &Default::default(), &plan);
+    let texture = |name: &str, c: u8| {
+        if let Some(dir) = env::var_os("CS1_TEXTURES") {
+            return PathBuf::from(dir).join(name);
+        }
+        let p = root.join(name);
+        image::RgbImage::from_pixel(64, 64, image::Rgb([c, c, c]))
+            .save(&p)
+            .unwrap();
+        p
+    };
+    let types = StreetTypes {
+        make: Some((
+            texture("str_asphdrk.bmp", 80),
+            texture("str_k_gehweg.bmp", 160),
+        )),
+        heights: plan.heights,
+        crossings: junctions.crossings,
+        ..Default::default()
+    };
+    let mut ed = Editor::default();
+    doc.content_root = Some(root.clone());
+    ed.doc = Some(doc);
+    ed.content_dir = Some(root.clone());
+    ed.follow_ground = true;
+    let mut assets = Assets::new(roots.omsi.clone(), root.clone());
+    AUDIT.set(Some(vec![]));
+    let report = ed.build_streets(&mut assets, &plan.net, &types);
+    println!("{report:?}");
+    let mut rows = AUDIT.take().unwrap();
+    let doc = ed.doc.as_mut().unwrap();
+    crate::doc::save(doc).unwrap();
+    let doc = Document::load(&roots, &doc.dir.join("global.cfg"), |_| {}).unwrap();
+    let original = Document::load(&roots, &source.join("global.cfg"), |_| {}).unwrap();
+    for row in &mut rows {
+        let c = DVec2::new(
+            row["centre"][0].as_f64().unwrap(),
+            row["centre"][1].as_f64().unwrap(),
+        );
+        let (mut low, mut high, mut old_min, mut old_max, mut diff) =
+            (f64::MAX, f64::MIN, f64::MAX, f64::MIN, 0f64);
+        for x in -60..=60 {
+            for y in -60..=60 {
+                if x * x + y * y > 3600 {
+                    continue;
+                }
+                let p = c + DVec2::new(x as f64, y as f64) * 0.5;
+                let (h, old) = (doc.ground(p), original.ground(p));
+                low = low.min(h);
+                high = high.max(h);
+                old_min = old_min.min(old);
+                old_max = old_max.max(old);
+                diff = diff.max((h - old).abs());
+            }
+        }
+        row["terrain"] = serde_json::json!([low, high, old_min, old_max, diff]);
+    }
+    println!("{} instances", rows.len());
+    assert!(!rows.is_empty());
+    fs::write(
+        root.join("junctions.json"),
+        serde_json::to_vec_pretty(&rows).unwrap(),
+    )
+    .unwrap();
 }
