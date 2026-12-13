@@ -613,6 +613,11 @@ fn cs1_audit_map() {
             texture("str_asphdrk.bmp", 80),
             texture("str_k_gehweg.bmp", 160),
         )),
+        cs1_height: match env::var("CS1_HEIGHT").as_deref() {
+            Ok("terrain") => crate::editor::Cs1Height::Terrain,
+            Ok(z) => crate::editor::Cs1Height::Fixed(z.parse().expect("CS1_HEIGHT must be terrain or metres")),
+            Err(_) => crate::editor::Cs1Height::Original,
+        },
         heights: plan.heights,
         crossings: junctions.crossings,
         ..Default::default()

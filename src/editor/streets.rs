@@ -49,9 +49,19 @@ fn chain_length(doc: &Document, k: TileKey, id: i64, from_end: bool) -> f64 {
     total
 }
 
+/// Elevation source for CS1 surface streets only. Structures keep their design.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Cs1Height {
+    #[default]
+    Original,
+    Terrain,
+    Fixed(f64),
+}
+
 /// The spline types a street model is built with.
 #[derive(Clone, Debug, Default)]
 pub struct StreetTypes {
+    pub cs1_height: Cs1Height,
     /// By class (0 main, 1 street, 2 service): two-way type and one-way type.
     pub road: [(String, String); 3],
     pub path: String,
@@ -213,6 +223,85 @@ pub struct StreetReport {
     pub bicycle_lanes_without_paths: usize,
 }
 
+#[derive(Default)]
+struct StreetTerrain {
+    // Only CS1 pieces. A missing owner is a structure, including a portal at grade.
+    pieces: std::collections::BTreeMap<(TileKey, i64), Option<usize>>,
+    plates: Vec<(DVec3, f64, Vec<DVec3>)>,
+}
+
+impl StreetTerrain {
+    // Cutting the start off a road can give the surviving piece a new ID.
+    fn trim(&mut self, doc: &mut Document, k: TileKey, id: i64, end: bool, back: f64) -> Option<(TileKey, i64, bool)> {
+        let cut = doc.trim(k, id, end, back)?;
+        if let Some(&owner) = self.pieces.get(&(k, id)) {
+            self.pieces.insert((cut.0, cut.1), owner);
+        }
+        Some(cut)
+    }
+
+    fn apply(self, editor: &mut Editor, net: &crate::street_model::Network, types: &[Option<(String, f64)>]) {
+        let Some(doc) = editor.doc.as_ref() else { return };
+        let mut streets = std::collections::BTreeMap::new();
+        for ((k, id), owner) in self.pieces {
+            let Some(si) = owner else { continue };
+            let Some(sp) = doc.spline(k, id) else { continue };
+            streets.entry(si).or_insert_with(Vec::new).push(omsi_geometry::SplineCurve::from_map(sp, tile_origin(k)));
+        }
+        // Compare the nearest samples from each street at shared terrain vertices.
+        let mut seen: std::collections::HashMap<_, Vec<(usize, DVec3)>> = Default::default();
+        let mut conflicts = std::collections::BTreeMap::new();
+        let mut widths = std::collections::BTreeMap::new();
+        for (si, curves) in streets {
+            let Some((_, half)) = &types[si] else { continue };
+            if log::log_enabled!(log::Level::Info) {
+                for (key, (_, p)) in ground_footprint(&curves, *half) {
+                    let others = seen.entry(key).or_default();
+                    for &(other, q) in others.iter() {
+                        let dz = (p.z - q.z).abs();
+                        if dz < 1e-6 { continue; }
+                        let distance = p.truncate().distance(q.truncate());
+                        conflicts.entry((other, si)).or_insert_with(std::collections::BTreeMap::new)
+                            .insert(key, (distance, dz));
+                    }
+                    others.push((si, p));
+                }
+            }
+            widths.entry(half.to_bits()).or_insert_with(Vec::new).extend(curves);
+        }
+        drop(seen);
+        // The same two streets can approach each other several times. Log each
+        // connected overlap once, at its closest conflicting pair of samples.
+        for ((a, b), mut cells) in conflicts {
+            while let Some((key, mut closest)) = cells.pop_first() {
+                let mut stack = vec![key];
+                while let Some((x, y)) = stack.pop() {
+                    for gx in x - 1..=x + 1 {
+                        for gy in y - 1..=y + 1 {
+                            if let Some(pair) = cells.remove(&(gx, gy)) {
+                                if pair < closest { closest = pair; }
+                                stack.push((gx, gy));
+                            }
+                        }
+                    }
+                }
+                log::info!("CS1 terrain overlap ways={:?} and {:?} distance={:.3}m height_difference={:.3}m",
+                    net.streets[a].ways, net.streets[b].ways, closest.0, closest.1);
+            }
+        }
+        for (bits, curves) in widths {
+            let half = f64::from_bits(bits);
+            let pts: Vec<_> = curves.iter().flat_map(|c| (0..=8).map(move |i| c.point_at(c.length * i as f64 / 8.0).truncate())).collect();
+            editor.touch_around(&pts, half + 12.0);
+            if let Some(doc) = editor.doc.as_mut() { conform_ground(doc, &curves, half); }
+        }
+        for (centre, radius, ends) in self.plates {
+            editor.touch_around(&[centre.truncate()], radius + 9.0);
+            if let Some(doc) = editor.doc.as_mut() { conform_disc(doc, centre, radius, &ends); }
+        }
+    }
+}
+
 impl Editor {
     /// A junction plate from road ends given by the street model (the arms are named, never
     /// searched for): three or more ends cut back and plated; two ends joined (in line: linked;
@@ -223,9 +312,14 @@ impl Editor {
 
     /// As `plate_from_ends`, with what is asked for over the road styles' defaults.
     pub fn plate_from_ends_with(&mut self, assets: &mut Assets, ends: &[(TileKey, i64, bool)], ask: &PlateAsk) -> Result<bool, String> {
+        self.build_plate(assets, ends, ask, &mut StreetTerrain::default())
+    }
+
+    fn build_plate(&mut self, assets: &mut Assets, ends: &[(TileKey, i64, bool)], ask: &PlateAsk, terrain: &mut StreetTerrain) -> Result<bool, String> {
         let (Some(content), asphalt) = (self.content_dir.clone(), self.asphalt.clone()) else { return Err("no content folder".into()) };
         let styles = self.road_styles.clone();
-        let (follow, adapt) = (self.follow_ground, self.auto_adapt);
+        let cs1 = ends.iter().any(|e| terrain.pieces.contains_key(&(e.0, e.1)));
+        let (follow, adapt) = (self.follow_ground && !cs1, self.auto_adapt);
         let Some(doc) = self.doc.as_ref() else { return Err("no map".into()) };
         // each end: where, which way it points out of its road, its half width
         let mut info: Vec<(TileKey, i64, bool, DVec3, f64, f64)> = Vec::new();
@@ -276,7 +370,7 @@ impl Editor {
                         + crate::junction::TURN_LEAD).min(shortest * 0.8);
                 }
                 let file = doc.spline(info[0].0, info[0].1).map(|s| s.file.clone()).unwrap_or_default();
-                let cut: Vec<(TileKey, i64, bool)> = info.iter().filter_map(|e| if back > 0.05 { doc.trim(e.0, e.1, e.2, back) } else { Some((e.0, e.1, e.2)) }).collect();
+                let cut: Vec<(TileKey, i64, bool)> = info.iter().filter_map(|e| if back > 0.05 { terrain.trim(doc, e.0, e.1, e.2, back) } else { Some((e.0, e.1, e.2)) }).collect();
                 if cut.len() != 2 {
                     return Err("joint: a road could not be cut back".into());
                 }
@@ -309,7 +403,7 @@ impl Editor {
                 Some(b) => b.max(0.0),
                 None => back.min(shortest * 0.4).max(1.0),
             };
-            let arms: Vec<crate::junction::Arm> = info.iter().filter_map(|e| if back > 0.01 { doc.trim(e.0, e.1, e.2, back) } else { Some((e.0, e.1, e.2)) }).map(|x| crate::junction::Arm { key: x.0, id: x.1, at_end: x.2 }).collect();
+            let arms: Vec<crate::junction::Arm> = info.iter().filter_map(|e| if back > 0.01 { terrain.trim(doc, e.0, e.1, e.2, back) } else { Some((e.0, e.1, e.2)) }).map(|x| crate::junction::Arm { key: x.0, id: x.1, at_end: x.2 }).collect();
             if arms.len() != 2 {
                 return Err(format!("joint: {} arms left after cutting back {back:.1} m", arms.len()));
             }
@@ -332,7 +426,7 @@ impl Editor {
             _ => info.iter().zip(back).map(|(e, b)| b.min(chain_length(doc, e.0, e.1, e.2) * 0.45).max(0.5)).collect(),
         };
         let arm_dbg: Vec<(i64, bool, f64, f64, i64, i64)> = info.iter().map(|e| { let s = doc.spline(e.0, e.1); (e.1, e.2, (chain_length(doc, e.0, e.1, e.2) * 10.0).round() / 10.0, s.map(|s| (s.length * 10.0).round() / 10.0).unwrap_or(-1.0), s.map(|s| s.prev_id).unwrap_or(0), s.map(|s| s.next_id).unwrap_or(0)) }).collect();
-        let arms: Vec<crate::junction::Arm> = info.iter().zip(&back).filter_map(|(e, b)| if *b > 0.01 { doc.trim(e.0, e.1, e.2, *b) } else { Some((e.0, e.1, e.2)) }).map(|x| crate::junction::Arm { key: x.0, id: x.1, at_end: x.2 }).collect();
+        let arms: Vec<crate::junction::Arm> = info.iter().zip(&back).filter_map(|(e, b)| if *b > 0.01 { terrain.trim(doc, e.0, e.1, e.2, *b) } else { Some((e.0, e.1, e.2)) }).map(|x| crate::junction::Arm { key: x.0, id: x.1, at_end: x.2 }).collect();
         if arms.len() < 3 {
             return Err(format!("{} of {} arms left after cutting back {:?} (arms: {:?})", arms.len(), info.len(), back.iter().map(|b| (b * 10.0).round() / 10.0).collect::<Vec<_>>(), arm_dbg));
         }
@@ -347,7 +441,7 @@ impl Editor {
                 for (a, e) in arms.iter_mut().zip(extra) {
                     let e = e.min(reach_along(doc, a.key, a.id, a.at_end) * 0.45 - 1.0);
                     if e > 0.05 {
-                        if let Some(x) = doc.trim(a.key, a.id, a.at_end, e) {
+                        if let Some(x) = terrain.trim(doc, a.key, a.id, a.at_end, e) {
                             *a = crate::junction::Arm { key: x.0, id: x.1, at_end: x.2 };
                             cut = true;
                         }
@@ -367,7 +461,13 @@ impl Editor {
             opts.crossings = c.iter().filter_map(|&i| info.get(i)).map(|e| roads::heading_of(e.3.truncate() - centre.truncate())).collect();
         }
         match crate::junction::make_with(doc, assets, &content, asphalt.as_deref(), centre, &arms, &opts) {
-            Ok(_) => Ok(true),
+            Ok(_) => {
+                if self.follow_ground && cs1 && arms.iter().all(|a| matches!(terrain.pieces.get(&(a.key, a.id)), Some(Some(_)))) {
+                    let radius = crate::junction::reach(doc, assets, centre, &arms).max(4.0);
+                    terrain.plates.push((centre, radius, arm_ends_world(doc, &arms)));
+                }
+                Ok(true)
+            }
             Err(e) => Err(format!("plate: {e}")),
         }
     }
@@ -381,6 +481,10 @@ impl Editor {
 
     pub fn build_streets_with_bicycle_group(&mut self, assets: &mut Assets, net: &crate::street_model::Network, types: &StreetTypes, selected: Option<&str>) -> StreetReport {
         let mut rep = StreetReport::default();
+        let mut terrain = StreetTerrain::default();
+        if !self.follow_ground {
+            rep.skipped.push("地形沒有跟道路整平".into());
+        }
         let t0 = Instant::now();
         let files: Vec<String> = types.road.iter().flat_map(|t| [t.0.clone(), t.1.clone()]).chain([types.path.clone()]).chain(types.choices.iter().map(|c| c.file.clone())).filter(|f| !f.is_empty()).collect();
         for f in &files {
@@ -481,11 +585,15 @@ impl Editor {
         // (one height for each node, for every street meeting there: from the design where it
         // takes a road there off the ground, else the ground. Each street is then laid from its
         // node's height, coming to its own profile no steeper than 6 %)
+        let height_for = |si: usize| match net.cs1_sections.get(&si) {
+            Some(section) if section.structure.is_empty() => types.cs1_height,
+            _ => Cs1Height::Original,
+        };
         let mut node_z: std::collections::HashMap<usize, f64> = Default::default();
         if let (Some(d), Some(doc)) = (types.heights.as_ref().filter(|h| !h.is_empty()), self.doc.as_ref()) {
             let mut acc: std::collections::HashMap<usize, (f64, usize)> = Default::default();
             for (si, st) in net.streets.iter().enumerate() {
-                if typ[si].is_none() || st.axis.len() < 2 {
+                if typ[si].is_none() || st.axis.len() < 2 || height_for(si) != Cs1Height::Original {
                     continue;
                 }
                 for (k, at_end) in [(0usize, false), (1usize, true)] {
@@ -577,7 +685,8 @@ impl Editor {
                 let Some(doc) = self.doc.as_ref() else { break };
                 // (where the design takes the road off the ground, it is laid at the designed
                 // heights in pieces of 15 m, which follow its vertical curves)
-                let design = types.heights.as_ref().filter(|h| !h.is_empty());
+                let source = height_for(si);
+                let design = types.heights.as_ref().filter(|h| source == Cs1Height::Original && !h.is_empty());
                 let off = |p: DVec2, h: f64| design.and_then(|d| d.at_on(p, h, &s.ways)).filter(|z| (z - doc.ground(p)).abs() > 0.05);
                 let (r0, r1) = (run[0].start, run.last().unwrap().end());
                 let end_z = |at_end: bool, q: DVec2| -> Option<f64> {
@@ -597,13 +706,13 @@ impl Editor {
                     }
                 }
                 let leaves = design.is_some() && (nz0.is_some() || nz1.is_some() || run.iter().any(|g| (0..=4).any(|k| { let d = g.length * k as f64 / 4.0; off(g.point(d), g.heading_at(d)).is_some() })));
-                let pieces = roads::split(&run, if leaves { 15.0 } else { 50.0 });
+                let pieces = roads::split(&run, if leaves || source != Cs1Height::Original { 15.0 } else { 50.0 });
                 let (q0, q1) = (pieces[0].start, pieces.last().unwrap().end());
                 let (z0, z1) = (doc.ground(q0), doc.ground(q1));
                 // Only OSM CS1 profiles are authoritative. MCP designs retain the grade limits.
                 let exact = net.cs1_sections.contains_key(&si) && design.is_some_and(|h| h.from_cs1_ele)
                     && elevations.iter().all(Option::is_some);
-                let given = leaves.then(|| {
+                let original = || leaves.then(|| {
                     let mut at: Vec<(DVec2, f64)> = pieces.iter().map(|g| (g.start, g.heading)).collect();
                     at.push((q1, pieces.last().unwrap().end_heading()));
                     let mut z: Vec<f64> = at.iter().map(|(p, h)| off(*p, *h).unwrap_or_else(|| doc.ground(*p))).collect();
@@ -639,8 +748,18 @@ impl Editor {
                         (z[i], if exact { g } else { g.clamp(-8.0, 8.0) })
                     }).collect::<Vec<(f64, f64)>>()
                 });
+                let given = match source {
+                    Cs1Height::Fixed(z) => Some(vec![(z, 0.0); pieces.len() + 1]),
+                    Cs1Height::Terrain => Some(road_profile(&pieces, z0, z1, &mut |p| doc.ground(p), true)),
+                    Cs1Height::Original => original(),
+                };
                 let start = Anchor { pos: DVec3::new(q0.x, q0.y, z0), heading: pieces[0].heading, ..Default::default() };
-                let Some(made) = self.lay_road_with(assets, rel, &pieces, z0, z1, start, None, half, given) else { continue };
+                // Keep off() and node_z on the same terrain, even for CS1 streets without a profile.
+                let cs1 = net.cs1_sections.contains_key(&si);
+                let Some(made) = self.lay_road_with(assets, rel, &pieces, z0, z1, start, None, (!cs1).then_some(half), given) else { continue };
+                if cs1 {
+                    terrain.pieces.extend(made.iter().map(|&key| (key, structure.is_empty().then_some(si))));
+                }
                 if !structure.is_empty() {
                     if let Some(doc)=self.doc.as_ref() {
                         let profile: Vec<_> = made.iter().filter_map(|&(k,id)|doc.spline(k,id))
@@ -699,7 +818,7 @@ impl Editor {
                 continue;
             }
             let ask = PlateAsk { backs: Some(backs), ..Default::default() };
-            match self.plate_from_ends_with(assets, &ends, &ask) {
+            match self.build_plate(assets, &ends, &ask, &mut terrain) {
                 Ok(true) => {
                     rep.merges += 1;
                     rep.merge_at.push([net.nodes[n].x, net.nodes[n].y]);
@@ -866,7 +985,7 @@ impl Editor {
                         let Some(e2) = relocate_end(doc, *e, end_pos.get(e).copied()) else { continue };
                         let back = (edge + 0.2).min(chain_length(doc, e2.0, e2.1, e2.2) * 0.8);
                         if back > 0.3 {
-                            doc.trim(e2.0, e2.1, e2.2, back);
+                            terrain.trim(doc, e2.0, e2.1, e2.2, back);
                         }
                         rep.drives += 1;
                     }
@@ -897,7 +1016,7 @@ impl Editor {
                             let Some(e2) = relocate_end(doc, *e, end_pos.get(e).copied()) else { continue };
                             let back = (edge + 0.2).min(chain_length(doc, e2.0, e2.1, e2.2) * 0.8);
                             if back > 0.3 {
-                                doc.trim(e2.0, e2.1, e2.2, back);
+                                terrain.trim(doc, e2.0, e2.1, e2.2, back);
                             }
                             rep.drives += 1;
                         }
@@ -934,7 +1053,7 @@ impl Editor {
                 None
             };
             let ask = PlateAsk { lights: (ends.len() >= 3 && lit.contains(&n)).then_some(true), crossings, ..Default::default() };
-            match self.plate_from_ends_with(assets, &ends, &ask) {
+            match self.build_plate(assets, &ends, &ask, &mut terrain) {
                 Ok(true) => if ends.len() >= 3 {
                     rep.plates += 1;
                     if ask.lights == Some(true) {
@@ -990,6 +1109,11 @@ impl Editor {
                     Err(e) => rep.skipped.push(format!("path node ({:.1}, {:.1}): {e}", net.path_nodes[n].x, net.path_nodes[n].y)),
                 }
             }
+        }
+        // The user's terrain is the input in Terrain mode. Neither the road
+        // footprint nor a junction plane should overwrite it after fitting.
+        if self.follow_ground && types.cs1_height != Cs1Height::Terrain {
+            terrain.apply(self, net, &typ);
         }
         // hardstanding: an apron where a street ends with nothing there (a yard drive ends on a
         // paved place, never in the grass), and the paved areas given
@@ -1050,6 +1174,165 @@ impl Editor {
 mod generated_road_tests {
     use super::*;
     use crate::street_model::{Network, Street};
+
+    #[test]
+    fn cs1_plate_grades_only_when_every_arm_is_ground() {
+        use crate::street_model::{Heights, RawWay, network};
+        let root = std::env::temp_dir().join(format!("openmapper-cs1-plate-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let tex = root.join("road.png");
+        image::RgbaImage::from_pixel(8, 8, image::Rgba([80, 80, 80, 255])).save(&tex).unwrap();
+        let centre = DVec2::splat(150.);
+        for structure in ["", "bridge", "tunnel", "portal"] {
+            let ways: Vec<_> = [DVec2::X, -DVec2::X, DVec2::Y].into_iter().enumerate().map(|(i, dir)| RawWay {
+                id: 10 + i as i64,
+                nodes: vec![1, 2 + i as i64],
+                pts: vec![centre, centre + dir * 100.],
+                tags: [
+                    ("highway".into(), "residential".into()),
+                    ("cs1:type".into(), "Basic Road".into()),
+                    ("cs1:lanes".into(), "Vehicle/Car/B/-1.5/3;Vehicle/Car/F/1.5/3".into()),
+                    ("cs1:structure".into(), if i == 2 { structure } else { "" }.into()),
+                ].into_iter().collect(),
+            }).collect();
+            let net = network(&ways);
+            let heights = Heights::cs1(&ways, &(1..=4).map(|id| (id, 1.)).collect());
+            let types = StreetTypes { make: Some((tex.clone(), tex.clone())), heights, ..Default::default() };
+            let mut doc = crate::selection::tests::flat_map(1);
+            doc.dir = root.join("maps").join(format!("Plate{structure}"));
+            let mut ed = Editor::default();
+            ed.doc = Some(doc);
+            ed.content_dir = Some(root.clone());
+            let mut assets = Assets::new(root.join("omsi"), root.clone());
+            let report = ed.build_streets(&mut assets, &net, &types);
+            assert_eq!(report.plates, 1, "{structure} {report:?}");
+            let ground = ed.doc.as_ref().unwrap().ground(centre);
+            assert_eq!((ground - 0.88).abs() < 0.001, structure.is_empty(), "{structure} ground={ground}");
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cs1_height_override_keeps_hand_levelled_ground_and_structure_profiles() {
+        use crate::street_model::{Heights, RawWay, network};
+        let root = std::env::temp_dir().join(format!("openmapper-cs1-height-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let tex = root.join("road.png");
+        image::RgbaImage::from_pixel(8, 8, image::Rgba([80, 80, 80, 255])).save(&tex).unwrap();
+        for (i, (cs1_height, structure)) in [
+            (Cs1Height::Terrain, ""), (Cs1Height::Fixed(7.25), ""),
+            (Cs1Height::Terrain, "bridge"), (Cs1Height::Fixed(7.25), "tunnel"),
+            (Cs1Height::Terrain, "portal"),
+        ].into_iter().enumerate() {
+            let ways = [RawWay {
+                id: 1, nodes: vec![1, 2],
+                pts: vec![DVec2::new(80., 40.), DVec2::new(80., 240.)],
+                tags: [
+                    ("highway".into(), "residential".into()),
+                    ("cs1:type".into(), "Basic Road".into()),
+                    ("cs1:lanes".into(), "Vehicle/Car/B/-1.5/3;Vehicle/Car/F/1.5/3".into()),
+                    ("cs1:structure".into(), structure.into()),
+                ].into_iter().collect(),
+            }];
+            let net = network(&ways);
+            let heights = Heights::cs1(&ways, &[(1, 5.), (2, 9.)].into_iter().collect());
+            let types = StreetTypes { cs1_height, heights, make: Some((tex.clone(), tex.clone())), ..Default::default() };
+            let mut doc = crate::selection::tests::flat_map(1);
+            doc.dir = root.join("maps").join(format!("Height{i}"));
+            doc.tiles.get_mut(&(0, 0)).unwrap().terrain.heights.fill(8.85);
+            let mut ed = Editor::default();
+            ed.doc = Some(doc);
+            ed.content_dir = Some(root.clone());
+            let mut assets = Assets::new(root.join("omsi"), root.clone());
+            let report = ed.build_streets(&mut assets, &net, &types);
+            assert!(report.pieces > 0, "{report:?}");
+            let tile = &ed.doc.as_ref().unwrap().tiles[&(0, 0)];
+            for sp in tile.tile.splines.iter().filter(|sp| !sp.deleted) {
+                let curve = omsi_geometry::SplineCurve::from_map(sp, DVec2::ZERO);
+                for p in [curve.point_at(0.), curve.end_point()] {
+                    let expected = if !structure.is_empty() { 5. + (p.y - 40.) * 0.02 }
+                        else if let Cs1Height::Fixed(z) = cs1_height { z } else { 8.85 };
+                    assert!((p.z - expected).abs() < 0.001, "{i} {p:?}");
+                }
+            }
+            if cs1_height == Cs1Height::Terrain || !structure.is_empty() {
+                assert!(tile.terrain.heights.iter().all(|&z| z == 8.85));
+            }
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cs1_slope_grades_the_full_road_but_preserves_structures() {
+        use crate::mapgen::{Evidence, osm, roads};
+        let root = std::env::temp_dir().join(format!("openmapper-cs1-slope-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let tex = root.join("road.png");
+        image::RgbaImage::from_pixel(8, 8, image::Rgba([80, 80, 80, 255])).save(&tex).unwrap();
+        for (i, (structure, follow)) in [
+            ("", true), ("bridge", true), ("tunnel", true), ("portal", true), ("", false),
+        ].into_iter().enumerate() {
+            let georef = crate::geo::Georef::Local { at: DVec2::new(80., 40.), lat: 0., lon: 0., rot: 0. };
+            let mid = georef.lat_lon(DVec2::new(80., 140.)).0;
+            let end = georef.lat_lon(DVec2::new(80., 240.)).0;
+            let bridge = if structure == "bridge" { r#"<tag k="bridge" v="yes"/>"# } else { "" };
+            let xml = format!(r#"<osm version="0.6">
+                <node id="1" lat="0" lon="0"><tag k="ele" v="4"/></node>
+                <node id="2" lat="{mid}" lon="0"><tag k="ele" v="14"/></node>
+                <node id="3" lat="{end}" lon="0"><tag k="ele" v="24"/></node>
+                <way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/>
+                <tag k="highway" v="residential"/>{bridge}
+                <tag k="cs1:lanes" v="Vehicle/Car/B/-1.5/3;Vehicle/Car/F/1.5/3"/>
+                <tag k="cs1:type" v="Basic Road"/><tag k="cs1:structure" v="{structure}"/></way></osm>"#);
+            let ev = Evidence {
+                osm: osm::parse_xml(&xml).unwrap(),
+                georef,
+                clip: (DVec2::ZERO, DVec2::splat(300.)), lidar: None,
+            };
+            let plan = roads::plan(&ev, &Default::default());
+            assert_eq!(plan.net.cs1_sections[&0].structure, structure);
+            let mut doc = crate::selection::tests::flat_map(1);
+            doc.dir = root.join("maps").join(format!("Slope{i}"));
+            let terrain = &mut doc.tiles.get_mut(&(0, 0)).unwrap().terrain;
+            for (j, row) in terrain.heights.chunks_mut(61).enumerate() {
+                let y = j * 5;
+                let bump = (15.0 - y.abs_diff(140) as f32).max(0.0) / 15.0;
+                row.fill(y as f32 * 0.1 + bump);
+            }
+            let before = terrain.heights.clone();
+            let mut ed = Editor::default();
+            ed.follow_ground = follow;
+            ed.doc = Some(doc);
+            ed.content_dir = Some(root.clone());
+            let mut assets = Assets::new(root.join("omsi"), root.clone());
+            let types = StreetTypes { make: Some((tex.clone(), tex.clone())), heights: plan.heights, ..Default::default() };
+            let report = ed.build_streets(&mut assets, &plan.net, &types);
+            assert!(report.pieces > 0, "{report:?}");
+            assert_eq!(report.skipped.iter().any(|s| s == "地形沒有跟道路整平"), !follow);
+            let doc = ed.doc.as_ref().unwrap();
+            let tile = &doc.tiles[&(0, 0)];
+            if follow && structure.is_empty() {
+                let mut length = 0.;
+                for sp in tile.tile.splines.iter().filter(|sp| !sp.deleted) {
+                    let half = assets.spline(&sp.file).unwrap().half_width as f64;
+                    let curve = omsi_geometry::SplineCurve::from_map(sp, DVec2::ZERO);
+                    length += curve.length;
+                    for step in 0..=curve.length.ceil() as usize {
+                        let p = curve.point_at((step as f64).min(curve.length));
+                        assert!((p.z - p.y * 0.1).abs() < 0.05, "{p:?}");
+                        for dx in [0., -half, half] {
+                            let g = doc.ground(p.truncate() + DVec2::new(dx, 0.));
+                            assert!(g <= p.z + 0.02, "{p:?} offset={dx} ground={g}");
+                        }
+                    }
+                }
+                assert!(length > 199.);
+                ed.undo();
+            }
+            assert_eq!(ed.doc.as_ref().unwrap().tiles[&(0, 0)].terrain.heights, before, "case {i}");
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn cs1_xml_elevations_and_structures_reach_laid_splines() {
