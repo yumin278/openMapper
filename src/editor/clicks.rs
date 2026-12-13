@@ -206,6 +206,7 @@ impl Editor {
         match self.acts_as() {
             Tool::Select => self.select_press(shift),
             Tool::Terrain if self.tool == Tool::Terrain && self.terrain_x.picking_height => self.pick_height_click(),
+            Tool::Terrain if self.area_flatten_active() => self.flatten_area_click(),
             Tool::Terrain if self.tool == Tool::Terrain && self.terrain_mode == TerrainMode::Stamp => {
                 if let Some(c) = self.cursor {
                     self.stamp(assets, c.truncate());
@@ -471,6 +472,13 @@ impl Editor {
             Tool::Roads if self.road_start.is_some() => {
                 self.road_start = None;
                 self.road_plan = None;
+            }
+            Tool::Terrain if self.area_flatten_active() => {
+                if self.terrain_x.picking_height {
+                    self.terrain_x.picking_height = false;
+                } else {
+                    self.flatten_area_pts.pop();
+                }
             }
             Tool::Terrain if self.ramp_start.is_some() => {
                 self.ramp_start = None;

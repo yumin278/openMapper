@@ -734,12 +734,28 @@ pub(super) fn terrain_panel(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor
     ui.label(RichText::new(tr("Mode", "Режим")).strong());
     for m in TerrainMode::ALL {
         let r = ui.add(egui::Button::new(icons::labelled(m.icon(), m.label())).selected(ed.terrain_mode == m).min_size(Vec2::new(ui.available_width(), 24.0)));
-        if r.clicked() {
+        if r.clicked() && ed.terrain_mode != m {
+            ed.flatten_area_pts.clear();
+            ed.terrain_x.picking_height = false;
             ed.terrain_mode = m;
         }
         help(st, &r, mode_help(m));
     }
-    ui.add(egui::Label::new(RichText::new(mode_help(ed.terrain_mode)).small().color(pal().text_dim)).wrap());
+    if ed.terrain_mode == TerrainMode::Flatten {
+        ui.horizontal(|ui| {
+            for (area, label) in [(false, tr("Brush", "Кисть")), (true, tr("Area", "Область"))] {
+                if ui.selectable_label(ed.flatten_area == area, label).clicked() && ed.flatten_area != area {
+                    ed.flatten_area = area;
+                    ed.flatten_area_pts.clear();
+                    ed.terrain_x.picking_height = false;
+                }
+            }
+        });
+    }
+    let hint = if ed.area_flatten_active() {
+        tr("Click the corners of the polygon; the first corner or Enter closes it", "Кликайте по углам многоугольника; первый угол или Enter замыкает его")
+    } else { mode_help(ed.terrain_mode) };
+    ui.add(egui::Label::new(RichText::new(hint).small().color(pal().text_dim)).wrap());
     ui.add_space(4.0);
     if ed.terrain_mode == TerrainMode::AlongSpline {
         ui.label(RichText::new(tr("The brush size is how far either side of the spline the ground is brought to its height.", "Размер кисти: как далеко в обе стороны от сплайна земля приводится к его высоте.")).small().color(pal().text_dim));
@@ -755,7 +771,7 @@ pub(super) fn terrain_panel(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor
             }
         }
     }
-    if matches!(ed.terrain_mode, TerrainMode::Raise | TerrainMode::Smooth | TerrainMode::Flatten | TerrainMode::Roughen | TerrainMode::SlopeLimit) {
+    if !ed.area_flatten_active() && matches!(ed.terrain_mode, TerrainMode::Raise | TerrainMode::Smooth | TerrainMode::Flatten | TerrainMode::Roughen | TerrainMode::SlopeLimit) {
         let r = check(ui, &mut ed.keep_ground_under_roads, tr("Keep the ground under roads", "Держать землю под дорогами"));
         help(st, &r, tr("On: the brush does not raise the ground through a road. Off: it shapes the ground under and beside roads as freely as anywhere else", "Включено: кисть не поднимает землю сквозь дорогу. Выключено: земля под дорогами и рядом с ними меняется так же свободно, как и везде"));
     }
@@ -782,6 +798,10 @@ pub(super) fn terrain_panel(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor
             help(st, &r, tr("Flatten to the height typed instead of the one where the drag starts (a level square, a platform)", "Выравнивать до введённой высоты, а не до высоты начала (ровная площадь, платформа)"));
             if r.changed() {
                 ed.flatten_fixed = fixed.then(|| ed.cursor.map(|c| c.z as f32).unwrap_or(0.0));
+                if ed.area_flatten_active() {
+                    ed.terrain_x.picking_height = false;
+                    if !fixed { ed.flatten_area_pts.clear(); }
+                }
             }
             if let Some(h) = &mut ed.flatten_fixed {
                 ui.add(egui::DragValue::new(h).speed(0.1).fixed_decimals(2).suffix(" m"));
@@ -789,6 +809,17 @@ pub(super) fn terrain_panel(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor
         });
     }
     super::terrain_more::options(ui, st, ed, actions);
+    if ed.area_flatten_active() {
+        ui.horizontal(|ui| {
+            if ui.add_enabled(ed.flatten_area_ready(), egui::Button::new(tr("Apply", "Применить"))).clicked() {
+                ed.finish_flatten_area();
+            }
+            if ui.add_enabled(!ed.flatten_area_pts.is_empty() || ed.terrain_x.picking_height, egui::Button::new(tr("Cancel", "Отмена"))).clicked() {
+                ed.flatten_area_pts.clear();
+                ed.terrain_x.picking_height = false;
+            }
+        });
+    }
     let water_by_hand = ed.terrain_mode == TerrainMode::Water && ed.water_shape != WaterShape::Brush;
     if ed.terrain_mode == TerrainMode::Water {
         ui.horizontal(|ui| {
@@ -828,7 +859,7 @@ pub(super) fn terrain_panel(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor
         return st.heightmap.panel(ui, ed);
     }
     // (objects to ground has no brush; a click of the stamp or along a spline has no strength)
-    if ed.terrain_mode != TerrainMode::FromObjects {
+    if ed.terrain_mode != TerrainMode::FromObjects && !ed.area_flatten_active() {
         ui.add_space(6.0);
         ui.label(RichText::new(tr("Brush", "Кисть")).strong());
         if matches!(ed.terrain_mode, TerrainMode::AlongSpline | TerrainMode::Stamp) {

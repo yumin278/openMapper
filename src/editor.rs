@@ -726,6 +726,10 @@ pub struct Editor {
     pub water_pts: Vec<DVec3>,
     /// Flatten to this height rather than to where the drag starts.
     pub flatten_fixed: Option<f32>,
+    /// Flatten a polygon at once, rather than painting with the soft brush.
+    pub flatten_area: bool,
+    /// Corners of the terrain outline, in world coordinates.
+    pub flatten_area_pts: Vec<DVec3>,
     /// Extra vertical offset (m) added to the `ToSurface` baseline (0.12 m below the surface);
     /// default is 0.0.
     pub surface_offset: f32,
@@ -1049,6 +1053,8 @@ impl Default for Editor {
             water_bank: 8.0,
             water_pts: Vec::new(),
             flatten_fixed: None,
+            flatten_area: false,
+            flatten_area_pts: Vec::new(),
             surface_offset: 0.0,
             paint_layer: 1,
             paint_erase: false,
@@ -1857,6 +1863,7 @@ impl Editor {
         self.ramp_start = None;
         self.terrain_x.picking_height = false;
         self.water_pts.clear();
+        self.flatten_area_pts.clear();
         self.link_pick = None;
         self.link_pick_many = None;
         self.sample = None;
@@ -2128,6 +2135,7 @@ pub mod multi_tool;
 mod ring;
 mod road_edits;
 mod terrain;
+mod terrain_area;
 mod terrain_tools;
 mod tiles;
 mod tools;

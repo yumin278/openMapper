@@ -282,6 +282,29 @@ impl Editor {
                 }
             }
         }
+        // The flatten area follows the ground in the view, before the edit is applied.
+        if self.area_flatten_active() && !self.flatten_area_pts.is_empty() {
+            let color = [1.0, 0.65, 0.2, 1.0];
+            let on = |p: DVec2| DVec3::new(p.x, p.y, doc.ground(p) + 0.4);
+            let mut pts: Vec<DVec2> = self.flatten_area_pts.iter().map(|p| p.truncate()).collect();
+            if self.cursor_in_view && !self.terrain_x.picking_height {
+                if let Some(c) = self.cursor { pts.push(c.truncate()); }
+            }
+            let mut edge = |a: DVec2, b: DVec2, width: f32, col: [f32; 4]| {
+                let steps = ((a.distance(b) / 5.0).ceil() as usize).clamp(1, 256);
+                let mut prev = on(a);
+                for i in 1..=steps {
+                    let next = on(a.lerp(b, i as f64 / steps as f64));
+                    line(&mut x.overlay, cam, prev, next, width, col);
+                    prev = next;
+                }
+            };
+            for pair in pts.windows(2) { edge(pair[0], pair[1], w, color); }
+            if pts.len() >= 3 { edge(pts[pts.len() - 1], pts[0], w * 0.5, [1.0, 0.65, 0.2, 0.5]); }
+            for (i, p) in self.flatten_area_pts.iter().enumerate() {
+                disc(&mut x.overlay, cam, on(p.truncate()), dw * if i == 0 { 4.0 } else { 2.5 }, color);
+            }
+        }
         // a lake's shore or a river's middle line clicked so far, on to the cursor
         if self.tool == Tool::Terrain && self.terrain_mode == TerrainMode::Water && self.water_shape != WaterShape::Brush && !self.water_pts.is_empty() {
             let blue = [0.35, 0.65, 1.0, 1.0];
@@ -410,7 +433,7 @@ impl Editor {
                 }
             }
             // (Objects to ground picks objects: no brush)
-            Tool::Terrain | Tool::Paint if self.cursor_in_view && !(self.tool == Tool::Terrain && self.terrain_mode == TerrainMode::FromObjects) => {
+            Tool::Terrain | Tool::Paint if self.cursor_in_view && !self.area_flatten_active() && !(self.tool == Tool::Terrain && self.terrain_mode == TerrainMode::FromObjects) => {
                 if let Some(c) = self.cursor {
                     let dig = self.terrain_mode == TerrainMode::Stamp && (self.terrain_x.stamp_height < 0.0 || self.terrain_x.stamp == crate::terrain_shape::StampShape::Crater);
                     let color = match (self.tool, self.terrain_mode, self.paint_erase) {
