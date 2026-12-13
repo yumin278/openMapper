@@ -108,6 +108,10 @@ impl Editor {
             self.finish_plant_outline(assets);
             return;
         }
+        if self.area_flatten_active() {
+            self.finish_flatten_area();
+            return;
+        }
         if self.tool == Tool::Terrain && !self.water_pts.is_empty() {
             self.make_water();
             return;
