@@ -346,6 +346,8 @@ pub struct UiState {
     pub recent_assets: Vec<String>,
     /// The Roads tool's preview of the road type built with.
     pub road_look: crate::ui_spline::look::Look,
+    /// The Multi-Spline tool's 3D preview of the set being laid.
+    pub multi_look: crate::ui_spline::setlook::SetLook,
     /// The preferences' sets of path rules kept under a name.
     pub rule_presets: Vec<crate::path_rules::Preset>,
     /// The top bar's Quick Actions as the settings keep them (written back when changed).
@@ -437,6 +439,7 @@ impl Default for UiState {
             quick_edit: Default::default(),
             recent_assets: Vec::new(),
             road_look: Default::default(),
+            multi_look: Default::default(),
             pbr_made: None,
             obj_info: None,
             parent_lights: None,

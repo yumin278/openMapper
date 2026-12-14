@@ -11,6 +11,7 @@
 
 mod files;
 pub(crate) mod look;
+pub(crate) mod setlook;
 mod panel;
 pub(crate) mod pick;
 mod strip;

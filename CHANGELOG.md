@@ -4,6 +4,39 @@ Releases are tagged `v<version>`; the downloads are on the
 [Releases](https://github.com/turbo-devv/openMapper/releases) page, each with the notes of its
 version from this file.
 
+## Unreleased
+
+### Added
+- **Parallel splines controlled as one**: the multi-spline tool previews the rows (offsets, mirrors, gaps) before the set is built; parallel edits follow the selected splines that lie side by side; a selected spline snaps vertex to vertex and edge to edge like an object (#173).
+- Join two selected paths with a new spline while keeping the original splines independent (#174).
+
+### Fixed
+- Windows now starts graphics drivers one at a time, trying DirectX 12 first in automatic
+  mode. If the editor exits before drawing its first frames, reopen it to try another
+  graphics backend. A successful fallback is remembered for subsequent starts (#178).
+- **Pictures a sign's script names in `{init}`** (`[matl_freetex]`): the editor runs the object's
+  `{init}` block on the map's labels before it reads the picture's name, as openOMSI and
+  Omsi.exe do. The Hong Kong bus stops build the path there
+  (`"..\..\CDLX\KMB\texture\" (L.$.BusStopName) $+ (S.$.BusStopName)`), so their `NT\...`
+  pictures were left bare in the editor although the game drew them. A `{frame}` block
+  cannot do this: the picture is chosen when the object is placed.
+- **A corner's mitre is no longer cut short at 4**: the skew openMapper puts on two splines that
+  meet is the tangent of half the turn, and it stopped at 4 - a joint of about 152°. Turning a
+  road past that angle left the two profiles unmited, so one side stuck out. It now goes on to
+  32, the slant the game itself draws (`omsi_geometry::skewed_point`), which is a cut just short
+  of 88°, and stops there.
+- **A spline's skew is no longer limited to ±4**, and no longer rewritten just by being shown: the
+  field clamps what it displays to its range, so opening the panel on a spline whose skew lay
+  beyond it - a white line on a diagonal crossing, which real maps carry up to 70 - saved the
+  clamped value back as an edit. Omsi.exe's own field takes any slant, so the range is gone.
+  (The game draws a slant of more than 32 as 32, and so does the editor.)
+- **A placement's rotation is no longer limited or normalised just by being shown**: the panel
+  held the three angles between -360° and 720° and wrapped the heading into 0..360°, and the
+  field clamps what it displays - so selecting an object whose bank was 930° (the Hong Kong bus
+  stop flags) or whose heading was 706° saved the clamped value back as an edit, turning it. Any
+  angle is now kept as the map wrote it and as it is typed, as Omsi.exe keeps it; the game
+  itself wraps a heading when it draws it.
+
 ## 0.3.11 - 2026-12-08
 
 This release includes the changes listed under [0.3.9 and 0.3.10](https://github.com/turbo-devv/openMapper/blob/v0.3.11/CHANGELOG.md#0310---2026-12-08), which had no published downloads.

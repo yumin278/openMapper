@@ -538,6 +538,7 @@ impl Editor {
         match self.acts_as() {
             Tool::Objects => self.place_heading = self.snap_heading(roads::norm_deg(self.place_heading + deg)),
             _ => {
+                self.include_parallel();
                 let sels = self.selection();
                 let arms = self.arms_for(&sels);
                 let Some(doc) = self.doc.as_mut() else { return };
@@ -580,6 +581,7 @@ impl Editor {
     /// headings are), numbers type a turn in degrees, Enter or a click keeps it, Esc puts it
     /// back. False when there is nothing selected to turn.
     pub fn rot_begin(&mut self, mouse: (f32, f32)) -> bool {
+        self.include_parallel();
         let sels = self.selection();
         if sels.is_empty() {
             return false;

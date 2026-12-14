@@ -14,6 +14,7 @@ use crate::theme::pal;
 use crate::ui::{check, prop_row};
 
 use crate::editor::multi_tool::PREVIEW_LIMIT;
+use crate::ui_spline::setlook::{Band, SetLook};
 
 fn name_of(lib: &Library, rel: &str) -> String {
     lib.find(rel).map(|a| a.name.clone()).unwrap_or_else(|| rel.rsplit('\\').next().unwrap_or(rel).to_string())
@@ -24,7 +25,7 @@ fn icon_button(ui: &mut egui::Ui, icon: Icon, on: bool, enabled: bool, tip: &str
 }
 
 /// The tool's tick box in the Roads tool and, while it is on, the set's layout.
-pub fn tool_options(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
+pub fn tool_options(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library, look: &mut SetLook) {
     let others = ed.bus_pocket || ed.fork_tool || ed.roundabout;
     let r = check(ui, &mut ed.multi.on, icons::labelled(Icon::Layers, tr("Multi-Spline Tool", "Инструмент «Несколько сплайнов»")));
     let r = r.on_hover_text(tr("Draw several splines side by side at once (a pavement, the road, a tram track, a pavement): list the spline types from left to right with the gaps between them, then click where the set starts and where it goes. Every row is laid as an exact parallel of the line drawn, bends included, at the same heights; ends that land on a free road end are joined to it. One undo takes a whole set away", "Рисуйте несколько сплайнов рядом за раз (тротуар, дорога, трамвайный путь, тротуар): перечислите типы сплайнов слева направо с промежутками между ними, затем кликните, где набор начинается и куда идёт. Каждый ряд укладывается точно параллельно нарисованной линии, и на поворотах, на тех же высотах; концы, попавшие на свободный конец дороги, присоединяются к нему. Одна отмена убирает весь набор"));
@@ -50,6 +51,7 @@ pub fn tool_options(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
         ui.add_space(4.0);
         let before = ed.multi.layout.clone();
         rows(ui, ed, lib);
+        set_preview(ui, ed, look);
         spacing(ui, ed, lib);
         if ed.multi.layout != before {
             ed.multi.layout.fix_guide();
@@ -141,14 +143,10 @@ fn rows(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
                 ui.horizontal(|ui| {
                     if i > 0 {
                         let tip = match between {
-                            Between::Edges => tr("Free space between this row's edge and the edge of the row before it", "Свободное место между краем этого ряда и краем предыдущего"),
-                            Between::Centres => tr("Distance from the centre line of the row before it to this one's", "Расстояние от осевой линии предыдущего ряда до осевой этого"),
+                            Between::Edges => tr("Free space between this row's edge and the edge of the row before it. Negative: the rows overlap", "Свободное место между краем этого ряда и краем предыдущего. Отрицательное: ряды перекрываются"),
+                            Between::Centres => tr("Distance from the centre line of the row before it to this one's. Negative: this row's centre is to the left", "Расстояние от осевой линии предыдущего ряда до осевой этого. Отрицательное: ось этого ряда левее"),
                         };
-                        let range = match between {
-                            Between::Edges => -5.0..=100.0,
-                            Between::Centres => 0.1..=200.0,
-                        };
-                        ui.add(egui::DragValue::new(&mut row.gap).speed(0.05).range(range).max_decimals(2).suffix(" m")).on_hover_text(tip);
+                        ui.add(egui::DragValue::new(&mut row.gap).speed(0.05).max_decimals(2).suffix(" m")).on_hover_text(tip);
                     }
                     if icon_button(ui, Icon::Flip, row.mirror, true, tr("Mirrored: its left and right swapped (a pavement's kerb turned to face the road)", "Зеркально: левая и правая стороны меняются местами (бордюр тротуара повёрнут к дороге)")) {
                         row.mirror = !row.mirror;
@@ -201,6 +199,14 @@ fn rows(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
     }
 }
 
+/// The rows side by side, in 3D and across, while the gaps are being chosen.
+fn set_preview(ui: &mut egui::Ui, ed: &Editor, look: &mut SetLook) {
+    ui.add_space(4.0);
+    let off = ed.multi.layout.offsets();
+    let bands: Vec<Band> = ed.multi.layout.rows.iter().zip(off).map(|(r, offset)| Band { file: r.file.clone(), half: r.half, offset, mirror: r.mirror, reverse: r.reverse }).collect();
+    look.show(ui, &bands);
+}
+
 /// What the gaps measure, which line is drawn, and the gaps set all at once.
 fn spacing(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
     let l = &mut ed.multi.layout;
@@ -232,7 +238,7 @@ fn spacing(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library) {
         let key = egui::Id::new("multi same gap");
         let mut gap: f64 = ui.data_mut(|d| *d.get_temp_mut_or_insert_with(key, || 0.5));
         prop_row(ui, tr("Same gap for all", "Одинаковый промежуток"), |ui| {
-            ui.add(egui::DragValue::new(&mut gap).speed(0.05).range(0.0..=100.0).max_decimals(2).suffix(" m")).on_hover_text(tr("The gap to give every row", "Промежуток для каждого ряда"));
+            ui.add(egui::DragValue::new(&mut gap).speed(0.05).max_decimals(2).suffix(" m")).on_hover_text(tr("The gap to give every row", "Промежуток для каждого ряда"));
             if ui.button(Icon::Spread.text(15.0)).on_hover_text(tr("Give every row this gap", "Задать этот промежуток всем рядам")).clicked() {
                 l.set_all_gaps(gap);
             }

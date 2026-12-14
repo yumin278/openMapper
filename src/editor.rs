@@ -456,6 +456,8 @@ pub enum VertexSnapStage {
 #[derive(Clone, PartialEq, Debug)]
 pub struct VertexSnap {
     pub objects: Vec<(TileKey, i64)>,
+    /// Set when a spline is snapped, and empty while objects are. Object snapping does not read it.
+    pub splines: Vec<(TileKey, i64)>,
     pub stage: VertexSnapStage,
     pub hover: Option<DVec3>,
 }
@@ -473,6 +475,8 @@ pub enum EdgeSnapStage {
 #[derive(Clone, PartialEq, Debug)]
 pub struct EdgeSnap {
     pub objects: Vec<(TileKey, i64)>,
+    /// Set when a spline is snapped, and empty while objects are. Object snapping does not read it.
+    pub splines: Vec<(TileKey, i64)>,
     pub stage: EdgeSnapStage,
     pub hover: Option<([DVec3; 2], DVec3)>,
 }

@@ -349,6 +349,7 @@ impl App {
                 // and follows the pointer at once; X, Y, Z lock it. Nothing selected: the
                 // handles come up instead, as openMapper has them)
                 let grab = x == Xform::Move && matches!(Preset::of(&self.prefs.keys_set, self.prefs.omsi_controls), Preset::Omsi | Preset::Blender);
+                self.ed.include_parallel();
                 if grab {
                     self.ed.set_tool(Tool::Select);
                 }
