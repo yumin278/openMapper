@@ -8,7 +8,6 @@ version from this file.
 
 ### Added
 - **Parallel splines controlled as one**: the multi-spline tool previews the rows (offsets, mirrors, gaps) before the set is built; parallel edits follow the selected splines that lie side by side; a selected spline snaps vertex to vertex and edge to edge like an object (#173).
-- Join two selected paths with a new spline while keeping the original splines independent (#174).
 
 ### Fixed
 - Windows now starts graphics drivers one at a time, trying DirectX 12 first in automatic
