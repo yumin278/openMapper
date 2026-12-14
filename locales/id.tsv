@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	Tempatkan bangunan dan pohon dengan alat 
 Add a start point and bus stops with Game logic	Tambahkan titik awal dan halte dengan Logika game
 Drive it in openOMSI with Test drive	Kendarai di openOMSI dengan Uji kendara
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Yang Anda bangun mengikuti tanah: jalan, jalur, dan rel mengambil ketinggiannya (mati: rata dari titik awal)
-Connect these two paths	Sambungkan dua jalur ini
-Select one path, then the other with Shift+click	Pilih satu jalur, lalu yang lain dengan Shift+klik
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	Spline baru diletakkan di antara satu jalur bebas masing-masing, supaya jalur itu bertemu. Spline-nya sendiri tidak disambungkan. Ini bukan J
-These two have no path	Dua ini tidak punya jalur
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Vertex snap: klik titik sumber pada spline yang dipilih (Esc untuk membatalkan)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	Edge snap: klik tepi sumber pada spline yang dipilih (Esc untuk membatalkan)
 Parallel splines move with this one:	Spline sejajar ikut bergerak bersama yang ini:

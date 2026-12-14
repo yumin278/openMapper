@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	Helyezz el épületeket és fákat az Obj
 Add a start point and bus stops with Game logic	Adj hozzá kezdőpontot és megállókat a Játéklogika eszközzel
 Drive it in openOMSI with Test drive	Vezess rajta az openOMSI-ban: Tesztvezetés
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Amit építesz, követi a talajt: az utak, ösvények és sínek átveszik a magasságát (ki: a kezdőponttól vízszintesen futnak)
-Connect these two paths	E két út összekötése
-Select one path, then the other with Shift+click	Válasszon egy utat, majd a másikat Shift+kattintással
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	Mindkettő egy szabad útja közé új spline kerül, hogy az utak találkozzanak. Maguk a spline-ok nem kapcsolódnak. Ez nem a J
-These two have no path	Ennek a kettőnek nincs útja
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Csúcspont raszter: kattintson egy forráscsúcsra a kiválasztott spline-on (Esc a törléshez)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	Élrögzítés: kattintson a forrás élére a kiválasztott spline-on (Esc a törléshez)
 Parallel splines move with this one:	A párhuzamos spline-ok ezzel együtt mozognak:

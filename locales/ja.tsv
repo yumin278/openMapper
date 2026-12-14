@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	「オブジェクト」で建物や木�
 Add a start point and bus stops with Game logic	「ゲームロジック」で開始地点とバス停を加えます
 Drive it in openOMSI with Test drive	「テスト走行」で openOMSI で走らせます
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	作成するものが地面に追従します：道路、経路、線路が地面の高さを取ります（オフ：始点から水平）
-Connect these two paths	この二つの経路を接続
-Select one path, then the other with Shift+click	経路を一つ選び、Shift+クリックでもう一つ
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	それぞれの空いている経路の間に新しいスプラインが置かれ、経路がつながります。スプライン自体は接続されません。これは J ではありません
-These two have no path	この二つには経路がありません
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	頂点スナップ: 選択したスプライン上のソース頂点をクリックします (キャンセルするには Esc)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	エッジスナップ: 選択したスプライン上のソース辺をクリックします (キャンセルするには Esc)
 Parallel splines move with this one:	平行なスプラインはこれと一緒に動きます:

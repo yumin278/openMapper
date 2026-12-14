@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	오브젝트 도구로 건물과 나무�
 Add a start point and bus stops with Game logic	게임 로직으로 시작 지점과 정류장을 추가합니다
 Drive it in openOMSI with Test drive	시험 주행으로 openOMSI에서 달려 봅니다
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	만드는 것이 지면을 따라갑니다. 도로, 경로, 선로가 지면 높이를 따릅니다(끄면 시작 높이로 평평하게 진행)
-Connect these two paths	이 두 경로를 연결
-Select one path, then the other with Shift+click	경로 하나를 고른 뒤 Shift+클릭으로 다른 하나
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	각각의 빈 경로 사이에 새 스플라인이 놓여 경로가 만납니다. 스플라인 자체는 연결되지 않습니다. 이것은 J가 아닙니다
-These two have no path	이 둘에는 경로가 없습니다
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	정점 스냅: 선택한 스플라인의 소스 정점을 클릭합니다 (취소하려면 Esc).
 Edge snap: click a source edge on the selected spline (Esc to cancel)	가장자리 스냅: 선택한 스플라인의 소스 가장자리를 클릭합니다 (취소하려면 Esc).
 Parallel splines move with this one:	평행 스플라인이 이것과 함께 움직입니다:

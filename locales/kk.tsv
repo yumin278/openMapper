@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	«Нысандар» құралымен �
 Add a start point and bus stops with Game logic	«Ойын логикасы» арқылы бастау нүктесі мен аялдамаларды қосыңыз
 Drive it in openOMSI with Test drive	«Сынақ жүру» арқылы оны openOMSI-де жүріп өтіңіз
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Салынатын нәрсе жерді ереді: жолдар, жолақтар мен рельстер оның биіктігін алады (өшірулі: басталған жерден тегіс жүреді)
-Connect these two paths	Осы екі жолды қосу
-Select one path, then the other with Shift+click	Бір жолды таңдаңыз, содан кейін екіншісін Shift+басумен
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	Әрқайсысының бос жолының арасына жаңа сплайн салынады, жолдар түйіседі. Сплайндардың өзі қосылмайды. Бұл J емес
-These two have no path	Бұл екеуінің жолы жоқ
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Шыңға қондырма: таңдалған сплайндағы бастапқы шыңды басыңыз (бас тарту үшін Esc)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	Жиекті қысу: таңдалған сплайндағы бастапқы жиекті басыңыз (бас тарту үшін Esc)
 Parallel splines move with this one:	Параллель сплайндар осымен бірге жылжиды:
