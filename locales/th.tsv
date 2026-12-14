@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	วางอาคารและต้�
 Add a start point and bus stops with Game logic	เพิ่มจุดเริ่มต้นและป้ายรถเมล์ด้วย ตรรกะเกม
 Drive it in openOMSI with Test drive	ขับในแผนที่ใน openOMSI ด้วย ทดลองขับ
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	สิ่งที่สร้างตามพื้นดิน: ถนน ทางเดิน และรางใช้ความสูงของพื้น (ปิด: วิ่งระดับเดียวจากจุดเริ่ม)
-Connect these two paths	ต่อสองเส้นนี้เข้าด้วยกัน
-Select one path, then the other with Shift+click	เลือกเส้นทางหนึ่ง แล้ว Shift+คลิกอีกเส้น
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	Spline ใหม่ถูกวางระหว่างเส้นทางที่ว่างของแต่ละเส้น เพื่อให้เส้นทางมาบรรจบกัน ตัว Spline ไม่ได้ถูกเชื่อม นี่ไม่ใช่ J
-These two have no path	สองเส้นนี้ไม่มีเส้นทาง
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Vertex snap: คลิกจุดยอดต้นทางบน Spline ที่เลือก (Esc เพื่อยกเลิก)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	Edge snap: คลิกขอบต้นทางบน Spline ที่เลือก (Esc เพื่อยกเลิก)
 Parallel splines move with this one:	Spline ที่ขนานจะขยับไปด้วยกันกับเส้นนี้:

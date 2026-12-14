@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	Maglagay ng gusali at puno gamit ang Mga 
 Add a start point and bus stops with Game logic	Magdagdag ng simulang punto at mga hintuan gamit ang Game logic
 Drive it in openOMSI with Test drive	Imaneho ito sa openOMSI gamit ang Test drive
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Sumusunod sa lupa ang itinatayo mo: kinukuha ng mga kalsada, path at track ang taas nito (naka-off: patag mula sa simula)
-Connect these two paths	Ikonekta ang dalawang landas na ito
-Select one path, then the other with Shift+click	Pumili ng isang landas, tapos ang isa pa gamit ang Shift+click
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	May bagong spline na inilalagay sa pagitan ng isang malayang landas ng bawat isa, para magtagpo ang mga landas. Ang mga spline mismo ay hindi ikinokonekta. Hindi ito J
-These two have no path	Walang landas ang dalawang ito
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Vertex snap: mag-click ng source vertex sa napiling spline (Esc para kanselahin)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	Edge snap: mag-click ng source edge sa napiling spline (Esc para kanselahin)
 Parallel splines move with this one:	Ang magkakahanay na spline ay gumagalaw kasama nito:

@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	Coloque edifícios e árvores com Objetos
 Add a start point and bus stops with Game logic	Adicione um ponto de partida e paragens com Lógica de jogo
 Drive it in openOMSI with Test drive	Conduza-o no openOMSI com Teste de condução
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	O que construir acompanha o terreno: estradas, caminhos e carris tomam a sua altura (desligado: seguem nivelados desde o início)
-Connect these two paths	Ligar estes dois caminhos
-Select one path, then the other with Shift+click	Selecione um caminho e depois o outro com Shift+clique
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	É colocado um spline novo entre um caminho livre de cada um, para os caminhos se encontrarem. Os splines em si não ficam ligados. Isto não é J
-These two have no path	Estes dois não têm caminho
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Snap de vértice: clique num vértice de origem no spline selecionado (Esc para cancelar)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	Ajuste de aresta: clique numa aresta de origem no spline selecionado (Esc para cancelar)
 Parallel splines move with this one:	Os splines paralelos movem-se com este:

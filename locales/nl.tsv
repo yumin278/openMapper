@@ -5670,10 +5670,6 @@ Place buildings and trees with Objects	Plaats gebouwen en bomen met Objecten
 Add a start point and bus stops with Game logic	Voeg een startpunt en haltes toe met Spellogica
 Drive it in openOMSI with Test drive	Rijd erover in openOMSI met Proefrit
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Wat je bouwt volgt de grond: wegen, paden en sporen nemen zijn hoogte aan (uit: ze lopen vlak vanaf het begin)
-Connect these two paths	Deze twee paden verbinden
-Select one path, then the other with Shift+click	Selecteer één pad en dan het andere met Shift+klik
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	Er wordt een nieuwe spline gelegd tussen een vrij pad van elk, zodat de paden samenkomen. De splines zelf worden niet verbonden. Dit is niet J
-These two have no path	Deze twee hebben geen pad
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Vertex-snap: klik op een bronpunt op de geselecteerde spline (Esc om te annuleren)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	Rand snappen: klik op een bronrand op de geselecteerde spline (Esc om te annuleren)
 Parallel splines move with this one:	Parallelle splines bewegen mee met deze:

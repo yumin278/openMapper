@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	Placera byggnader och träd med Objekt
 Add a start point and bus stops with Game logic	Lägg till en startpunkt och hållplatser med Spellogik
 Drive it in openOMSI with Test drive	Kör den i openOMSI med Provkör
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Det du bygger följer marken: vägar, stigar och spår tar dess höjd (av: de löper plant från startpunkten)
-Connect these two paths	Koppla ihop de här två vägarna
-Select one path, then the other with Shift+click	Välj en väg och sedan den andra med Skift+klick
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	En ny spline läggs mellan en fri väg på varje, så att vägarna möts. Själva splinesen kopplas inte ihop. Det här är inte J
-These two have no path	De här två har ingen väg
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Vertex snap: klicka på en källpunkt på den valda splinen (Esc för att avbryta)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	Edge snap: klicka på en källkant på den valda splinen (Esc för att avbryta)
 Parallel splines move with this one:	Parallella splines rör sig med den här:
