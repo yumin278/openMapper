@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	Đặt nhà và cây bằng công cụ Đ
 Add a start point and bus stops with Game logic	Thêm điểm xuất phát và trạm dừng bằng Logic trò chơi
 Drive it in openOMSI with Test drive	Lái trên bản đồ trong openOMSI bằng Lái thử
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Những gì bạn xây theo mặt đất: đường, lối đi và ray lấy độ cao của nó (tắt: chạy phẳng từ chỗ bắt đầu)
-Connect these two paths	Nối hai đường này
-Select one path, then the other with Shift+click	Chọn một đường, rồi đường kia bằng Shift+nhấp
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	Một spline mới được đặt giữa một đường trống của mỗi bên, để các đường gặp nhau. Bản thân các spline không được nối. Đây không phải J
-These two have no path	Hai cái này không có đường
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Chụp đỉnh: nhấp vào đỉnh nguồn trên spline đã chọn (Esc để hủy)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	Chụp cạnh: nhấp vào cạnh nguồn trên spline đã chọn (Esc để hủy)
 Parallel splines move with this one:	Các spline song song di chuyển cùng cái này:

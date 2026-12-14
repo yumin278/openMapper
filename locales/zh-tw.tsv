@@ -5785,10 +5785,6 @@ The overhead wire's pantograph strip has no texture	架空線的集電弓偵測�
 The overhead wire is above the tunnel ceiling: raise it to at least {:.3}	架空線高於隧道天花板：天花板至少要 {:.3}
 The tunnel lamp hangs into the overhead wire above a track	隧道燈具懸入軌道上方的架空線
 Pantograph strip texture	集電弓偵測帶貼圖
-Connect these two paths	接上這兩條路徑
-Select one path, then the other with Shift+click	請先選取一條路徑，再按 Shift+點擊另一條
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	兩個空着的末端之間會加一段新 Spline，讓兩邊的路徑接上。兩邊的 Spline 不會連在一起。這不是 J
-These two have no path	這兩條沒有路徑
 Free space between this row's edge and the edge of the row before it. Negative: the rows overlap	此排邊緣與上一排邊緣之間的空隙。負數：兩排重疊
 Distance from the centre line of the row before it to this one's. Negative: this row's centre is to the left	由上一排中心線至此排中心線的距離。負數：此排中心在左方
 Parallel splines move with this one:	平行 Spline 會一齊移動：

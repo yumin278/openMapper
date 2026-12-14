@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	Bina ve ağaçları Nesneler aracıyla ye
 Add a start point and bus stops with Game logic	Oyun mantığı ile bir başlangıç noktası ve duraklar ekleyin
 Drive it in openOMSI with Test drive	Test sürüşü ile openOMSI'de sürün
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Yaptığınız şey zemini izler: yollar, patikalar ve raylar onun yüksekliğini alır (kapalı: başladıkları yerden düz giderler)
-Connect these two paths	Bu iki yolu bağla
-Select one path, then the other with Shift+click	Bir yol seçin, sonra diğerini Shift+tıklama ile
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	Her birinin boş bir yolunun arasına yeni bir spline döşenir, yollar buluşur. Spline'ların kendisi bağlanmaz. Bu J değildir
-These two have no path	Bu ikisinin yolu yok
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Köşe yakalama: seçilen spline üzerindeki bir kaynak köşeye tıklayın (iptal etmek için Esc)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	Kenar yakalama: seçili spline üzerinde bir kaynak kenara tıklayın (iptal etmek için Esc)
 Parallel splines move with this one:	Paralel spline'lar bununla birlikte hareket eder:

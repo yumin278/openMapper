@@ -5753,10 +5753,6 @@ The overhead wire's pantograph strip has no texture	架空线的受电弓检测�
 The overhead wire is above the tunnel ceiling: raise it to at least {:.3}	架空线高于隧道顶棚：顶棚至少要 {:.3}
 The tunnel lamp hangs into the overhead wire above a track	隧道灯具悬入轨道上方的架空线
 Pantograph strip texture	受电弓检测带贴图
-Connect these two paths	接上这两条路径
-Select one path, then the other with Shift+click	请先选择一条路径，再按 Shift+点击另一条
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	两个空着的末端之间会加一段新 Spline，让两边的路径接上。两边的 Spline 不会连在一起。这不是 J
-These two have no path	这两条没有路径
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	顶点吸附：点击所选 Spline 上的来源顶点（Esc 取消）
 Edge snap: click a source edge on the selected spline (Esc to cancel)	边缘吸附：点击所选 Spline 上的来源边缘（Esc 取消）
 Parallel splines move with this one:	平行 Spline 会一起移动：
