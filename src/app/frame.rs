@@ -73,9 +73,12 @@ impl App {
         self.poll_textures();
         // camera
         // (looking round: all the mouse moved since the last frame, turned at once)
+        // (whether the eye moved by itself this frame: looked round, flown, driven)
+        let mut free = false;
         if self.mouse.look_raw {
             let (dx, dy) = std::mem::take(&mut self.mouse.look_acc);
             if dx != 0.0 || dy != 0.0 {
+                free = true;
                 self.cam.look_pixels((dx.clamp(-400.0, 400.0) * 0.8) as f32, (dy.clamp(-400.0, 400.0) * 0.8) as f32);
                 self.mouse.right_moved += (dx.abs() + dy.abs()) as f32;
             }
@@ -98,20 +101,29 @@ impl App {
             // W A S D / Q E fly only while the right button is held (Q down, E up); the arrows move
             if self.mouse.right && (fwd != 0.0 || side != 0.0 || turn != 0.0) {
                 self.keys.fly_held += dt;
+                free = true;
                 self.cam.fly(fwd, side, turn, self.keys.shift, dt, self.keys.fly_held);
             } else {
                 self.keys.fly_held = 0.0;
             }
             if afwd != 0.0 || aside != 0.0 {
+                free = true;
                 self.cam.fly(afwd, aside, 0.0, self.keys.shift, dt, 0.0);
             }
         } else if keys_on && (fwd != 0.0 || side != 0.0 || turn != 0.0 || afwd != 0.0 || aside != 0.0) {
             // (map style: over the map, Q E turn)
+            free = true;
             self.cam.drive((fwd + afwd).clamp(-1.0, 1.0), (side + aside).clamp(-1.0, 1.0), turn, self.keys.shift, dt);
         }
         if let Some(doc) = &self.ed.doc {
             let h = doc.ground(self.cam.wanted_eye().truncate());
             self.cam.keep_above(h);
+            // (the pivot kept on what is seen when the eye moved by itself or the pivot lies
+            // under the ground: the handles, lines and the ruler are sized from it, #172)
+            let under = self.cam.target.z < doc.ground(self.cam.target.truncate()) - 2.0;
+            if !self.ui.view_2d && (free || under) {
+                self.cam.keep_pivot_on_view(|p| doc.ground(p));
+            }
         }
         if crate::render::profile::orbit() {
             self.cam.yaw += dt * 12.0;
@@ -835,6 +847,10 @@ impl App {
             }
             g.window.pre_present_notify();
             frame.present();
+            #[cfg(windows)]
+            if self.frames >= 3 {
+                g.gpu.startup_complete();
+            }
         }
         let title = match &self.ed.doc {
             Some(d) => format!("{}{} - openMapper", if d.is_dirty() { "• " } else { "" }, d.display_name()),

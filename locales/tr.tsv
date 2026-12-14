@@ -5669,3 +5669,473 @@ Place buildings and trees with Objects	Bina ve ağaçları Nesneler aracıyla ye
 Add a start point and bus stops with Game logic	Oyun mantığı ile bir başlangıç noktası ve duraklar ekleyin
 Drive it in openOMSI with Test drive	Test sürüşü ile openOMSI'de sürün
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Yaptığınız şey zemini izler: yollar, patikalar ve raylar onun yüksekliğini alır (kapalı: başladıkları yerden düz giderler)
+Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Köşe yakalama: seçilen spline üzerindeki bir kaynak köşeye tıklayın (iptal etmek için Esc)
+Edge snap: click a source edge on the selected spline (Esc to cancel)	Kenar yakalama: seçili spline üzerinde bir kaynak kenara tıklayın (iptal etmek için Esc)
+Parallel splines move with this one:	Paralel spline'lar bununla birlikte hareket eder:
+Selected splines with both ends side by side (about 0.3 to 45 m), within about 3 m of height, running with it or back along it. The next piece of the same road is not one of them. Length, radius, the ends and a dragged ball change them together	İki ucu yan yana duran seçili spline'lar (yaklaşık 0,3 ile 45 m), yükseklik farkı yaklaşık 3 m içinde, aynı yönde veya ters yönde. Aynı yolun sonraki parçası sayılmaz. Uzunluk, yarıçap, uçlar ve sürüklenen top hepsini birlikte değiştirir
+Snap a vertex of this spline to another vertex	Bu spline'ın bir köşesini başka bir köşeye yasla
+Snap an edge of this spline to another edge or road	Bu spline'ın bir kenarını başka bir kenara veya yola yasla
+Free space between this row's edge and the edge of the row before it. Negative: the rows overlap	Bu sıranın kenarı ile önceki sıranın kenarı arasındaki boşluk. Negatif: sıralar üst üste biner
+Distance from the centre line of the row before it to this one's. Negative: this row's centre is to the left	Önceki sıranın orta çizgisinden bu sıraya uzaklık. Negatif: bu sıranın merkezi soldadır
+Add spline types and the set is shown here in 3D	Spline türleri ekleyin, takım burada 3B olarak görünür
+The set as it will be laid. Drag to turn it, the wheel zooms, a double-click fits it again. The yellow line is the line you draw; each number is a row	Takım döşeneceği haliyle. Döndürmek için sürükleyin, tekerlek yakınlaştırır, çift tıklama yeniden sığdırır. Sarı çizgi çizdiğiniz çizgidir; her sayı bir sıradır
+UV layout of the building	Binanın UV düzeni
+Export the building	Binayı dışa aktar
+Files written:	Yazılan dosyalar:
+the selected building is now a copy of its own to paint (Textures and looks puts the painted picture on)	seçili bina artık boyamak için kendi kopyası (Dokular ve görünümler boyanan resmi giydirir)
+The building could not be exported	Bina dışa aktarılamadı
+Select an object to change its textures	Dokularını değiştirmek için bir nesne seçin
+Look put on:	Görünüm giydirildi:
+Look deleted; back to the original:	Görünüm silindi; özgününe dönüldü:
+The look could not be deleted	Görünüm silinemedi
+Export tiles	Karoları dışa aktar
+This object has no openMapper source	Bu nesnenin openMapper kaynağı yok
+painted	boyalı
+Hide the selection	Seçimi gizle
+Hide everything else (isolate the selection)	Geri kalan her şeyi gizle (yalnız seçim kalsın)
+Show everything hidden	Gizlenen her şeyi göster
+Paste special: copies with an offset, turn and size step…	Özel yapıştır: kaydırma, dönüş ve boyut adımı olan kopyalar…
+Hide everything else	Geri kalan her şeyi gizle
+Paste special…	Özel yapıştır…
+Randomize…	Rastgele dağıt…
+Cordon to the selection	Seçime kordon
+Cordon off: the whole map	Kordon kapalı: tüm harita
+Paths through this junction…	Bu kavşaktan geçen yollar…
+Textures and looks…	Dokular ve görünümler…
+Export the building (OBJ)…	Binayı dışa aktar (OBJ)…
+UV layout to paint…	Boyamak için UV düzeni…
+Export as OBJ or .x…	OBJ veya .x olarak dışa aktar…
+Back as last saved	Son kaydedilene dön
+Only the selection stays in sight, as Hammer's isolate; the map files are not changed	Hammer'daki isolate gibi yalnızca seçim görünür kalır; harita dosyaları değişmez
+Everything hidden is drawn again (and selected, when it is a handful)	Gizlenen her şey yeniden çizilir (azsa seçilir)
+Copies of the selection with an offset, a turn and a size step, or along a road; one undo step	Seçimin kopyaları kaydırma, dönüş ve boyut adımıyla ya da bir yol boyunca; tek geri alma adımı
+Each selected object turned, tilted, grown and moved by its own random amount	Seçili her nesne kendine ait rastgele bir miktarda döndürüldü, eğildi, büyütüldü ve taşındı
+Outside a box round the selection nothing is drawn or picked; only the view, the map is saved whole	Seçimin çevresindeki kutunun dışında hiçbir şey çizilmez veya seçilmez; yalnız görünüm, harita bütün kaydedilir
+The cordon box goes: everything is drawn again	Kordon kutusu gider: her şey yeniden çizilir
+Its looks (texture variants) side by side; one click puts one on, or change a picture of it	Görünümleri (doku çeşitleri) yan yana; bir tıklama birini giydirir ya da bir resmini değiştirin
+The made building as a Wavefront OBJ with its textures (PNG)	Üretilen bina dokularıyla (PNG) Wavefront OBJ olarak
+This building becomes a copy of its own with one texture; its UV layout (2048 px PNG) and that texture are written to paint on	Bu bina tek dokulu kendi kopyası olur; UV düzeni (2048 px PNG) ve o doku boyamak için yazılır
+The tile's ground, roads and objects written as an OBJ or DirectX .x model	Karonun zemini, yolları ve nesneleri OBJ veya DirectX .x modeli olarak yazılır
+This tile alone read again from the saved map: its changes since go, the other tiles keep theirs (Undo brings them back)	Yalnız bu karo kayıtlı haritadan yeniden okunur: o zamandan sonraki değişiklikleri gider, diğer karolar kendilerininkini tutar (Geri al onları getirir)
+No changes since it was saved	Kaydedildiğinden beri değişiklik yok
+Visibility	Görünürlük
+Hide it, hide everything else, lock it, cut the view down to it	Onu gizle, geri kalanı gizle, kilitle, görünümü ona indir
+The view is cut down to the cordon; the status bar turns it off	Görünüm kordona indirilmiş; durum çubuğu kapatır
+No road within 60 m to put the copies along	Kopyaları boyunca koymak için 60 m içinde yol yok
+No copies to make	Yapılacak kopya yok
+Paste special	Özel yapıştır
+Randomize	Rastgele dağıt
+Cordon: click one corner on the map, then the other (or drag); Esc calls it off	Kordon: haritada bir köşeye tıklayın, sonra diğerine (veya sürükleyin); Esc iptal eder
+The cordon box is too small	Kordon kutusu çok küçük
+Set	Küme
+Stops placed:	Konulan duraklar:
+already there:	zaten vardı:
+no road near:	yakında yol yok:
+off the map:	haritanın dışında:
+trips:	seferler:
+found their way:	yolu bulundu:
+tours:	sefer turları:
+departures:	kalkışlar:
+Stops from GTFS	GTFS'ten duraklar
+Import GTFS	GTFS içe aktar
+Lines from GTFS	GTFS'ten hatlar
+not given	verilmedi
+latitude / longitude	enlem / boylam
+not supported: placed at the view	desteklenmiyor: görünümün merkezine konur
+never classified	hiç sınıflandırılmadı
+unclassified	sınıflandırılmamış
+low vegetation	alçak bitki örtüsü
+medium vegetation	orta bitki örtüsü
+high vegetation	yüksek bitki örtüsü
+building	binalar
+noise	gürültü
+rail	ray
+road surface	yol yüzeyi
+bridge deck	köprü tabliyesi
+high noise	güçlü gürültü
+class	sınıf
+the cloud cannot be placed on the map	bulut haritaya konamıyor
+the cloud is empty	bulut boş
+the cloud lies outside the map's tiles	bulut haritanın karolarının dışında
+Import LiDAR	LiDAR içe aktar
+Road type from LiDAR	LiDAR'dan yol türü
+street lamps	sokak lambaları
+benches	banklar
+bins	çöp kutuları
+hydrants	yangın muslukları
+bollards	baba direkler
+post boxes	posta kutuları
+bicycle stands	bisiklet park yerleri
+fields	tarlalar
+grass	çimen
+forest floor	orman tabanı
+sand	kum
+gravel	çakıl
+Ground from LiDAR	LiDAR'dan arazi
+No asphalt texture was found in the installation's Texture folder: roads were left out	Kurulumun Texture klasöründe asfalt dokusu bulunamadı: yollar bırakıldı
+No track spline in the catalogue: rails and tram tracks were left out	Katalogda hat spline'ı yok: raylar ve tramvay hatları bırakıldı
+Map generator: objects	Harita üreteci: nesneler
+Map generator	Harita üreteci
+Ground layer for the map generator	Harita üreteci için zemin katmanı
+Ground by land use	Arazi kullanımına göre zemin
+roads	yollar
+divided	bölünmüş
+made	üretildi
+water areas	su alanları
+crossings	geçitler
+fences and walls	çitler ve duvarlar
+ground areas painted	boyanan zemin alanları
+Vegetation	Bitki örtüsü
+Street lamps, furniture and street trees	Sokak lambaları, sokak mobilyası ve sokak ağaçları
+Plan ready	Plan hazır
+Roads:	Yollar:
+lamps and furniture:	lamba ve mobilya:
+fences and walls:	çitler ve duvarlar:
+tracks:	raylar:
+buildings made:	üretilen binalar:
+ground painted by land use	arazi kullanımına göre boyanan zemin
+streets	sokaklar
+divided (two carriageways made one)	bölünmüş (iki taşıt yolu birleştirilmiş)
+lanes from tags	etiketlerden şeritler
+measured on LiDAR	LiDAR üzerinde ölçülmüş
+Slip roads merging:	Birleşen çıkışlar:
+[switch] but no path sets the points ([switchdir])	[switch] var ama hiçbir yol makası ayarlamıyor ([switchdir])
+[switchdir] on path	yoldaki [switchdir]
+that is no track	ray olmayan
+only one path sets the points: the train cannot be sent the other way	makası yalnızca bir yol ayarlıyor: tren diğer yöne gönderilemez
+every [switchdir] is	her [switchdir]
+the points never change	makas hiç değişmez
+the paths that set the points do not part at one point	makası ayarlayan yollar tek bir noktada ayrılmıyor
+tracks go on, no switch sets which	raylar devam ediyor, hangisi olduğunu hiçbir makas belirlemiyor
+Tracks ending in the open	Boşlukta biten raylar
+Switch branches leading nowhere	Hiçbir yere gitmeyen makas kolları
+Switches whose data cannot work	Verileri çalışamayacak makaslar
+Tracks parting without a switch	Makas olmadan ayrılan raylar
+A track ends here joined to no other (the ends must meet within 1.5 m, running on within 40°), away from the edge of the map and from any buffer stop: a tram or train runs off its end. Join it to the track it should run on into, or put a buffer stop there.	Bir ray burada başka hiçbirine bağlanmadan biter (uçlar 1,5 m içinde birleşmeli ve 40° içinde devam etmelidir), haritanın kenarından ve her tampondan uzakta: bir tramvay veya tren ucundan çıkar. Devam etmesi gereken raya bağla ya da oraya bir tampon koy.
+A branch of a switch object leads on to no track: a train sent that way runs off its end. Lay a track from the branch, or draw the track off another one so that openMapper lays the switch.	Bir makas nesnesinin kolu hiçbir raya çıkmıyor: o yöne gönderilen tren ucundan çıkar. Koldan bir ray döşe, ya da rayı bir başkasından çiz ki openMapper makası koysun.
+A switch object's file is not right: its paths set the points ([switchdir] after a [path]) so that the game cannot send a train both ways. It needs at least two tracks parting at its toe, each with its own [switchdir] within the [switch]'s positions. Use another switch, or put the file right.	Bir makas nesnesinin dosyası doğru değil: yolları makası ([path] sonrasındaki [switchdir]) oyun treni iki yöne de gönderemeyecek biçimde ayarlıyor. Ucunda ayrılan en az iki ray gerekir; her birinin [switch] konumları içinde kendi [switchdir] değeri olmalıdır. Başka bir makas kullan ya da dosyayı düzelt.
+Two or more tracks go on from the end of one, and no switch object stands there to set which: trams and trains cannot be sent one way or the other. Draw the branch off the track with the Tracks tool (it lays a switch), or put a switch object there and join the tracks to it.	Bir rayın ucundan iki veya daha fazla ray devam ediyor ve hangisi olduğunu belirleyen bir makas nesnesi yok: tramvaylar ve trenler bir yöne ya da diğerine gönderilemez. Raylar aracıyla raydan kolu çiz (bir makas koyar) ya da oraya bir makas nesnesi koyup rayları ona bağla.
+Tile back as saved	Karo kaydedildiği hale geri
+The tile has no saved file to go back to	Karonun geri dönülecek kayıtlı dosyası yok
+Tile back as saved:	Karo kaydedildiği hale geri:
+Tools (the left bar)	Araçlar (sol çubuk)
+Toolbox of presets…	Önayar araç kutusu…
+Save the selection as a preset…	Seçimi önayar olarak kaydet…
+Editors	Düzenleyiciler
+Paths through a junction object…	Kavşak nesnesinden geçen yollar…
+The top bar	Üst çubuk
+From the real world	Gerçek dünyadan
+Real place: satellite, terrain, OSM…	Gerçek yer: uydu, arazi, OSM…
+Import LiDAR…	LiDAR içe aktar…
+This map	Bu harita
+Check and fix	Denetle ve düzelt
+Road types from LiDAR…	LiDAR'dan yol türleri…
+Drive it	Sür
+Transit	Toplu taşıma
+Import GTFS (stops, lines, timetable)…	GTFS içe aktar (duraklar, hatlar, tarife)…
+On the road	Yolda
+Draw custom shape	Özel şekil çiz
+Primitives and lamps	Temel şekiller ve lambalar
+Export tiles as OBJ or DirectX .x…	Karoları OBJ veya DirectX .x olarak dışa aktar…
+Click a tile, Shift+click to add more. Writes the ground and every object, road and row of objects on those tiles into one OBJ for Blender, or one DirectX .x (choose the type in the file dialog).	Bir karoya tıkla, Shift+tıklama daha ekler. O karolardaki zemini ve her nesneyi, yolu ve nesne sırasını Blender için bir OBJ'ye veya bir DirectX .x dosyasına yazar (türü dosya penceresinde seç).
+Spray brush: paint trees or any objects	Püskürtme fırçası: ağaç veya herhangi nesne boya
+Change the object's pictures or put on another look of it: one model, as many looks as you like, for one object or every one of its kind	Nesnenin resimlerini değiştir ya da ona başka bir görünüm ver: bir model, istediğin kadar görünüm, bir nesne ya da türünün her biri için
+Export OBJ…	OBJ dışa aktar…
+The building as a Wavefront OBJ with its textures (PNG)	Bina, dokularıyla birlikte bir Wavefront OBJ olarak (PNG)
+UV layout…	UV yerleşimi…
+The selected building becomes a copy of its own with one texture (its look baked in; the others of its kind stay as they are), and its UV layout is written as a 2048 px PNG with that texture beside it: paint it, then put it on in Textures and looks	Seçilen bina tek dokulu kendi kopyası olur (görünümü pişirilmiştir; türünün diğerleri olduğu gibi kalır) ve UV yerleşimi yanında o dokuyla 2048 px PNG olarak yazılır: boya, sonra Dokular ve görünümler içinde uygula
+Texture offset	Doku kaydırması
+Where along its textures the spline starts: the markings, sleepers or kerb stones slide along it (OMSI counts it on along a linked road)	Dokuları boyunca spline'ın başladığı yer: işaretler, traversler veya bordür taşları boyunca kayar (OMSI bunu bağlı bir yol boyunca sayar)
+Spray it with the brush	Fırçayla püskürt
+Paint it over the map with the mouse held down, scattered and turned at random (the Objects tool's spray brush)	Fareyi basılı tutarak haritanın üzerine boya, dağınık ve rastgele dönmüş (Nesneler aracının püskürtme fırçası)
+Add to the spray mix	Püskürtme karışımına ekle
+Shift+click more assets in the grid to spray a mix	Karışım püskürtmek için ızgarada daha fazla öğeye Shift+tıkla
+Play the program: the drawing and the signal heads on the map show each second of it	Programı oynat: çizim ve haritadaki sinyal başlıkları her saniyesini gösterir
+Stop: the map shows the lights as the game runs them again	Dur: harita ışıkları yine oyunun yaktığı gibi gösterir
+Drag a ball of one of them: the matching balls of the others beside it come along, and splines lying side by side stay parallel	Birinin topunu sürükle: yanındakilerin eş topları birlikte gelir ve yan yana duran spline'lar paralel kalır
+Custom shape between them	Aralarında özel şekil
+A custom shape filling the space between the selected splines (two kerbs, road edges), or what they close when they join round an outline. Its vertices, texture and Flip UV are then on the right	Seçili spline'lar arasındaki boşluğu dolduran özel bir şekil (iki bordür, yol kenarları) ya da bir çevreyi kuşatıp birleştiklerinde kapattıkları alan. Köşeleri, dokusu ve UV'yi çevir sonra sağdadır
+Place the map on the Earth first (Real place: satellite, terrain, OSM…)	Önce haritayı Dünya'ya koy (Gerçek yer: uydu, arazi, OSM…)
+Real place: satellite, terrain, OSM	Gerçek yer: uydu, arazi, OSM
+Take out single-pixel spikes and pits	Tek piksellik sivri uçları ve çukurları çıkar
+A point of the data far above or below all the points round it (a building, a bridge or a hole the satellite saw) takes their height	Çevresindeki tüm noktaların çok üstünde veya altında bir veri noktası (uydunun gördüğü bir bina, köprü veya delik) onların yüksekliğini alır
+Lay lakes and rivers flat at their banks (OpenStreetMap)	Göl ve ırmakları kıyı yüksekliğinde düz yatır (OpenStreetMap)
+The water areas of OpenStreetMap are fetched with the heights; the ground under each is laid flat at the height of its banks	OpenStreetMap su alanları yüksekliklerle birlikte alınır; her birinin altındaki zemin kıyı yüksekliğinde düz yatırılır
+Generate the map from OpenStreetMap (+ LiDAR)	Haritayı OpenStreetMap'ten üret (+ LiDAR)
+Precise placement	Hassas yerleştirme
+Map point	Harita noktası
+The middle of what is selected in the view	Görünümde seçilenin ortası
+lies at	şurada:
+latitude, longitude (paste from a web map)	enlem, boylam (bir web haritasından yapıştır)
+Put it there	Oraya koy
+The map moves so that this point lies at these coordinates; its turn and scale stay	Harita bu nokta bu koordinatlarda kalacak biçimde kayar; dönüşü ve ölçeği durur
+Keep as point 1	1. nokta olarak tut
+Keep as point 2	2. nokta olarak tut
+Fit turn and scale to the two points	Dönüş ve ölçeği iki noktaya uydur
+scale	ölçek
+The two points lie on one another	İki nokta üst üste
+Move the map by	Haritayı kaydır
+South	Güney
+West	Batı
+Metres on the ground to a metre of the map (1: true size)	Haritanın bir metresine karşılık yerdeki metre (1: gerçek boyut)
+True size	Gerçek boyut
+tiles show imagery made for an earlier placement.	karolar daha önceki bir yerleştirme için yapılmış görüntüleri gösterir.
+Make it again	Yeniden yap
+Bus	Otobüs
+Trolleybus	Troleybüs
+Tram	Tramvay
+Monday	Pazartesi
+Tuesday	Salı
+Wednesday	Çarşamba
+Thursday	Perşembe
+Friday	Cuma
+Saturday	Cumartesi
+Sunday	Pazar
+Reading the feed…	Akış okunuyor…
+stops near the map	haritaya yakın durak
+routes through it	içinden geçen hat
+Could not read the feed	Akış okunamadı
+A transit agency's GTFS timetable (a .zip): its stops put down at the roads of the map, its routes made lines with their trips, and its departures of a day the lines' tours. Build the roads first.	Bir taşıma kuruluşunun GTFS tarifesi (bir .zip): durakları haritanın yollarına konur, güzergâhları seferleriyle hat olur ve bir günün kalkışları hatların sefer turları olur. Önce yolları kur.
+The map does not lie on the Earth yet: place it in Real place (Map menu, I) first.	Harita henüz Dünya üzerinde değil: önce Gerçek yerde koy (Harita menüsü, I).
+Open a GTFS zip…	Bir GTFS zip aç…
+A folder…	Bir klasör…
+A GTFS feed unpacked into a folder	Bir klasöre açılmış GTFS akışı
+Day	Gün
+The busiest weekday, every day	En yoğun iş günü, her gün
+The weekday of the feed with the most trips; its tours run every day	Akışta en çok seferi olan iş günü; sefer turları her gün çalışır
+Weekdays, Saturday and Sunday	İş günleri, cumartesi ve pazar
+The busiest of each, each with its own tours (Sunday's on holidays too)	Her birinin en yoğunu, her birinin kendi sefer turları (pazarınkiler tatillerde de)
+On a date	Bir tarihte
+No such day in the feed's calendar	Akışın takviminde böyle bir gün yok
+Place stops at the nearest road	Durakları en yakın yola koy
+Each stop at the kerb of the road beside it, on the side its buses go, as one placed by hand; a stop with no road within 25 m is left out. Off: each where the feed has it.	Her durak yanındaki yolun kaldırımında, otobüslerinin gittiği yanda, elle konmuş gibi; 25 m içinde yolu olmayan durak atlanır. Kapalı: her biri akıştaki yerinde.
+Leave out stops nearer the map's edge than	Harita kenarına bundan daha yakın durakları atla
+Make lines, trips and tours	Hat, sefer ve sefer turu oluştur
+A line for each route, a trip for each way it goes through the map's stops (the way found along the roads), and the day's departures put into tours	Her güzergâh için bir hat, harita duraklarından geçen her yol için bir sefer (yol yollar boyunca bulunur) ve günün kalkışları sefer turlarına konur
+Timetable from stop_times (exact)	stop_times zaman çizelgesi (tam)
+Each departure at the feed's own time, the times at the stops too	Her kalkış akışın kendi saatinde, durak saatleri de
+By headway (first to last, evenly)	Aralıkla (ilkinden sonuncuya, eşit)
+As many departures as the feed has, spread evenly from its first to its last	Akıştaki kadar kalkış, ilkinden sonuncuya eşit yayılmış
+Stop object	Durak nesnesi
+none in the catalogue	katalogda yok
+Stops on the map:	Haritadaki duraklar:
+off it	dışında
+None of the chosen routes' stops on that day lie on the map	O gün seçilen güzergâhların hiçbir durağı haritada değil
+A real place? Map > Real place: find it, load the satellite and the terrain, then Generate the map from OpenStreetMap (+ LiDAR) builds its roads, buildings, trees, water and stops.	Gerçek bir yer mi? Harita > Gerçek yer: bulun, uyduyu ve araziyi yükleyin, sonra OpenStreetMap'ten harita oluştur (+ LiDAR) yollarını, binalarını, ağaçlarını, suyunu ve duraklarını kurar.
+The selection copied again and again, each copy a step on from the one before: the green ghosts show where they go	Seçim tekrar tekrar kopyalanır, her kopya bir öncekinden bir adım ileridedir: yeşil hayaletler nereye gideceklerini gösterir
+From one copy to the next: east, north and up	Bir kopyadan sonrakine: doğu, kuzey ve yukarı
+Each copy turned this much more than the one before, round its own middle	Her kopya bir öncekinden bu kadar fazla, kendi ortası etrafında döndürülür
+Grow each	Her birini büyüt
+Each object copy this much bigger than the one before (scaled copies of its type are made, as the scale handles make them)	Her nesne kopyası bir öncekinden bu kadar büyüktür (türünün ölçekli kopyaları, ölçek tutamaçlarının yaptığı gibi oluşturulur)
+The copies follow a road and turn as it does: the selected road (it is not copied), else the nearest one	Kopyalar bir yol boyunca gider ve onunla döner: seçili yol (kopyalanmaz), yoksa en yakını
+every 	her 
+selected	seçili
+copies, one undo step	kopya, tek geri alma adımı
+Make the copies	Kopyaları oluştur
+Select what is to be copied	Kopyalanacak şeyi seçin
+Made:	Oluşturuldu:
+Each selected object turned, tilted, grown and moved by its own random amount, up to these (a wood, rocks, a car park that looks lived in)	Seçili her nesne kendi rastgele miktarıyla döndürülür, eğilir, büyür ve taşınır, bu sınırlara kadar (bir orman, kayalar, yaşanmış bir otopark)
+Tilt	Eğim
+From the smaller to the larger, 1 being as it is (scaled copies of its type are made)	Küçükten büyüğe, 1 olduğu gibi (türünün ölçekli kopyaları oluşturulur)
+One undo step; again for another throw	Tek geri alma adımı; yeniden başka bir atış için
+Select some objects	Birkaç nesne seçin
+Randomized:	Rastgele:
+Select what is to stay in sight first	Önce görünür kalacak şeyi seçin
+shows it all again	hepsini yeniden gösterir
+Choose an object in the catalogue first	Önce katalogdan bir nesne seçin
+Copies of the selection with an offset, a turn and a size step, or along a road	Seçimin kopyaları, bir kaydırma, dönüş ve boyut adımıyla ya da bir yol boyunca
+Random turns, tilts, sizes and places for the selected objects	Seçili nesneler için rastgele dönüş, eğim, boyut ve yer
+Replace with the chosen asset	Seçilen varlıkla değiştir
+The selected objects become the object chosen in the catalogue, where they stand and turned as they were	Seçili nesneler, katalogda seçilen nesne olur; durdukları yerde ve eski dönüşleriyle
+Not drawn and not picked until shown again; the map files are not changed	Yeniden gösterilene kadar çizilmez ve seçilmez; harita dosyaları değişmez
+Only the selection stays in sight (isolate it)	Yalnız seçim görünür kalır (ayır)
+Everything hidden is drawn again	Gizlenen her şey yeniden çizilir
+Hidden things	Gizli şeyler
+Cordon	Kordon
+A box on the map: outside it nothing is drawn or picked. Only the view; the map is saved whole	Haritada bir kutu: dışında hiçbir şey çizilmez ve seçilmez. Yalnızca görünüm; harita bütün kaydedilir
+Cordon on	Kordon açık
+Draw a cordon box first	Önce bir kordon kutusu çizin
+Draw a cordon box	Kordon kutusu çiz
+Click two corners on the map, or drag from one to the other	Haritada iki köşeye tıklayın veya birinden diğerine sürükleyin
+The box round what is selected, 10 m more each way	Seçimin çevresindeki kutu, her yöne 10 m fazla
+Clear the cordon	Kordonu kaldır
+The whole map in sight again	Tüm harita yeniden görünür
+Click to show them all again	Hepsini yeniden göstermek için tıklayın
+cordon	kordon
+The view is cut down to the cordon box. Click to see the whole map (right-click: more)	Görünüm kordon kutusuna kesildi. Tüm haritayı görmek için tıklayın (sağ tık: daha fazla)
+The cordon is off. Click to cut the view down to its box again (right-click: more)	Kordon kapalı. Görünümü yeniden kutusuna kesmek için tıklayın (sağ tık: daha fazla)
+A point cloud (LAS, LAZ, XYZ) or an elevation GeoTIFF laid on the map as its ground	Bir nokta bulutu (LAS, LAZ, XYZ) veya yükseklik GeoTIFF'i, haritaya zemin olarak serilir
+Road types…	Yol türleri…
+The roads whose type does not fit what the LiDAR measured	Türü LiDAR'ın ölçtüğüne uymayan yollar
+LiDAR point clouds or elevation rasters	LiDAR nokta bulutları veya yükseklik rasterleri
+Reading the files…	Dosyalar okunuyor…
+By its coordinates on the map's place on the Earth	Dünya'daki harita yerindeki koordinatlarına göre
+By its coordinates, moved by hand	Koordinatlarına göre, elle kaydırılmış
+Its middle on the view's middle	Ortası görünümün ortasında
+Its coordinate system is not known: its middle goes on the view's middle	Koordinat sistemi bilinmiyor: ortası görünümün ortasına gider
+The map is not placed on the Earth (Real place): its middle goes on the view's middle	Harita Dünya'ya yerleştirilmemiş (Gerçek yer): ortası görünümün ortasına gider
+The map has no tiles	Haritada karo yok
+no ground points fell on the map's tiles	hiçbir zemin noktası haritanın karolarına düşmedi
+Gathering the points…	Noktalar toplanıyor…
+The LiDAR import stopped	LiDAR içe aktarma durdu
+The LiDAR could not be imported	LiDAR içe aktarılamadı
+The LiDAR surface could not be kept with the map	LiDAR yüzeyi haritayla birlikte saklanamadı
+The cloud covers none of the map's terrain	Bulut haritanın arazisini hiç örtmez
+LiDAR laid on	LiDAR serildi
+cells of ground	zemin hücresi
+Road types from LiDAR	LiDAR'dan yol türleri
+Choose files…	Dosya seç…
+Choose one or more files of one area. Classified clouds (ground = class 2) give the cleanest ground; LAZ is read as it is.	Bir bölgenin bir veya daha fazla dosyasını seçin. Sınıflandırılmış bulutlar (zemin = sınıf 2) en temiz zemini verir; LAZ olduğu gibi okunur.
+points/m²	nokta/m²
+Coordinates	Koordinatlar
+No ground class: the lowest point of each cell is taken as the ground	Zemin sınıfı yok: her hücrenin en alçak noktası zemin sayılır
+Classes	Sınıflar
+Placement	Yerleşim
+By coordinates	Koordinatlara göre
+Move by	Kaydırma
+east 	doğu 
+north 	kuzey 
+Blend at the edges	Kenarlarda harmanla
+Heights	Yükseklikler
+The map's (base taken off)	Haritanın (taban çıkarılmış)
+The height the map's fetched terrain was lowered by (or an earlier LiDAR import's) is taken off, so the ground lies near 0 m	Haritanın alınan arazisinin (veya önceki bir LiDAR içe aktarmasının) alçaltıldığı yükseklik çıkarılır, zemin 0 m yakınında kalır
+Above the sea	Deniz seviyesinden
+Raise by	Yükseltme
+Detail	Ayrıntı
+Ground points only (class 2)	Yalnız zemin noktaları (sınıf 2)
+Roads and objects keep their heights: best done before building. The fine surface is kept with the map for the road types' fit.	Yollar ve nesneler yüksekliklerini korur: inşaattan önce yapmak en iyisidir. İnce yüzey, yol türlerinin uyumu için haritayla birlikte kalır.
+Measured:	Ölçülen:
+Few kerbs found: the edges are read from the asphalt	Az kaldırım kenarı: kenarlar asfalttan okunur
+Recommended:	Önerilen:
+The road's type fits	Yol türü uyuyor
+▾ other fits	▾ diğer uyumlar
+ · now	 · şimdi
+The map has no LiDAR yet: Terrain tool > Import LiDAR…	Haritada henüz LiDAR yok: Arazi aracı > LiDAR içe aktar…
+Look at every road	Her yola bak
+Apply all	Tümünü uygula
+Roads given another type:	Başka tür verilen yollar:
+Each road read across every 3 m: kerbs, the asphalt's width and the footways, compared with the road types of the catalogue	Her yol her 3 m'de enine okunur: kaldırım kenarları, asfaltın genişliği ve kaldırımlar, katalogdaki yol türleriyle karşılaştırılır
+Every road the LiDAR covers has a type that fits	LiDAR'ın kapladığı her yolun uyan bir türü var
+Measured	Ölçülen
+Recommended	Önerilen
+Download OSM for the map's area	Harita alanı için OSM indir
+Find the map's place above first	Önce yukarıda haritanın yerini bulun
+Open a file (.osm, .json)…	Dosya aç (.osm, .json)…
+areas	alan
+the map's surface is used (heights of ground, buildings and trees)	haritanın yüzeyi kullanılır (zemin, bina ve ağaç yükseklikleri)
+LiDAR: none for this map (Map → LiDAR… imports it); OSM alone is used	LiDAR: bu harita için yok (Harita → LiDAR… içe aktarır); yalnızca OSM kullanılır
+Reading the installation's models	Kurulumun modelleri okunuyor
+building models	bina modelleri
+tree models	ağaç modelleri
+street furniture models	sokak donanımı modelleri
+ground textures	zemin dokuları
+asphalt found	asfalt bulundu
+no asphalt texture	asfalt dokusu yok
+A street lamp model was found	Bir sokak lambası modeli bulundu
+No street lamp model: openMapper's own lamp is made	Sokak lambası modeli yok: openMapper'ın kendi lambası yapılır
+What to make	Ne yapılacak
+Roads and junctions	Yollar ve kavşaklar
+Footpaths and cycleways	Yaya yolları ve bisiklet yolları
+Zebra crossings at junctions	Kavşaklarda yaya geçitleri
+Street lamps	Sokak lambaları
+Along every street at its kerb, both sides of wide and divided ones; OSM's own lamps where a street has them. Without a lamp model in the installation, openMapper's own lamp that lights up at night	Her sokağın kaldırım kenarı boyunca, geniş ve bölünmüş olanların iki yanında; bir sokakta OSM'nin kendi lambaları varsa onlar. Kurulumda lamba modeli yoksa gece yanan openMapper'ın kendi lambası
+Benches, bins, hydrants, bollards, post boxes	Banklar, çöp kutuları, hidrantlar, babalar, posta kutuları
+Where OSM has them, turned to the street; each with a fitting model of the installation	OSM'de oldukları yerde sokağa dönük; her biri kurulumun uygun modeliyle
+Fences and walls	Çitler ve duvarlar
+Where OSM draws them, with the installation's fence and wall splines; cut where they would cross a road	OSM'nin çizdiği yerde, kurulumun çit ve duvar spline'larıyla; bir yolu kesecekleri yerde kesilir
+Bus and tram stops	Otobüs ve tramvay durakları
+Buildings from OSM footprints (with their parts)	OSM izlerinden binalar (parçalarıyla)
+Make 3D buildings (heights, roof shapes)	3D binalar yap (yükseklikler, çatı biçimleri)
+library models where they fit	uydukları yerde kitaplık modelleri
+0: every building made from its footprint. Higher: a model of the installation is put where its size fits the footprint this well	0: her bina izinden yapılır. Daha yüksek: kurulumun modeli, boyutu ize bu kadar uyduğu yere konur
+Woods, parks, tree rows, hedges	Ormanlar, parklar, ağaç sıraları, çitler
+trees a hectare in woods	ormanda hektar başına ağaç
+Where LiDAR does not show the crowns themselves	LiDAR'ın taçların kendisini göstermediği yerde
+Trees along residential streets	Konut sokakları boyunca ağaçlar
+In the verge behind the sidewalk, where there is room before the houses	Kaldırımın arkasındaki şeritte, evlerden önce yer olan yerde
+Paint the ground by land use	Zemini arazi kullanımına göre boya
+Grass in parks and lawns, forest floor in woods, fields, sand, gravel by railways: with the installation's ground textures, each on its own layer	Park ve çimenlerde ot, ormanda orman tabanı, tarlalar, kum, demiryolu kenarında çakıl: kurulumun zemin dokularıyla, her biri kendi katmanında
+The map has no LiDAR surface (Map → LiDAR…)	Haritanın LiDAR yüzeyi yok (Harita → LiDAR…)
+Left-hand traffic	Soldan akan trafik
+Variation 	Varyasyon 
+The same variation gives the same map every time; another one picks other models and turns	Aynı varyasyon her seferinde aynı haritayı verir; bir başkası başka modeller ve dönüşler seçer
+Plan, then generate	Önce plan, sonra üret
+Work out the plan	Planı çıkar
+How it was read	Nasıl okunduğu
+Generate (one undo step)	Üret (bir geri alma adımı)
+Import roads by hand instead (types per road class, bus lines)…	Bunun yerine yolları elle içe aktar (yol sınıfına göre türler, otobüs hatları)…
+Download failed:	İndirme başarısız:
+The plan could not be made (see the log)	Plan yapılamadı (günlüğe bakın)
+LiDAR	LiDAR
+Load the terrain heights first (Real place): the roads follow the ground as it is when they are built.	Önce arazi yüksekliklerini yükle (Gerçek yer): yollar yapıldıkları andaki zemini izler.
+Objects only	Yalnız nesneler
+Splines	Spline'lar
+Roads and splines only	Yalnız yollar ve spline'lar
+hidden	gizli
+Show all	Tümünü göster
+Selection sets	Seçim kümeleri
+Save the selection as a set	Seçimi küme olarak kaydet
+Kept until the map is closed: a click selects it again (Shift: adds it). Unlike a group, its things are picked one by one as before	Harita kapanana kadar durur: bir tıklama onu yeniden seçer (Shift: ekler). Bir gruptan farklı olarak öğeleri eskisi gibi teker teker seçilir
+Select something first	Önce bir şey seç
+Select it again (Shift: add it to the selection)	Yeniden seç (Shift: seçime ekle)
+Forget this set	Bu kümeyi unut
+Saved as	Kaydedildi:
+Hidden: click to show it	Gizli: göstermek için tıkla
+Partly hidden: click to hide all of it	Kısmen gizli: tümünü gizlemek için tıkla
+Click to hide it in the view (the map files are not changed)	Görünümde gizlemek için tıkla (harita dosyaları değişmez)
+Hide or show it	Gizle veya göster
+Hide or show all of them	Tümünü gizle veya göster
+Replace the selection with the chosen asset	Seçimi seçilen öğeyle değiştir
+Custom shape: draw on the map	Özel biçim: haritada çiz
+Custom shape from the selected splines	Seçili spline'lardan özel biçim
+Generate the map from OpenStreetMap…	Haritayı OpenStreetMap'ten üret…
+Import GTFS…	GTFS içe aktar…
+Cordon on / off	Kordon açık / kapalı
+Suggest types for all roads from LiDAR	Tüm yollar için türleri LiDAR'dan öner
+Original	Özgün
+look:	görünüm:
+Looks — click one to put it on	Görünümler — takmak için birine tıkla
+Put on:	Takılacak yer:
+all of this kind on the map	haritadaki bu türün tümü
+Every object on the map of the same file as the selected ones	Seçilenlerle aynı dosyadaki haritadaki her nesne
+Select the objects to put the look on first	Önce görünümün takılacağı nesneleri seç
+This object has no textures to change.	Bu nesnenin değiştirilecek dokusu yok.
+Before	Önce
+After	Sonra
+Another picture…	Başka bir resim…
+Put a picture of your own in its place (or drop one onto this window): it is made the original's size	Yerine kendi resmini koy (veya birini bu pencereye bırak): özgün boyutuna getirilir
+Own picture off	Kendi resim kapalı
+Hue	Renk tonu
+Saturation	Doygunluk
+Brightness	Parlaklık
+Contrast	Karşıtlık
+Laid over the picture, its light and dark kept: a white sign takes the colour, its black letters stay black	Resmin üzerine serilir, aydınlık ve karanlık kalır: beyaz tabela rengi alır, siyah harfleri siyah kalır
+left–right	sol–sağ
+up–down	yukarı–aşağı
+As the original	Özgün hali gibi
+New look:	Yeni görünüm:
+The pictures as changed here saved as a look of their own (the original is not touched) and put on the objects chosen above	Burada değiştirilen resimler kendi görünümü olarak kaydedilir (özgün olana dokunulmaz) ve yukarıda seçilen nesnelere takılır
+Save as new look	Yeni görünüm olarak kaydet
+A look of that name is there already	Bu adda bir görünüm zaten var
+Look saved:	Görünüm kaydedildi:
+Every object wearing this look changes with it	Bu görünümü taşıyan her nesne onunla değişir
+Save into	Şuraya kaydet
+Delete look	Görünümü sil
+The objects wearing it go back to the original	Onu taşıyan nesneler özgün haline döner
+Delete its files?	Dosyaları silinsin mi?
+The original stays as it is: changes are saved as a look of its own.	Özgün olan olduğu gibi kalır: değişiklikler kendi görünümü olarak kaydedilir.
+Custom shapes	Özel biçimler
+A surface of your own (a square, a platform, a pavement, an island): click its outline on the map, or pick roads or kerbs first and make it between them. Its vertices, texture, Flip UV and Fit To Mesh are on the right once it is made	Kendi yüzeyin (bir meydan, bir peron, bir kaldırım, bir ada): haritada dış çizgisini tıkla ya da önce yolları veya bordürleri seçip aralarında yap. Köşeleri, dokusu, Flip UV ve Fit To Mesh yapılınca sağdadır
+Click the hole's vertices inside the shape, one after another round it	Şeklin içindeki deliğin köşelerini, çevresinde birbiri ardına tıkla
+Click the shape's vertices on the ground or a road, one after another round it	Şeklin köşelerini yerde veya bir yolda, çevresinde birbiri ardına tıkla
+The first vertex clicked again, or Enter, closes the outline. A right click, Esc or Backspace takes the last vertex back	İlk köşeye yeniden tıklamak veya Enter dış çizgiyi kapatır. Sağ tık, Esc veya Backspace son köşeyi geri alır
+Vertices:	Köşeler:
+Close the outline (Enter)	Dış çizgiyi kapat (Enter)
+Last vertex back (Esc)	Son köşe geri (Esc)
+Stop drawing: no shape is made	Çizmeyi durdur: biçim yapılmaz
+Then: drag its vertices, Ctrl+click on an edge adds one, Tab when done. Its texture, Flip UV and Fit To Mesh are in the properties on the right	Sonra: köşelerini sürükle, kenarda Ctrl+tıklama bir tane ekler, bitince Tab. Dokusu, Flip UV ve Fit To Mesh sağdaki özelliklerdedir
+Flip U	Flip U
+Flip the texture left to right (mirror along U); again to put it back	Dokuyu soldan sağa çevir (U boyunca ayna); yeniden eski haline getirir
+Flip V	Flip V
+Flip the texture top to bottom (mirror along V); again to put it back	Dokuyu yukarıdan aşağı çevir (V boyunca ayna); yeniden eski haline getirir
+Place the map on the Earth first (Map > Real place)	Önce haritayı Dünya'ya yerleştir (Harita > Gerçek yer)

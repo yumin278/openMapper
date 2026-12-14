@@ -73,7 +73,8 @@ pub(super) fn properties(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, l
         map_properties(ui, st, ed, lib, actions);
         return;
     };
-    if ed.selection().len() > 1 {
+    // (parallel splines selected together keep the ordinary road panel: length, radius, the ends)
+    if ed.selection().len() > 1 && !ed.moves_as_one_spline() {
         crate::ui_edit::group_properties(ui, ed, lib, st.parent_lights.as_ref(), actions);
         let presets = st.rule_presets.clone();
         crate::ui_path_rules::section(ui, ed, lib, &presets, actions);
@@ -81,7 +82,7 @@ pub(super) fn properties(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, l
         let splines = ed.selection().len() - objects;
         Frame::new().inner_margin(Margin::same(8)).show(ui, |ui| {
             // (here with the selection, as for one object: the tool panel on the left had them too)
-            if objects > 0 {
+            if objects > 0 || splines > 0 {
                 snap_buttons_for(ui, ed);
                 ui.add_space(6.0);
             }
@@ -89,6 +90,10 @@ pub(super) fn properties(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, l
         });
         return;
     }
+    let parallel_with = match sel {
+        Sel::Spline(k, id) => ed.edit_mates(k, id).len(),
+        _ => 0,
+    };
     section(ui, Icon::Tune, tr("Properties", "Свойства"));
     let mut delete = false;
     let mut changed_labels: Option<Vec<String>> = None;
@@ -198,9 +203,13 @@ pub(super) fn properties(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, l
                         let r = o.rot;
                         let mut v = [r[1], r[2], r[0]];
                         ui.vertical(|ui| {
-                            let ch = crate::ui_xform::xyz(ui, &mut v, ed.rot_drag, "°", 2, Some((-360.0, 720.0)), [tr("Tilt forward (pitch)", "Наклон вперёд (тангаж)"), tr("Bank to the side (roll)", "Крен вбок"), tr("Heading", "Направление (курс)")]);
+                            // (no range, and the heading kept as typed: Omsi.exe's own fields
+                            // take any angle, and a map holds what it holds - a range here
+                            // rewrote a placement's bank of 930° to 720° and its heading of
+                            // 706° to 346° as soon as the panel showed them)
+                            let ch = crate::ui_xform::xyz(ui, &mut v, ed.rot_drag, "°", 2, None, [tr("Tilt forward (pitch)", "Наклон вперёд (тангаж)"), tr("Bank to the side (roll)", "Крен вбок"), tr("Heading", "Направление (курс)")]);
                             if ch.iter().any(|c| *c) {
-                                new_rot = Some([v[2].rem_euclid(360.0), v[0], v[1]]);
+                                new_rot = Some([v[2], v[0], v[1]]);
                             }
                             ui.horizontal(|ui| {
                                 if icons::small(ui, Icon::Road, tr("Turn it the way the nearest road runs beside it", "Повернуть по ходу ближайшей дороги рядом")).clicked() {
@@ -213,7 +222,7 @@ pub(super) fn properties(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, l
                                     lean_surface = true;
                                 }
                                 if (r[1] != 0.0 || r[2] != 0.0) && icons::small(ui, Icon::Restart, tr("Stand it upright again", "Поставить ровно")).clicked() {
-                                    new_rot = Some([r[0].rem_euclid(360.0), 0.0, 0.0]);
+                                    new_rot = Some([r[0], 0.0, 0.0]);
                                 }
                             });
                         });
@@ -437,6 +446,9 @@ pub(super) fn properties(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, l
                 let a = lib.find(&s.file);
                 ui.label(RichText::new(a.map(|a| a.name.clone()).unwrap_or_else(|| s.file.clone())).strong().color(pal().text_strong));
                 ui.label(RichText::new(&s.file).small().color(pal().text_dim));
+                if parallel_with > 0 {
+                    ui.label(RichText::new(format!("{} {parallel_with}", tr("Parallel splines move with this one:", "Параллельные сплайны двигаются вместе с этим:"))).small().color(pal().text_dim)).on_hover_text(tr("Selected splines with both ends side by side (about 0.3 to 45 m), within about 3 m of height, running with it or back along it. The next piece of the same road is not one of them. Length, radius, the ends and a dragged ball change them together", "Выбранные сплайны: оба конца рядом (около 0,3–45 м), высота в пределах около 3 м, по ходу или обратно. Следующий кусок той же дороги не считается. Длина, радиус, концы и перетаскиваемый шарик меняют их вместе"));
+                }
                 ui.add_space(4.0);
                 egui::Grid::new("spl").num_columns(2).spacing(Vec2::new(8.0, 5.0)).show(ui, |ui| {
                     prop_row(ui, "ID", |ui| {
@@ -486,8 +498,11 @@ pub(super) fn properties(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, l
                     let mut mode = s.terrain_align.map(|v| v as u8).unwrap_or(s.terrain_align_flag as u8);
                     prop_row(ui, tr("Skew", "Скос"), |ui| {
                         ui.horizontal(|ui| {
-                            let a = ui.add(egui::DragValue::new(&mut skew.0).speed(0.01).range(-4.0..=4.0).max_decimals(3)).on_hover_text(tr("The start cut on a slant: 1 is 45° (two fences meeting at a corner: 1 and -1)", "Скошенный срез в начале: 1: это 45° (два забора в углу: 1 и -1)"));
-                            let b = ui.add(egui::DragValue::new(&mut skew.1).speed(0.01).range(-4.0..=4.0).max_decimals(3)).on_hover_text(tr("The end cut on a slant", "Скошенный срез в конце"));
+                            // (no range: Omsi.exe's own field takes any slant, and a map holds
+                            // what it holds - a clamp here rewrote the values of a real map's
+                            // white lines, which reach 70, as soon as the panel showed them)
+                            let a = ui.add(egui::DragValue::new(&mut skew.0).speed(0.01).max_decimals(3)).on_hover_text(tr("The start cut on a slant: 1 is 45° (two fences meeting at a corner: 1 and -1)", "Скошенный срез в начале: 1: это 45° (два забора в углу: 1 и -1)"));
+                            let b = ui.add(egui::DragValue::new(&mut skew.1).speed(0.01).max_decimals(3)).on_hover_text(tr("The end cut on a slant", "Скошенный срез в конце"));
                             if a.changed() || b.changed() {
                                 spline_extra = Some((skew.0, skew.1, mode));
                             }
@@ -516,6 +531,18 @@ pub(super) fn properties(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, l
                     });
                 });
                 ui.add_space(2.0);
+                if wide(ui, egui::Button::new(icons::labelled(Icon::Snap, &format!("{}{}", tr("Snap vertex", "Привязать вершину"), crate::controls::key_hint(crate::controls::Cmd::SnapVertex)))).selected(v_armed))
+                    .on_hover_text(tr("Snap a vertex of this spline to another vertex", "Привязать вершину этого сплайна к другой вершине"))
+                    .clicked()
+                {
+                    toggle_vertex_snap = true;
+                }
+                if wide(ui, egui::Button::new(icons::labelled(Icon::Line, &format!("{}{}", tr("Snap edge", "Привязать ребро"), crate::controls::key_hint(crate::controls::Cmd::SnapEdge)))).selected(e_armed))
+                    .on_hover_text(tr("Snap an edge of this spline to another edge or road", "Привязать ребро этого сплайна к другому ребру или дороге"))
+                    .clicked()
+                {
+                    toggle_edge_snap = true;
+                }
                 ui.horizontal_wrapped(|ui| {
                     if ui.small_button(icons::labelled(Icon::Ground, tr("Lay on the ground", "Положить на землю"))).on_hover_text(crate::ui_edit::lay_help()).clicked() {
                         lay = true;
