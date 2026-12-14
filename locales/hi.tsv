@@ -5669,3 +5669,477 @@ Place buildings and trees with Objects	ऑब्जेक्ट टूल से
 Add a start point and bus stops with Game logic	गेम लॉजिक से शुरुआती बिंदु और बस स्टॉप जोड़ें
 Drive it in openOMSI with Test drive	टेस्ट ड्राइव से इसे openOMSI में चलाएँ
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	जो आप बनाते हैं वह ज़मीन के साथ चलता है: सड़कें, पाथ और ट्रैक उसकी ऊँचाई लेते हैं (बंद: वे शुरुआत से समतल चलते हैं)
+Connect these two paths	इन दो पथों को जोड़ें
+Select one path, then the other with Shift+click	एक पथ चुनें, फिर Shift+क्लिक से दूसरा
+A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	हर एक के एक खाली पथ के बीच एक नया Spline बिछाया जाता है, ताकि पथ मिल जाएँ। Spline आपस में नहीं जुड़ते। यह J नहीं है
+These two have no path	इन दोनों का कोई पथ नहीं है
+Vertex snap: click a source vertex on the selected spline (Esc to cancel)	वर्टेक्स स्नैप: चयनित Spline पर स्रोत वर्टेक्स पर क्लिक करें (रद्द करने के लिए Esc)
+Edge snap: click a source edge on the selected spline (Esc to cancel)	एज स्नैप: चयनित Spline पर स्रोत किनारे पर क्लिक करें (रद्द करने के लिए Esc)
+Parallel splines move with this one:	समानांतर Spline इसके साथ चलते हैं:
+Selected splines with both ends side by side (about 0.3 to 45 m), within about 3 m of height, running with it or back along it. The next piece of the same road is not one of them. Length, radius, the ends and a dragged ball change them together	चयनित Spline जिनके दोनों सिरे साथ-साथ हों (लगभग 0.3 से 45 मी), ऊँचाई का अंतर लगभग 3 मी के भीतर, उसी दिशा या उल्टी दिशा में। उसी सड़क का अगला टुकड़ा इनमें नहीं आता। लंबाई, त्रिज्या, सिरे और खींची गई गेंद इन्हें एक साथ बदलती हैं
+Snap a vertex of this spline to another vertex	इस Spline के एक शीर्ष को दूसरे शीर्ष पर स्नैप करें
+Snap an edge of this spline to another edge or road	इस Spline के एक किनारे को दूसरे किनारे या सड़क पर स्नैप करें
+Free space between this row's edge and the edge of the row before it. Negative: the rows overlap	इस पंक्ति के किनारे और पिछली पंक्ति के किनारे के बीच खाली जगह। ऋणात्मक: पंक्तियाँ ओवरलैप होती हैं
+Distance from the centre line of the row before it to this one's. Negative: this row's centre is to the left	पिछली पंक्ति की मध्य रेखा से इस पंक्ति तक की दूरी। ऋणात्मक: इस पंक्ति का केंद्र बाईं ओर है
+Add spline types and the set is shown here in 3D	Spline प्रकार जोड़ें और समूह यहाँ 3D में दिखेगा
+The set as it will be laid. Drag to turn it, the wheel zooms, a double-click fits it again. The yellow line is the line you draw; each number is a row	समूह जैसा बिछेगा। घुमाने के लिए खींचें, पहिया ज़ूम करता है, डबल-क्लिक फिर से फिट करता है। पीली रेखा वह है जो आप खींचते हैं; हर संख्या एक पंक्ति है
+UV layout of the building	इमारत का UV लेआउट
+Export the building	इमारत एक्सपोर्ट करें
+Files written:	लिखी गई फ़ाइलें:
+the selected building is now a copy of its own to paint (Textures and looks puts the painted picture on)	चुनी हुई इमारत अब रंगने के लिए अपनी प्रति है (टेक्सचर और रूप चित्रित चित्र लगाते हैं)
+The building could not be exported	इमारत एक्सपोर्ट नहीं हो सकी
+Select an object to change its textures	टेक्सचर बदलने के लिए ऑब्जेक्ट चुनें
+Look put on:	रूप लगाया गया:
+Look deleted; back to the original:	रूप हटाया गया; मूल पर वापस:
+The look could not be deleted	रूप हटाया नहीं जा सका
+Export tiles	टाइलें एक्सपोर्ट करें
+This object has no openMapper source	इस ऑब्जेक्ट का openMapper स्रोत नहीं है
+painted	रंगा हुआ
+Hide the selection	चयन छिपाएँ
+Hide everything else (isolate the selection)	बाकी सब छिपाएँ (चयन को अलग रखें)
+Show everything hidden	छिपा सब दिखाएँ
+Paste special: copies with an offset, turn and size step…	विशेष पेस्ट: ऑफसेट, मोड़ और आकार-कदम वाली प्रतियाँ…
+Hide everything else	बाकी सब छिपाएँ
+Paste special…	विशेष पेस्ट…
+Randomize…	यादृच्छिक करें…
+Cordon to the selection	चयन पर कॉर्डन
+Cordon off: the whole map	कॉर्डन हटाएँ: पूरा नक्शा
+Paths through this junction…	इस जंक्शन से होकर पथ…
+Textures and looks…	टेक्सचर और रूप…
+Export the building (OBJ)…	इमारत एक्सपोर्ट करें (OBJ)…
+UV layout to paint…	रंगने के लिए UV लेआउट…
+Export as OBJ or .x…	OBJ या .x के रूप में एक्सपोर्ट…
+Back as last saved	पिछली सहेजी स्थिति पर लौटें
+Only the selection stays in sight, as Hammer's isolate; the map files are not changed	केवल चयन दिखता रहता है, जैसे Hammer का isolate; नक्शे की फ़ाइलें नहीं बदलतीं
+Everything hidden is drawn again (and selected, when it is a handful)	छिपा सब फिर बनता है (और चुना जाता है, जब थोड़े हों)
+Copies of the selection with an offset, a turn and a size step, or along a road; one undo step	चयन की प्रतियाँ ऑफसेट, मोड़ और आकार-कदम के साथ, या सड़क के साथ; एक पूर्ववत कदम
+Each selected object turned, tilted, grown and moved by its own random amount	प्रत्येक चुना ऑब्जेक्ट अपनी यादृच्छिक मात्रा से घुमाया, झुकाया, बढ़ाया और हिलाया गया
+Outside a box round the selection nothing is drawn or picked; only the view, the map is saved whole	चयन के चारों ओर के डिब्बे के बाहर कुछ नहीं बनता और नहीं चुना जाता; केवल दृश्य, नक्शा पूरा सहेजा जाता है
+The cordon box goes: everything is drawn again	कॉर्डन का डिब्बा हटता है: सब फिर बनता है
+Its looks (texture variants) side by side; one click puts one on, or change a picture of it	उसके रूप (टेक्सचर रूप) साथ-साथ; एक क्लिक एक लगाता है, या उसका एक चित्र बदलें
+The made building as a Wavefront OBJ with its textures (PNG)	बनाई इमारत Wavefront OBJ के रूप में अपनी टेक्सचर (PNG) के साथ
+This building becomes a copy of its own with one texture; its UV layout (2048 px PNG) and that texture are written to paint on	यह इमारत एक टेक्सचर वाली अपनी प्रति बन जाती है; इसका UV लेआउट (2048 px PNG) और वह टेक्सचर रंगने के लिए लिखे जाते हैं
+The tile's ground, roads and objects written as an OBJ or DirectX .x model	टाइल की ज़मीन, सड़कें और ऑब्जेक्ट OBJ या DirectX .x मॉडल के रूप में लिखे जाते हैं
+This tile alone read again from the saved map: its changes since go, the other tiles keep theirs (Undo brings them back)	केवल यह टाइल सहेजे नक्शे से फिर पढ़ी जाती है: तब से उसके बदलाव जाते हैं, बाकी टाइलें अपने रखती हैं (पूर्ववत उन्हें वापस लाता है)
+No changes since it was saved	सहेजने के बाद कोई बदलाव नहीं
+Visibility	दृश्यता
+Hide it, hide everything else, lock it, cut the view down to it	इसे छिपाएँ, बाकी सब छिपाएँ, इसे लॉक करें, दृश्य को इसी तक काटें
+The view is cut down to the cordon; the status bar turns it off	दृश्य कॉर्डन तक कटा है; स्थिति पट्टी उसे बंद करती है
+No road within 60 m to put the copies along	60 m के भीतर कोई सड़क नहीं, जिसके साथ प्रतियाँ रखी जाएँ
+No copies to make	बनाने के लिए कोई प्रति नहीं
+Paste special	विशेष पेस्ट
+Randomize	यादृच्छिक करें
+Cordon: click one corner on the map, then the other (or drag); Esc calls it off	कॉर्डन: नक्शे पर एक कोना क्लिक करें, फिर दूसरा (या खींचें); Esc रद्द करता है
+The cordon box is too small	कॉर्डन का डिब्बा बहुत छोटा है
+Set	समूह
+Stops placed:	रखे गए स्टॉप:
+already there:	पहले से थे:
+no road near:	पास कोई सड़क नहीं:
+off the map:	नक्शे से बाहर:
+trips:	ट्रिप:
+found their way:	रास्ता मिल गया:
+tours:	टूर:
+departures:	प्रस्थान:
+Stops from GTFS	GTFS से स्टॉप
+Import GTFS	GTFS आयात करें
+Lines from GTFS	GTFS से लाइनें
+not given	नहीं दी गई
+latitude / longitude	अक्षांश / देशांतर
+not supported: placed at the view	समर्थित नहीं: दृश्य के केंद्र पर रखा जाता है
+never classified	कभी वर्गीकृत नहीं
+unclassified	अवर्गीकृत
+low vegetation	निम्न वनस्पति
+medium vegetation	मध्यम वनस्पति
+high vegetation	ऊँची वनस्पति
+building	इमारतें
+noise	शोर
+rail	रेल
+road surface	सड़क की सतह
+bridge deck	पुल का डेक
+high noise	तेज़ शोर
+class	वर्ग
+the cloud cannot be placed on the map	बादल को नक्शे पर नहीं रखा जा सकता
+the cloud is empty	बादल खाली है
+the cloud lies outside the map's tiles	बादल नक्शे की टाइलों के बाहर है
+Import LiDAR	LiDAR आयात करें
+Road type from LiDAR	LiDAR से सड़क का प्रकार
+street lamps	स्ट्रीट लैंप
+benches	बेंच
+bins	कचरा पेटी
+hydrants	हाईड्रेंट
+bollards	बोलार्ड
+post boxes	डाक पेटियाँ
+bicycle stands	साइकिल स्टैंड
+fields	खेत
+grass	घास
+forest floor	वन की ज़मीन
+sand	रेत
+gravel	बजरी
+Ground from LiDAR	LiDAR से ज़मीन
+No asphalt texture was found in the installation's Texture folder: roads were left out	इंस्टॉलेशन के Texture फ़ोल्डर में कोई डामर टेक्सचर नहीं मिली: सड़कें छोड़ दी गईं
+No track spline in the catalogue: rails and tram tracks were left out	सूची में कोई ट्रैक स्प्लाइन नहीं: रेल और ट्राम ट्रैक छोड़ दिए गए
+Map generator: objects	मानचित्र जनरेटर: ऑब्जेक्ट
+Map generator	मानचित्र जनरेटर
+Ground layer for the map generator	मानचित्र जनरेटर के लिए ज़मीन की परत
+Ground by land use	भूमि उपयोग के अनुसार ज़मीन
+roads	सड़कें
+divided	विभाजित
+made	बनाया गया
+water areas	जल क्षेत्र
+crossings	पारपथ
+fences and walls	बाड़ और दीवारें
+ground areas painted	ज़मीन के क्षेत्र रंगे
+Vegetation	वनस्पति
+Street lamps, furniture and street trees	स्ट्रीट लैंप, सड़क का सामान और सड़क के पेड़
+Plan ready	योजना तैयार
+Roads:	सड़कें:
+lamps and furniture:	लैंप और सामान:
+fences and walls:	बाड़ और दीवारें:
+tracks:	ट्रैक:
+buildings made:	बनाई इमारतें:
+ground painted by land use	भूमि उपयोग के अनुसार रंगी ज़मीन
+streets	सड़कें
+divided (two carriageways made one)	विभाजित (दो कैरिजवे को एक कर दिया गया)
+lanes from tags	टैग से लेन
+measured on LiDAR	LiDAR पर मापा गया
+Slip roads merging:	मिलती निकास सड़कें:
+[switch] but no path sets the points ([switchdir])	[switch] है पर कोई पथ स्विच सेट नहीं करता ([switchdir])
+[switchdir] on path	पथ पर [switchdir]
+that is no track	जो ट्रैक नहीं है
+only one path sets the points: the train cannot be sent the other way	केवल एक पथ स्विच सेट करता है: ट्रेन को दूसरी दिशा नहीं भेजा जा सकता
+every [switchdir] is	हर [switchdir] है
+the points never change	स्विच कभी नहीं बदलता
+the paths that set the points do not part at one point	जो पथ स्विच सेट करते हैं वे एक बिंदु पर अलग नहीं होते
+tracks go on, no switch sets which	ट्रैक आगे जाते हैं, कोई स्विच यह नहीं बताता कौन सा
+Tracks ending in the open	कहीं नहीं समाप्त होते ट्रैक
+Switch branches leading nowhere	कहीं नहीं जाती स्विच शाखाएँ
+Switches whose data cannot work	ऐसे स्विच जिनका डेटा काम नहीं कर सकता
+Tracks parting without a switch	बिना स्विच के अलग होते ट्रैक
+A track ends here joined to no other (the ends must meet within 1.5 m, running on within 40°), away from the edge of the map and from any buffer stop: a tram or train runs off its end. Join it to the track it should run on into, or put a buffer stop there.	एक ट्रैक यहाँ समाप्त होता है और किसी अन्य से नहीं जुड़ा (सिरे 1.5 मी के भीतर मिलें और 40° के भीतर आगे बढ़ें), मानचित्र के किनारे और किसी बफर अवरोध से दूर: ट्राम या ट्रेन उसके सिरे से बाहर निकल जाती है। इसे उस ट्रैक से जोड़ें जिस पर इसे चलना चाहिए, या वहाँ बफर अवरोध रखें।
+A branch of a switch object leads on to no track: a train sent that way runs off its end. Lay a track from the branch, or draw the track off another one so that openMapper lays the switch.	एक स्विच ऑब्जेक्ट की शाखा किसी ट्रैक पर नहीं जाती: उस ओर भेजी ट्रेन उसके सिरे से बाहर निकल जाती है। शाखा से ट्रैक बिछाएँ, या किसी अन्य से ट्रैक खींचें ताकि openMapper स्विच रखे।
+A switch object's file is not right: its paths set the points ([switchdir] after a [path]) so that the game cannot send a train both ways. It needs at least two tracks parting at its toe, each with its own [switchdir] within the [switch]'s positions. Use another switch, or put the file right.	एक स्विच ऑब्जेक्ट की फ़ाइल सही नहीं है: उसके पथ स्विच को ऐसे सेट करते हैं ([path] के बाद [switchdir]) कि खेल ट्रेन को दोनों दिशाओं में नहीं भेज सकता। इसकी नोक पर कम से कम दो ट्रैक अलग होने चाहिए, प्रत्येक का अपना [switchdir] [switch] की स्थितियों के भीतर हो। दूसरा स्विच लें, या फ़ाइल ठीक करें।
+Two or more tracks go on from the end of one, and no switch object stands there to set which: trams and trains cannot be sent one way or the other. Draw the branch off the track with the Tracks tool (it lays a switch), or put a switch object there and join the tracks to it.	एक ट्रैक के सिरे से दो या अधिक आगे जाते हैं, और वहाँ यह तय करने वाला कोई स्विच ऑब्जेक्ट नहीं है: ट्राम और ट्रेन को एक या दूसरी दिशा नहीं भेजा जा सकता। ट्रैक उपकरण से ट्रैक से शाखा खींचें (वह स्विच रखता है), या वहाँ स्विच ऑब्जेक्ट रखें और ट्रैक उससे जोड़ें।
+Tile back as saved	टाइल सहेजे अनुसार वापस
+The tile has no saved file to go back to	टाइल के पास वापस जाने के लिए कोई सहेजी फ़ाइल नहीं है
+Tile back as saved:	टाइल सहेजे अनुसार वापस:
+Tools (the left bar)	उपकरण (बाईं पट्टी)
+Toolbox of presets…	प्रीसेट का टूलबॉक्स…
+Save the selection as a preset…	चयन को प्रीसेट के रूप में सहेजें…
+Editors	संपादक
+Paths through a junction object…	जंक्शन ऑब्जेक्ट से होकर पथ…
+The top bar	ऊपरी पट्टी
+From the real world	वास्तविक दुनिया से
+Real place: satellite, terrain, OSM…	वास्तविक स्थान: उपग्रह, भूभाग, OSM…
+Import LiDAR…	LiDAR आयात करें…
+This map	यह मैप
+Check and fix	जाँचें और ठीक करें
+Road types from LiDAR…	LiDAR से सड़क प्रकार…
+Drive it	इसे चलाएँ
+Transit	परिवहन
+Import GTFS (stops, lines, timetable)…	GTFS आयात करें (स्टॉप, लाइनें, समयसारणी)…
+On the road	सड़क पर
+Draw custom shape	कस्टम आकार बनाएँ
+Primitives and lamps	आकार और लैंप
+Export tiles as OBJ or DirectX .x…	टाइलें OBJ या DirectX .x के रूप में निर्यात करें…
+Click a tile, Shift+click to add more. Writes the ground and every object, road and row of objects on those tiles into one OBJ for Blender, or one DirectX .x (choose the type in the file dialog).	एक टाइल पर क्लिक करें, Shift+क्लिक से और जोड़ें। उन टाइलों की ज़मीन और हर ऑब्जेक्ट, सड़क और ऑब्जेक्ट की पंक्ति को Blender के लिए एक OBJ या एक DirectX .x में लिखता है (प्रकार फ़ाइल संवाद में चुनें)।
+Spray brush: paint trees or any objects	स्प्रे ब्रश: पेड़ या कोई भी ऑब्जेक्ट पेंट करें
+Change the object's pictures or put on another look of it: one model, as many looks as you like, for one object or every one of its kind	ऑब्जेक्ट की तस्वीरें बदलें या उसे दूसरा रूप दें: एक मॉडल, जितने रूप चाहें, एक ऑब्जेक्ट के लिए या उसकी तरह के हर एक के लिए
+Export OBJ…	OBJ निर्यात करें…
+The building as a Wavefront OBJ with its textures (PNG)	भवन Wavefront OBJ के रूप में अपनी टेक्सचर के साथ (PNG)
+UV layout…	UV लेआउट…
+The selected building becomes a copy of its own with one texture (its look baked in; the others of its kind stay as they are), and its UV layout is written as a 2048 px PNG with that texture beside it: paint it, then put it on in Textures and looks	चयनित भवन अपनी एक प्रति बन जाता है जिसमें एक टेक्सचर होता है (रूप बेक हो जाता है; उसकी तरह के बाकी वैसे ही रहते हैं), और उसका UV लेआउट 2048 px PNG के रूप में उस टेक्सचर के साथ लिखा जाता है: उसे पेंट करें, फिर टेक्सचर और रूप में लगाएँ
+Texture offset	टेक्सचर ऑफ़सेट
+Where along its textures the spline starts: the markings, sleepers or kerb stones slide along it (OMSI counts it on along a linked road)	टेक्सचर के साथ spline कहाँ से शुरू होता है: निशान, स्लीपर या कर्ब पत्थर उसके साथ सरकते हैं (OMSI इसे जुड़ी सड़क के साथ गिनता है)
+Spray it with the brush	ब्रश से स्प्रे करें
+Paint it over the map with the mouse held down, scattered and turned at random (the Objects tool's spray brush)	माउस दबाकर मैप पर पेंट करें, बिखरा और बेतरतीब घुमाया (ऑब्जेक्ट उपकरण का स्प्रे ब्रश)
+Add to the spray mix	स्प्रे मिश्रण में जोड़ें
+Shift+click more assets in the grid to spray a mix	मिश्रण स्प्रे करने के लिए ग्रिड में और परिसंपत्तियों पर Shift+क्लिक करें
+Play the program: the drawing and the signal heads on the map show each second of it	प्रोग्राम चलाएँ: चित्र और मैप पर सिग्नल हेड उसका हर सेकंड दिखाते हैं
+Stop: the map shows the lights as the game runs them again	रोकें: मैप फिर वैसे ही लाइट दिखाता है जैसे खेल चलाता है
+Drag a ball of one of them: the matching balls of the others beside it come along, and splines lying side by side stay parallel	उनमें से एक की गेंद खींचें: बगल के अन्य की मेल खाती गेंदें साथ आती हैं, और साथ-साथ पड़े spline समानांतर रहते हैं
+Custom shape between them	उनके बीच कस्टम आकार
+A custom shape filling the space between the selected splines (two kerbs, road edges), or what they close when they join round an outline. Its vertices, texture and Flip UV are then on the right	चयनित spline के बीच की जगह भरने वाला कस्टम आकार (दो कर्ब, सड़क के किनारे), या जब वे एक रूपरेखा के चारों ओर जुड़ें तो जो वे घेरते हैं। उसके शीर्ष, टेक्सचर और UV पलटें फिर दाईं ओर होते हैं
+Place the map on the Earth first (Real place: satellite, terrain, OSM…)	पहले मैप को पृथ्वी पर रखें (वास्तविक स्थान: उपग्रह, भूभाग, OSM…)
+Real place: satellite, terrain, OSM	वास्तविक स्थान: उपग्रह, भूभाग, OSM
+Take out single-pixel spikes and pits	एकल-पिक्सेल की चोटियाँ और गड्ढे हटाएँ
+A point of the data far above or below all the points round it (a building, a bridge or a hole the satellite saw) takes their height	डेटा का एक बिंदु अपने आसपास के सभी बिंदुओं से बहुत ऊपर या नीचे (उपग्रह द्वारा देखा भवन, पुल या छेद) उनकी ऊँचाई ले लेता है
+Lay lakes and rivers flat at their banks (OpenStreetMap)	झीलों और नदियों को उनके किनारे पर समतल बिछाएँ (OpenStreetMap)
+The water areas of OpenStreetMap are fetched with the heights; the ground under each is laid flat at the height of its banks	OpenStreetMap के जल क्षेत्र ऊँचाइयों के साथ लाए जाते हैं; प्रत्येक के नीचे की ज़मीन उसके किनारे की ऊँचाई पर समतल बिछाई जाती है
+Generate the map from OpenStreetMap (+ LiDAR)	OpenStreetMap से मैप बनाएँ (+ LiDAR)
+Precise placement	सटीक स्थान
+Map point	मैप बिंदु
+The middle of what is selected in the view	दृश्य में चयनित चीज़ का मध्य
+lies at	स्थित है
+latitude, longitude (paste from a web map)	अक्षांश, देशांतर (वेब मैप से चिपकाएँ)
+Put it there	वहाँ रखें
+The map moves so that this point lies at these coordinates; its turn and scale stay	मैप इस तरह हिलता है कि यह बिंदु इन निर्देशांकों पर आ जाए; उसका घुमाव और पैमाना वही रहते हैं
+Keep as point 1	बिंदु 1 के रूप में रखें
+Keep as point 2	बिंदु 2 के रूप में रखें
+Fit turn and scale to the two points	दो बिंदुओं के अनुसार घुमाव और पैमाना फिट करें
+scale	पैमाना
+The two points lie on one another	दोनों बिंदु एक-दूसरे पर हैं
+Move the map by	मैप इतना खिसकाएँ
+South	दक्षिण
+West	पश्चिम
+Metres on the ground to a metre of the map (1: true size)	जमीन पर मीटर प्रति मैप का एक मीटर (1: असली आकार)
+True size	असली आकार
+tiles show imagery made for an earlier placement.	टाइलें पहले वाले स्थान के लिए बनी तस्वीरें दिखाती हैं।
+Make it again	फिर से बनाएँ
+Bus	बस
+Trolleybus	ट्रॉलीबस
+Tram	ट्राम
+Monday	सोमवार
+Tuesday	मंगलवार
+Wednesday	बुधवार
+Thursday	गुरुवार
+Friday	शुक्रवार
+Saturday	शनिवार
+Sunday	रविवार
+Reading the feed…	फ़ीड पढ़ी जा रही है…
+stops near the map	मैप के पास स्टॉप
+routes through it	इससे होकर मार्ग
+Could not read the feed	फ़ीड नहीं पढ़ी जा सकी
+A transit agency's GTFS timetable (a .zip): its stops put down at the roads of the map, its routes made lines with their trips, and its departures of a day the lines' tours. Build the roads first.	किसी परिवहन संस्था की GTFS समयसारणी (एक .zip): उसके स्टॉप मैप की सड़कों पर रखे जाते हैं, उसके मार्ग यात्राओं वाली लाइनें बनते हैं, और एक दिन के प्रस्थान लाइनों के टूर बनते हैं। पहले सड़कें बनाएँ।
+The map does not lie on the Earth yet: place it in Real place (Map menu, I) first.	मैप अभी पृथ्वी पर नहीं है: पहले इसे वास्तविक स्थान में रखें (मैप मेनू, I)।
+Open a GTFS zip…	GTFS zip खोलें…
+A folder…	एक फ़ोल्डर…
+A GTFS feed unpacked into a folder	एक फ़ोल्डर में खोला गया GTFS फ़ीड
+Day	दिन
+The busiest weekday, every day	सबसे व्यस्त कार्यदिवस, हर दिन
+The weekday of the feed with the most trips; its tours run every day	फ़ीड का वह कार्यदिवस जिसमें सबसे अधिक यात्राएँ हैं; उसके टूर हर दिन चलते हैं
+Weekdays, Saturday and Sunday	कार्यदिवस, शनिवार और रविवार
+The busiest of each, each with its own tours (Sunday's on holidays too)	हर एक का सबसे व्यस्त दिन, प्रत्येक के अपने टूर (रविवार वाले छुट्टियों पर भी)
+On a date	किसी तारीख पर
+No such day in the feed's calendar	फ़ीड के कैलेंडर में ऐसा कोई दिन नहीं
+Place stops at the nearest road	स्टॉप को निकटतम सड़क पर रखें
+Each stop at the kerb of the road beside it, on the side its buses go, as one placed by hand; a stop with no road within 25 m is left out. Off: each where the feed has it.	हर स्टॉप बगल की सड़क के कर्ब पर, उस ओर जहाँ उसकी बसें जाती हैं, जैसे हाथ से रखा हो; 25 मी के भीतर सड़क न होने वाला स्टॉप छोड़ दिया जाता है। बंद: हर स्टॉप वहीं जहाँ फ़ीड में है।
+Leave out stops nearer the map's edge than	नक्शे के किनारे से इससे अधिक निकट स्टॉप छोड़ें
+Make lines, trips and tours	लाइन, ट्रिप और टूर बनाएँ
+A line for each route, a trip for each way it goes through the map's stops (the way found along the roads), and the day's departures put into tours	हर रूट के लिए एक लाइन, नक्शे के स्टॉप से गुजरने के हर तरीके के लिए एक ट्रिप (रास्ता सड़कों के साथ मिलता है), और दिन के डिपार्चर टूर में रखे जाते हैं
+Timetable from stop_times (exact)	stop_times से समयसारणी (सटीक)
+Each departure at the feed's own time, the times at the stops too	हर डिपार्चर फ़ीड के अपने समय पर, स्टॉप के समय भी
+By headway (first to last, evenly)	अंतराल के अनुसार (पहले से आखिरी तक, समान रूप से)
+As many departures as the feed has, spread evenly from its first to its last	उतने ही डिपार्चर जितने फ़ीड में हैं, पहले से आखिरी तक समान रूप से
+Stop object	स्टॉप ऑब्जेक्ट
+none in the catalogue	सूची में कोई नहीं
+Stops on the map:	नक्शे पर स्टॉप:
+off it	बाहर
+None of the chosen routes' stops on that day lie on the map	उस दिन चुने गए रूट का कोई भी स्टॉप नक्शे पर नहीं है
+A real place? Map > Real place: find it, load the satellite and the terrain, then Generate the map from OpenStreetMap (+ LiDAR) builds its roads, buildings, trees, water and stops.	असली जगह? नक्शा > असली जगह: उसे ढूँढें, सैटेलाइट और भूभाग लोड करें, फिर OpenStreetMap से नक्शा बनाएँ (+ LiDAR) उसकी सड़कें, इमारतें, पेड़, पानी और स्टॉप बनाता है।
+The selection copied again and again, each copy a step on from the one before: the green ghosts show where they go	चयन बार-बार कॉपी होता है, हर कॉपी पिछली से एक कदम आगे: हरे प्रेत बताते हैं कि वे कहाँ जाएँगे
+From one copy to the next: east, north and up	एक कॉपी से अगली तक: पूर्व, उत्तर और ऊपर
+Each copy turned this much more than the one before, round its own middle	हर कॉपी पिछली से इतना अधिक घूमी हुई, अपने बीच के चारों ओर
+Grow each	हर एक बढ़ाएँ
+Each object copy this much bigger than the one before (scaled copies of its type are made, as the scale handles make them)	हर ऑब्जेक्ट कॉपी पिछली से इतनी बड़ी (उसके प्रकार की स्केल की हुई कॉपी बनती हैं, जैसे स्केल हैंडल बनाते हैं)
+The copies follow a road and turn as it does: the selected road (it is not copied), else the nearest one	कॉपी एक सड़क के साथ चलती हैं और उसी तरह मुड़ती हैं: चुनी हुई सड़क (वह कॉपी नहीं होती), वरना निकटतम
+every 	हर 
+selected	चयनित
+copies, one undo step	प्रतियाँ, एक पूर्ववत चरण
+Make the copies	कॉपी बनाएँ
+Select what is to be copied	वह चुनें जिसे कॉपी करना है
+Made:	बन गया:
+Each selected object turned, tilted, grown and moved by its own random amount, up to these (a wood, rocks, a car park that looks lived in)	हर चुना ऑब्जेक्ट अपनी यादृच्छिक मात्रा से घूमता, झुकता, बढ़ता और सरकता है, इन सीमाओं तक (जंगल, चट्टानें, बसा हुआ पार्किंग)
+Tilt	झुकाव
+From the smaller to the larger, 1 being as it is (scaled copies of its type are made)	छोटे से बड़े तक, 1 यथावत है (उसके प्रकार की स्केल की हुई कॉपी बनती हैं)
+One undo step; again for another throw	एक पूर्ववत चरण; फिर से दबाने पर दूसरा पासा
+Select some objects	कुछ ऑब्जेक्ट चुनें
+Randomized:	यादृच्छिक किया:
+Select what is to stay in sight first	पहले वह चुनें जो दिखाई देता रहना चाहिए
+shows it all again	फिर सब दिखाता है
+Choose an object in the catalogue first	पहले सूची में एक ऑब्जेक्ट चुनें
+Copies of the selection with an offset, a turn and a size step, or along a road	चयन की कॉपी, ऑफसेट, मोड़ और आकार के कदम के साथ, या सड़क के साथ
+Random turns, tilts, sizes and places for the selected objects	चुने ऑब्जेक्ट के लिए यादृच्छिक मोड़, झुकाव, आकार और स्थान
+Replace with the chosen asset	चुने गए एसेट से बदलें
+The selected objects become the object chosen in the catalogue, where they stand and turned as they were	चुने ऑब्जेक्ट सूची में चुने ऑब्जेक्ट बन जाते हैं, जहाँ खड़े हैं और जैसे मुड़े थे वैसे ही
+Not drawn and not picked until shown again; the map files are not changed	फिर दिखने तक न तो बनता है न चुना जाता है; नक्शे की फ़ाइलें नहीं बदलतीं
+Only the selection stays in sight (isolate it)	केवल चयन दिखाई रहता है (उसे अलग करें)
+Everything hidden is drawn again	जो छिपा था वह फिर बनता है
+Hidden things	छिपी चीज़ें
+Cordon	कॉर्डन
+A box on the map: outside it nothing is drawn or picked. Only the view; the map is saved whole	नक्शे पर एक डिब्बा: उसके बाहर कुछ नहीं बनता और न चुना जाता। केवल दृश्य; नक्शा पूरा सहेजा जाता है
+Cordon on	कॉर्डन चालू
+Draw a cordon box first	पहले कॉर्डन का डिब्बा खींचें
+Draw a cordon box	कॉर्डन का डिब्बा खींचें
+Click two corners on the map, or drag from one to the other	नक्शे पर दो कोने क्लिक करें, या एक से दूसरे तक खींचें
+The box round what is selected, 10 m more each way	चयन के चारों ओर डिब्बा, हर ओर 10 m अधिक
+Clear the cordon	कॉर्डन हटाएँ
+The whole map in sight again	पूरा नक्शा फिर दिखाई देता है
+Click to show them all again	सब फिर दिखाने के लिए क्लिक करें
+cordon	कॉर्डन
+The view is cut down to the cordon box. Click to see the whole map (right-click: more)	दृश्य कॉर्डन डिब्बे तक कट जाता है। पूरा नक्शा देखने के लिए क्लिक करें (दायाँ क्लिक: और)
+The cordon is off. Click to cut the view down to its box again (right-click: more)	कॉर्डन बंद है। दृश्य को फिर उसके डिब्बे तक काटने के लिए क्लिक करें (दायाँ क्लिक: और)
+A point cloud (LAS, LAZ, XYZ) or an elevation GeoTIFF laid on the map as its ground	बिंदु बादल (LAS, LAZ, XYZ) या ऊँचाई का GeoTIFF, नक्शे पर ज़मीन के रूप में बिछाया
+Road types…	सड़क प्रकार…
+The roads whose type does not fit what the LiDAR measured	वे सड़कें जिनका प्रकार LiDAR की माप से नहीं मिलता
+LiDAR point clouds or elevation rasters	LiDAR बिंदु बादल या ऊँचाई के रैस्टर
+Reading the files…	फ़ाइलें पढ़ी जा रही हैं…
+By its coordinates on the map's place on the Earth	पृथ्वी पर नक्शे के स्थान की अपनी निर्देशांकों से
+By its coordinates, moved by hand	अपनी निर्देशांकों से, हाथ से खिसकाया
+Its middle on the view's middle	उसका मध्य दृश्य के मध्य पर
+Its coordinate system is not known: its middle goes on the view's middle	उसकी निर्देशांक प्रणाली ज्ञात नहीं: मध्य दृश्य के मध्य पर जाता है
+The map is not placed on the Earth (Real place): its middle goes on the view's middle	नक्शा पृथ्वी पर नहीं रखा (असली जगह): मध्य दृश्य के मध्य पर जाता है
+The map has no tiles	नक्शे पर टाइलें नहीं हैं
+no ground points fell on the map's tiles	कोई ज़मीन बिंदु नक्शे की टाइलों पर नहीं गिरा
+Gathering the points…	बिंदु इकट्ठे हो रहे हैं…
+The LiDAR import stopped	LiDAR आयात रुक गया
+The LiDAR could not be imported	LiDAR आयात नहीं हो सका
+The LiDAR surface could not be kept with the map	LiDAR सतह नक्शे के साथ नहीं रखी जा सकी
+The cloud covers none of the map's terrain	बादल नक्शे के भूभाग को नहीं ढकता
+LiDAR laid on	LiDAR बिछाया गया
+cells of ground	ज़मीन की कोशिकाएँ
+Road types from LiDAR	LiDAR से सड़क प्रकार
+Choose files…	फ़ाइलें चुनें…
+Choose one or more files of one area. Classified clouds (ground = class 2) give the cleanest ground; LAZ is read as it is.	एक क्षेत्र की एक या अधिक फ़ाइलें चुनें। वर्गीकृत बादल (ज़मीन = वर्ग 2) सबसे साफ़ ज़मीन देते हैं; LAZ जैसा है वैसा पढ़ा जाता है।
+points/m²	बिंदु/मी²
+Coordinates	निर्देशांक
+No ground class: the lowest point of each cell is taken as the ground	ज़मीन वर्ग नहीं: हर कोशिका का सबसे निचला बिंदु ज़मीन माना जाता है
+Classes	वर्ग
+Placement	स्थान
+By coordinates	निर्देशांकों से
+Move by	इतना खिसकाएँ
+east 	पूर्व 
+north 	उत्तर 
+Blend at the edges	किनारों पर मिलाएँ
+Heights	ऊँचाई
+The map's (base taken off)	नक्शे की (आधार घटाकर)
+The height the map's fetched terrain was lowered by (or an earlier LiDAR import's) is taken off, so the ground lies near 0 m	नक्शे का लाया गया भूभाग (या पहले का LiDAR आयात) जितना नीचा किया गया था, वह ऊँचाई घटाई जाती है, ताकि ज़मीन 0 m के पास रहे
+Above the sea	समुद्र से ऊपर
+Raise by	इतना उठाएँ
+Detail	विवरण
+Ground points only (class 2)	केवल ज़मीन बिंदु (वर्ग 2)
+Roads and objects keep their heights: best done before building. The fine surface is kept with the map for the road types' fit.	सड़कें और ऑब्जेक्ट अपनी ऊँचाई रखते हैं: निर्माण से पहले करना बेहतर है। बारीक सतह सड़क प्रकारों के मिलान के लिए नक्शे के साथ रहती है।
+Measured:	मापा गया:
+Few kerbs found: the edges are read from the asphalt	कर्ब कम मिले: किनारे डामर से पढ़े जाते हैं
+Recommended:	सुझाव:
+The road's type fits	सड़क का प्रकार मेल खाता है
+▾ other fits	▾ अन्य मिलान
+ · now	 · अभी
+The map has no LiDAR yet: Terrain tool > Import LiDAR…	नक्शे पर अभी LiDAR नहीं: भूभाग उपकरण > LiDAR आयात करें…
+Look at every road	हर सड़क देखें
+Apply all	सभी लागू करें
+Roads given another type:	दूसरे प्रकार वाली सड़कें:
+Each road read across every 3 m: kerbs, the asphalt's width and the footways, compared with the road types of the catalogue	हर सड़क हर 3 m पर पढ़ी जाती है: कर्ब, डामर की चौड़ाई और फुटपाथ, सूची के सड़क प्रकारों से तुलना
+Every road the LiDAR covers has a type that fits	LiDAR से ढकी हर सड़क का प्रकार मेल खाता है
+Measured	मापा गया
+Recommended	सुझाव
+Download OSM for the map's area	नक्शे के क्षेत्र का OSM डाउनलोड करें
+Find the map's place above first	पहले ऊपर नक्शे का स्थान ढूँढें
+Open a file (.osm, .json)…	फ़ाइल खोलें (.osm, .json)…
+areas	क्षेत्र
+the map's surface is used (heights of ground, buildings and trees)	नक्शे की सतह इस्तेमाल होती है (ज़मीन, इमारतों और पेड़ों की ऊँचाई)
+LiDAR: none for this map (Map → LiDAR… imports it); OSM alone is used	LiDAR: इस नक्शे के लिए कोई नहीं (नक्शा → LiDAR… उसे आयात करता है); केवल OSM इस्तेमाल होता है
+Reading the installation's models	इंस्टॉलेशन के मॉडल पढ़े जा रहे हैं
+building models	भवन मॉडल
+tree models	वृक्ष मॉडल
+street furniture models	सड़क फर्नीचर के मॉडल
+ground textures	ज़मीन की बनावट
+asphalt found	डामर मिला
+no asphalt texture	डामर की बनावट नहीं
+A street lamp model was found	सड़क लैंप का एक मॉडल मिला
+No street lamp model: openMapper's own lamp is made	सड़क लैंप का मॉडल नहीं: openMapper का अपना लैंप बनाया जाता है
+What to make	क्या बनाना है
+Roads and junctions	सड़कें और चौराहे
+Footpaths and cycleways	पैदल मार्ग और साइकिल मार्ग
+Zebra crossings at junctions	चौराहों पर पैदल पार पथ
+Street lamps	सड़क लैंप
+Along every street at its kerb, both sides of wide and divided ones; OSM's own lamps where a street has them. Without a lamp model in the installation, openMapper's own lamp that lights up at night	हर सड़क के किनारे पर, चौड़ी और विभाजित सड़कों के दोनों ओर; जहाँ सड़क पर OSM के अपने लैंप हों, वहाँ वे। इंस्टॉलेशन में लैंप मॉडल न हो तो openMapper का अपना लैंप, जो रात में जलता है
+Benches, bins, hydrants, bollards, post boxes	बेंच, कूड़ेदान, हाइड्रेंट, बोलार्ड, डाक पेटियाँ
+Where OSM has them, turned to the street; each with a fitting model of the installation	जहाँ OSM में हों, सड़क की ओर मुड़े; प्रत्येक के लिए इंस्टॉलेशन का उपयुक्त मॉडल
+Fences and walls	बाड़ और दीवारें
+Where OSM draws them, with the installation's fence and wall splines; cut where they would cross a road	जहाँ OSM उन्हें खींचता है, इंस्टॉलेशन के बाड़ और दीवार स्प्लाइन से; जहाँ वे सड़क काटेंगे, वहाँ काट दिए जाते हैं
+Bus and tram stops	बस और ट्राम स्टॉप
+Buildings from OSM footprints (with their parts)	OSM के पदचिह्नों से भवन (उनके भागों सहित)
+Make 3D buildings (heights, roof shapes)	3D भवन बनाएँ (ऊँचाई, छत के आकार)
+library models where they fit	जहाँ फिट हों, वहाँ लाइब्रेरी मॉडल
+0: every building made from its footprint. Higher: a model of the installation is put where its size fits the footprint this well	0: हर भवन अपने पदचिह्न से बनता है। अधिक: इंस्टॉलेशन का मॉडल वहाँ रखा जाता है जहाँ उसका आकार पदचिह्न से इतना मेल खाता है
+Woods, parks, tree rows, hedges	जंगल, पार्क, वृक्ष पंक्तियाँ, बाड़ झाड़ियाँ
+trees a hectare in woods	जंगल में प्रति हेक्टेयर पेड़
+Where LiDAR does not show the crowns themselves	जहाँ LiDAR स्वयं मुकुट नहीं दिखाता
+Trees along residential streets	आवासीय सड़कों के किनारे पेड़
+In the verge behind the sidewalk, where there is room before the houses	फुटपाथ के पीछे की पट्टी में, जहाँ घरों से पहले जगह हो
+Paint the ground by land use	भूमि उपयोग के अनुसार ज़मीन रंगें
+Grass in parks and lawns, forest floor in woods, fields, sand, gravel by railways: with the installation's ground textures, each on its own layer	पार्कों और लॉन में घास, जंगल में वन भूमि, खेत, रेत, रेल के किनारे बजरी: इंस्टॉलेशन की ज़मीन की बनावट से, प्रत्येक अपनी परत पर
+The map has no LiDAR surface (Map → LiDAR…)	मानचित्र पर LiDAR सतह नहीं है (मानचित्र → LiDAR…)
+Left-hand traffic	बाएँ हाथ का यातायात
+Variation 	रूपांतर 
+The same variation gives the same map every time; another one picks other models and turns	वही रूपांतर हर बार वही मानचित्र देता है; दूसरा अन्य मॉडल और मोड़ चुनता है
+Plan, then generate	पहले योजना, फिर बनाएँ
+Work out the plan	योजना तैयार करें
+How it was read	इसे कैसे पढ़ा गया
+Generate (one undo step)	बनाएँ (पूर्ववत का एक चरण)
+Import roads by hand instead (types per road class, bus lines)…	इसके बजाय सड़कें हाथ से आयात करें (सड़क वर्ग के अनुसार प्रकार, बस लाइनें)…
+Download failed:	डाउनलोड विफल:
+The plan could not be made (see the log)	योजना नहीं बन सकी (लॉग देखें)
+LiDAR	LiDAR
+Load the terrain heights first (Real place): the roads follow the ground as it is when they are built.	पहले भू-आकृति की ऊँचाइयाँ लोड करें (वास्तविक स्थान): सड़कें बनते समय जैसी ज़मीन है, उसी पर चलती हैं।
+Objects only	केवल वस्तुएँ
+Splines	स्प्लाइन
+Roads and splines only	केवल सड़कें और स्प्लाइन
+hidden	छिपा
+Show all	सब दिखाएँ
+Selection sets	चयन सेट
+Save the selection as a set	चयन को सेट के रूप में सहेजें
+Kept until the map is closed: a click selects it again (Shift: adds it). Unlike a group, its things are picked one by one as before	मानचित्र बंद होने तक रहता है: एक क्लिक उसे फिर चुनता है (Shift: जोड़ता है)। समूह के विपरीत, इसकी चीज़ें पहले की तरह एक-एक करके चुनी जाती हैं
+Select something first	पहले कुछ चुनें
+Select it again (Shift: add it to the selection)	इसे फिर चुनें (Shift: चयन में जोड़ें)
+Forget this set	यह सेट भूल जाएँ
+Saved as	इस नाम से सहेजा गया
+Hidden: click to show it	छिपा है: दिखाने के लिए क्लिक करें
+Partly hidden: click to hide all of it	आंशिक रूप से छिपा: सब छिपाने के लिए क्लिक करें
+Click to hide it in the view (the map files are not changed)	दृश्य में छिपाने के लिए क्लिक करें (मानचित्र फ़ाइलें नहीं बदलतीं)
+Hide or show it	छिपाएँ या दिखाएँ
+Hide or show all of them	उन सब को छिपाएँ या दिखाएँ
+Replace the selection with the chosen asset	चयन को चुने हुए तत्व से बदलें
+Custom shape: draw on the map	अपनी आकृति: मानचित्र पर खींचें
+Custom shape from the selected splines	चुने हुए स्प्लाइन से अपनी आकृति
+Generate the map from OpenStreetMap…	OpenStreetMap से मानचित्र बनाएँ…
+Import GTFS…	GTFS आयात करें…
+Cordon on / off	कॉर्डन चालू / बंद
+Suggest types for all roads from LiDAR	LiDAR से सभी सड़कों के प्रकार सुझाएँ
+Original	मूल
+look:	रूप:
+Looks — click one to put it on	रूप — एक पर क्लिक करके लगाएँ
+Put on:	लगाएँ:
+all of this kind on the map	मानचित्र पर इस तरह के सभी
+Every object on the map of the same file as the selected ones	मानचित्र पर चुनी हुई वस्तुओं जैसी ही फ़ाइल का प्रत्येक वस्तु
+Select the objects to put the look on first	पहले वे वस्तुएँ चुनें जिन पर रूप लगाना है
+This object has no textures to change.	इस वस्तु में बदलने के लिए कोई बनावट नहीं है।
+Before	पहले
+After	बाद
+Another picture…	दूसरी तस्वीर…
+Put a picture of your own in its place (or drop one onto this window): it is made the original's size	उसकी जगह अपनी तस्वीर रखें (या एक को इस विंडो पर छोड़ें): उसे मूल के आकार का बना दिया जाता है
+Own picture off	अपनी तस्वीर बंद
+Hue	रंगत
+Saturation	संतृप्ति
+Brightness	चमक
+Contrast	कंट्रास्ट
+Laid over the picture, its light and dark kept: a white sign takes the colour, its black letters stay black	तस्वीर पर बिछाया जाता है, उजाला और अँधेरा रहता है: सफेद पट्टिका रंग लेती है, उसके काले अक्षर काले रहते हैं
+left–right	बाएँ–दाएँ
+up–down	ऊपर–नीचे
+As the original	मूल जैसा
+New look:	नया रूप:
+The pictures as changed here saved as a look of their own (the original is not touched) and put on the objects chosen above	यहाँ बदली तस्वीरें अपने रूप के रूप में सहेजी जाती हैं (मूल नहीं छूता) और ऊपर चुनी वस्तुओं पर लगाई जाती हैं
+Save as new look	नए रूप के रूप में सहेजें
+A look of that name is there already	उस नाम का रूप पहले से है
+Look saved:	रूप सहेजा गया:
+Every object wearing this look changes with it	यह रूप पहने प्रत्येक वस्तु उसके साथ बदलती है
+Save into	इसमें सहेजें
+Delete look	रूप हटाएँ
+The objects wearing it go back to the original	इसे पहने वस्तुएँ मूल पर लौटती हैं
+Delete its files?	इसकी फ़ाइलें हटाएँ?
+The original stays as it is: changes are saved as a look of its own.	मूल वैसा ही रहता है: बदलाव अपने रूप के रूप में सहेजे जाते हैं।
+Custom shapes	अपनी आकृतियाँ
+A surface of your own (a square, a platform, a pavement, an island): click its outline on the map, or pick roads or kerbs first and make it between them. Its vertices, texture, Flip UV and Fit To Mesh are on the right once it is made	अपनी सतह (चौक, प्लेटफ़ॉर्म, फुटपाथ, द्वीप): मानचित्र पर उसकी रूपरेखा क्लिक करें, या पहले सड़कें या किनारे चुनें और उनके बीच बनाएँ। बनने के बाद उसके शीर्ष, बनावट, Flip UV और Fit To Mesh दाईं ओर हैं
+Click the hole's vertices inside the shape, one after another round it	आकृति के अंदर छेद के शीर्ष एक के बाद एक घुमाकर क्लिक करें
+Click the shape's vertices on the ground or a road, one after another round it	ज़मीन या सड़क पर आकृति के शीर्ष एक के बाद एक घुमाकर क्लिक करें
+The first vertex clicked again, or Enter, closes the outline. A right click, Esc or Backspace takes the last vertex back	पहला शीर्ष फिर से, या Enter, रूपरेखा बंद करता है। दायाँ क्लिक, Esc या Backspace अंतिम शीर्ष वापस लेता है
+Vertices:	शीर्ष:
+Close the outline (Enter)	रूपरेखा बंद करें (Enter)
+Last vertex back (Esc)	अंतिम शीर्ष वापस (Esc)
+Stop drawing: no shape is made	चित्र बनाना रोकें: कोई आकृति नहीं बनती
+Then: drag its vertices, Ctrl+click on an edge adds one, Tab when done. Its texture, Flip UV and Fit To Mesh are in the properties on the right	फिर: इसके शीर्ष खींचें, किनारे पर Ctrl+क्लिक एक जोड़ता है, पूरा होने पर Tab। इसकी बनावट, Flip UV और Fit To Mesh दाईं ओर गुणों में हैं
+Flip U	Flip U
+Flip the texture left to right (mirror along U); again to put it back	बनावट को बाएँ से दाएँ पलटें (U के साथ दर्पण); फिर से करने पर वापस
+Flip V	Flip V
+Flip the texture top to bottom (mirror along V); again to put it back	बनावट को ऊपर से नीचे पलटें (V के साथ दर्पण); फिर से करने पर वापस
+Place the map on the Earth first (Map > Real place)	पहले मानचित्र को पृथ्वी पर रखें (मानचित्र > वास्तविक स्थान)
