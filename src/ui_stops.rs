@@ -4,10 +4,21 @@
 use egui::{RichText, Vec2};
 
 use crate::i18n::tr;
+use crate::editor::StopSnapKind;
 use crate::icons::{self, Icon};
 use crate::stops::{Side, StopKind, StopSettings};
 use crate::ui::prop_row;
 use crate::theme::pal;
+
+/// Which paths a new stop aligns to (independent of its stopping behaviour).
+pub fn snap_kind_picker(ui: &mut egui::Ui, kind: &mut StopSnapKind) {
+    ui.label(RichText::new(tr("Alignment target", "Тип пути для выравнивания")).color(pal().text_dim));
+    ui.horizontal_wrapped(|ui| {
+        ui.selectable_value(kind, StopSnapKind::Car, tr("Road (Car)", "Дорога (авто)"));
+        ui.selectable_value(kind, StopSnapKind::Rail, tr("Track (Rail)", "Рельсы"));
+    });
+    ui.add_space(4.0);
+}
 
 /// The kind of stop the Game logic tool places next.
 pub fn kind_picker(ui: &mut egui::Ui, kind: &mut StopKind) {

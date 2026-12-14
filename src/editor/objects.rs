@@ -18,6 +18,7 @@ impl Editor {
             return;
         }
         let Some(lane) = self.stop_lateral.as_ref().map(|s| &s.lane).or(self.stop_hover_lane.as_ref()).cloned() else { return };
+        if lane.kind != self.stop_snap_kind.path_kind() { return; }
         let Some(cursor) = self.cursor else { return };
         let Some((anchor, heading, _, _)) = lane.nearest(cursor.truncate()) else { return };
         self.stop_lateral = Some(StopLateral {
@@ -47,17 +48,23 @@ impl Editor {
         // a start point, a car park or a bus stop stands in the traffic's way on its side of
         // the road: a start point on the lane itself, a car park and a stop at the kerb
         let (entry, park, stop) = lib.find(&rel).map(|a| (a.is_entry_point, a.is_car_park, a.is_bus_stop)).unwrap_or((false, false, false));
+        let target = if stop && self.tool == Tool::Logic && self.logic == LogicMode::Stops {
+            self.stop_snap_kind
+        } else {
+            StopSnapKind::Car
+        };
+        let path_kind = target.path_kind();
         if self.align_to_road && !self.shift_held && (entry || park || stop) {
             if let Some(doc) = self.doc.as_ref() {
                 let lht = doc.global.left_hand_traffic;
                 // (the lane within half the reach: 12 m of the 25 set first)
                 // Keep the selected lane when the pointer moves sideways with Alt,
                 // even if it goes beyond the normal candidate search radius.
-                let search_at = self.stop_lateral.as_ref().filter(|_| stop)
+                let search_at = self.stop_lateral.as_ref().filter(|s| stop && s.lane.kind == path_kind)
                     .and_then(|s| s.lane.nearest(c.truncate()).map(|n| n.0.truncate()))
                     .unwrap_or(c.truncate());
                 let (lanes, _) = crate::lanes::near(doc, assets, search_at, self.align_reach.max(25.0));
-                let locked = self.stop_lateral.as_ref().filter(|_| stop).and_then(|s| {
+                let locked = self.stop_lateral.as_ref().filter(|s| stop && s.lane.kind == path_kind).and_then(|s| {
                     if s.adjusting {
                         Some(((s.anchor, s.heading, 0.0, None), s.lane.clone()))
                     } else {
@@ -66,7 +73,7 @@ impl Editor {
                 });
                 let reach = self.align_reach * 0.48;
                 let best = locked.or_else(|| lanes.iter()
-                    .filter(|l| l.kind == 0)
+                    .filter(|l| l.kind == path_kind)
                     .filter_map(|l| l.nearest(c.truncate()).map(|n| (n, l.clone())))
                     .filter(|(n, _)| n.2 < reach)
                     .min_by(|a, b| a.0 .2.total_cmp(&b.0 .2)));
@@ -94,19 +101,24 @@ impl Editor {
                         let back = |h: f64| ((h - flow + 540.0).rem_euclid(360.0) - 180.0).abs() > 135.0;
                         let twin = lanes
                             .iter()
-                            .filter(|l| l.kind == 0 && l.direction != 2)
+                            .filter(|l| l.kind == path_kind && l.direction != 2)
                             .filter_map(|l| l.nearest(q.truncate()).map(|n| (n, if l.direction == 1 { roads::norm_deg(n.1 + 180.0) } else { n.1 })))
                             .filter(|((_, _, d, _), f)| *d > 0.5 && *d < 15.0 && back(*f))
                             .min_by(|a, b| a.0 .2.total_cmp(&b.0 .2));
                         if let Some(((q2, _, _, _), flow2)) = twin {
                             let kerb2 = roads::right(flow2) * if lht { -1.0 } else { 1.0 };
-                            let at2 = q2.truncate() + kerb2 * 3.2;
+                            let at2 = q2.truncate() + kerb2 * DEFAULT_STOP_OFFSET;
                             self.stop_twin = Some((DVec3::new(at2.x, at2.y, doc.ground(at2)), roads::norm_deg(flow2 + self.place_heading)));
                         }
                     }
                     return;
                 }
             }
+        }
+        // A rail stop without a matching path must not fall back to road geometry.
+        if target == StopSnapKind::Rail {
+            self.ghost_pos = Some((pos, self.snap_heading(heading)));
+            return;
         }
         // (Shift held: put it down freely)
         let model = assets.object(&rel);
@@ -448,11 +460,11 @@ impl Editor {
         if let Some(n) = linked_to {
             self.toast(format!("{} «{n}»: {}", tr("Linked to", "Связан с"), tr("choose its light in its properties", "сигнал выберите в его свойствах")));
         }
-        // The next stop starts with the stock 3.2 m distance, not the last stop's edit.
+        // The next stop starts with the default distance, not the last stop's edit.
         if is_stop {
             self.stop_lateral = None;
             self.stop_hover_lane = None;
-            self.stop_lateral_offset = 3.2;
+            self.stop_lateral_offset = DEFAULT_STOP_OFFSET;
         }
         // (the tool goes on placing: the caller chooses whether to take what was put)
         Some(Sel::Object(k, id))
@@ -794,7 +806,7 @@ impl Editor {
     }
 }
 
-/// Where a stop for `p` stands, as one placed by hand: 3.2 m to the kerb side of the car
+/// Where an imported stop for `p` stands: 3.2 m to the kerb side of the car
 /// lane nearest to it within `reach`, facing the way the traffic goes there (spot, heading).
 /// With `travel` (a heading) only traffic going within a quarter turn of it counts, so a
 /// stop of trips going one way lands on that side of the road.
