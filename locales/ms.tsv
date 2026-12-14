@@ -5669,3 +5669,477 @@ Place buildings and trees with Objects	Letak bangunan dan pokok dengan alat Obje
 Add a start point and bus stops with Game logic	Tambah titik mula dan hentian bas dengan Logik permainan
 Drive it in openOMSI with Test drive	Pandu di openOMSI dengan Pandu uji
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Apa yang anda bina mengikut tanah: jalan, laluan dan trek mengambil ketingginya (mati: ia lurus rata dari tempat bermula)
+Connect these two paths	Sambungkan dua laluan ini
+Select one path, then the other with Shift+click	Pilih satu laluan, kemudian yang lain dengan Shift+klik
+A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	Spline baharu diletakkan antara satu laluan bebas setiap satu, supaya laluan itu bertemu. Spline itu sendiri tidak disambungkan. Ini bukan J
+These two have no path	Dua ini tiada laluan
+Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Pucuk snap: klik puncak sumber pada spline yang dipilih (Esc untuk membatalkan)
+Edge snap: click a source edge on the selected spline (Esc to cancel)	Snap tepi: klik tepi sumber pada spline yang dipilih (Esc untuk membatalkan)
+Parallel splines move with this one:	Spline selari bergerak bersama yang ini:
+Selected splines with both ends side by side (about 0.3 to 45 m), within about 3 m of height, running with it or back along it. The next piece of the same road is not one of them. Length, radius, the ends and a dragged ball change them together	Spline yang dipilih dengan kedua-dua hujung berdampingan (kira-kira 0.3 hingga 45 m), beza tinggi kira-kira 3 m, arah yang sama atau bertentangan. Kepingan seterusnya jalan yang sama tidak dikira. Panjang, jejari, hujung dan bebola yang diseret mengubahnya sekali gus
+Snap a vertex of this spline to another vertex	Snap satu bucu spline ini ke bucu lain
+Snap an edge of this spline to another edge or road	Snap satu tepi spline ini ke tepi atau jalan lain
+Free space between this row's edge and the edge of the row before it. Negative: the rows overlap	Ruang bebas antara tepi baris ini dan tepi baris sebelumnya. Negatif: baris bertindih
+Distance from the centre line of the row before it to this one's. Negative: this row's centre is to the left	Jarak dari garis tengah baris sebelumnya ke baris ini. Negatif: pusat baris ini di sebelah kiri
+Add spline types and the set is shown here in 3D	Tambah jenis spline dan set ditunjukkan di sini dalam 3D
+The set as it will be laid. Drag to turn it, the wheel zooms, a double-click fits it again. The yellow line is the line you draw; each number is a row	Set seperti yang akan diletakkan. Seret untuk memutar, roda mengezum, dwiklik memuatkannya semula. Garis kuning ialah garis yang anda lukis; setiap nombor ialah satu baris
+UV layout of the building	Susun atur UV bangunan
+Export the building	Eksport bangunan
+Files written:	Fail ditulis:
+the selected building is now a copy of its own to paint (Textures and looks puts the painted picture on)	bangunan dipilih kini salinan sendiri untuk dicat (Tekstur dan rupa memakai gambar yang dicat)
+The building could not be exported	Bangunan tidak dapat dieksport
+Select an object to change its textures	Pilih objek untuk menukar teksturnya
+Look put on:	Rupa dipakai pada:
+Look deleted; back to the original:	Rupa dipadam; kembali ke asal:
+The look could not be deleted	Rupa tidak dapat dipadam
+Export tiles	Eksport jubin
+This object has no openMapper source	Objek ini tiada sumber openMapper
+painted	dicat
+Hide the selection	Sembunyikan pilihan
+Hide everything else (isolate the selection)	Sembunyikan yang lain (asingkan pilihan)
+Show everything hidden	Tunjukkan semua yang disembunyikan
+Paste special: copies with an offset, turn and size step…	Tampal khas: salinan dengan ofset, pusingan dan langkah saiz…
+Hide everything else	Sembunyikan yang lain
+Paste special…	Tampal khas…
+Randomize…	Rawakkan…
+Cordon to the selection	Kordon pada pilihan
+Cordon off: the whole map	Matikan kordon: seluruh peta
+Paths through this junction…	Laluan melalui simpang ini…
+Textures and looks…	Tekstur dan rupa…
+Export the building (OBJ)…	Eksport bangunan (OBJ)…
+UV layout to paint…	Susun atur UV untuk dicat…
+Export as OBJ or .x…	Eksport sebagai OBJ atau .x…
+Back as last saved	Kembali seperti terakhir disimpan
+Only the selection stays in sight, as Hammer's isolate; the map files are not changed	Hanya pilihan kekal kelihatan, seperti isolate Hammer; fail peta tidak berubah
+Everything hidden is drawn again (and selected, when it is a handful)	Semua yang disembunyikan dilukis semula (dan dipilih, jika sedikit)
+Copies of the selection with an offset, a turn and a size step, or along a road; one undo step	Salinan pilihan dengan ofset, pusingan dan langkah saiz, atau sepanjang jalan; satu langkah buat asal
+Each selected object turned, tilted, grown and moved by its own random amount	Setiap objek terpilih diputar, dicondongkan, dibesarkan dan dialihkan mengikut amaun rawak sendiri
+Outside a box round the selection nothing is drawn or picked; only the view, the map is saved whole	Di luar kotak di sekeliling pilihan tiada yang dilukis atau dipilih; hanya paparan, peta disimpan sepenuhnya
+The cordon box goes: everything is drawn again	Kotak kordon hilang: semuanya dilukis semula
+Its looks (texture variants) side by side; one click puts one on, or change a picture of it	Rupanya (varian tekstur) bersebelahan; satu klik memakai satu, atau tukar salah satu gambarnya
+The made building as a Wavefront OBJ with its textures (PNG)	Bangunan yang dibuat sebagai Wavefront OBJ dengan teksturnya (PNG)
+This building becomes a copy of its own with one texture; its UV layout (2048 px PNG) and that texture are written to paint on	Bangunan ini menjadi salinan sendiri dengan satu tekstur; susun atur UV (PNG 2048 px) dan tekstur itu ditulis untuk dicat
+The tile's ground, roads and objects written as an OBJ or DirectX .x model	Tanah, jalan dan objek jubin ditulis sebagai model OBJ atau DirectX .x
+This tile alone read again from the saved map: its changes since go, the other tiles keep theirs (Undo brings them back)	Hanya jubin ini dibaca semula daripada peta tersimpan: perubahannya sejak itu hilang, jubin lain kekal (Buat asal mengembalikannya)
+No changes since it was saved	Tiada perubahan sejak disimpan
+Visibility	Keterlihatan
+Hide it, hide everything else, lock it, cut the view down to it	Sembunyikannya, sembunyikan yang lain, kunci, potong paparan kepadanya
+The view is cut down to the cordon; the status bar turns it off	Paparan dipotong kepada kordon; bar status mematikannya
+No road within 60 m to put the copies along	Tiada jalan dalam 60 m untuk meletakkan salinan di sepanjangnya
+No copies to make	Tiada salinan untuk dibuat
+Paste special	Tampal khas
+Randomize	Rawakkan
+Cordon: click one corner on the map, then the other (or drag); Esc calls it off	Kordon: klik satu sudut pada peta, kemudian yang lain (atau seret); Esc membatalkan
+The cordon box is too small	Kotak kordon terlalu kecil
+Set	Himpunan
+Stops placed:	Hentian diletakkan:
+already there:	sudah ada:
+no road near:	tiada jalan berhampiran:
+off the map:	di luar peta:
+trips:	perjalanan:
+found their way:	laluan dijumpai:
+tours:	pusingan:
+departures:	pelepasan:
+Stops from GTFS	Hentian daripada GTFS
+Import GTFS	Masukkan GTFS
+Lines from GTFS	Laluan daripada GTFS
+not given	tidak diberi
+latitude / longitude	latitud / longitud
+not supported: placed at the view	tidak disokong: diletakkan di tengah paparan
+never classified	tidak pernah dikelaskan
+unclassified	tidak dikelaskan
+low vegetation	tumbuhan rendah
+medium vegetation	tumbuhan sederhana
+high vegetation	tumbuhan tinggi
+building	bangunan
+noise	hingar
+rail	landasan
+road surface	permukaan jalan
+bridge deck	dek jambatan
+high noise	hingar kuat
+class	kelas
+the cloud cannot be placed on the map	awan tidak dapat diletakkan pada peta
+the cloud is empty	awan kosong
+the cloud lies outside the map's tiles	awan terletak di luar jubin peta
+Import LiDAR	Masukkan LiDAR
+Road type from LiDAR	Jenis jalan daripada LiDAR
+street lamps	lampu jalan
+benches	bangku
+bins	tong sampah
+hydrants	hidran
+bollards	tiang penghalang
+post boxes	peti surat
+bicycle stands	tempat basikal
+fields	ladang
+grass	rumput
+forest floor	lantai hutan
+sand	pasir
+gravel	batu kelikir
+Ground from LiDAR	Rupa bumi daripada LiDAR
+No asphalt texture was found in the installation's Texture folder: roads were left out	Tiada tekstur asfalt dalam folder Texture pemasangan: jalan ditinggalkan
+No track spline in the catalogue: rails and tram tracks were left out	Tiada splin landasan dalam katalog: landasan dan landasan trem ditinggalkan
+Map generator: objects	Penjana peta: objek
+Map generator	Penjana peta
+Ground layer for the map generator	Lapisan tanah untuk penjana peta
+Ground by land use	Tanah mengikut guna tanah
+roads	jalan
+divided	terbahagi
+made	dijana
+water areas	kawasan air
+crossings	lintasan
+fences and walls	pagar dan dinding
+ground areas painted	kawasan tanah dicat
+Vegetation	Tumbuhan
+Street lamps, furniture and street trees	Lampu jalan, perabot jalan dan pokok tepi jalan
+Plan ready	Pelan sedia
+Roads:	Jalan:
+lamps and furniture:	lampu dan perabot:
+fences and walls:	pagar dan dinding:
+tracks:	landasan:
+buildings made:	bangunan dijana:
+ground painted by land use	tanah dicat mengikut guna tanah
+streets	jalan
+divided (two carriageways made one)	terbahagi (dua laluan dijadikan satu)
+lanes from tags	lorong daripada tag
+measured on LiDAR	diukur pada LiDAR
+Slip roads merging:	Susur keluar yang bergabung:
+[switch] but no path sets the points ([switchdir])	[switch] tetapi tiada laluan menetapkan suis ([switchdir])
+[switchdir] on path	[switchdir] pada laluan
+that is no track	yang bukan trek
+only one path sets the points: the train cannot be sent the other way	hanya satu laluan menetapkan suis: kereta api tidak boleh dihantar ke arah lain
+every [switchdir] is	setiap [switchdir] ialah
+the points never change	suis tidak pernah berubah
+the paths that set the points do not part at one point	laluan yang menetapkan suis tidak bercabang pada satu titik
+tracks go on, no switch sets which	trek berterusan, tiada suis menetapkan yang mana
+Tracks ending in the open	Trek yang berakhir di kekosongan
+Switch branches leading nowhere	Cabang suis yang tidak menuju ke mana-mana
+Switches whose data cannot work	Suis yang datanya tidak dapat berfungsi
+Tracks parting without a switch	Trek yang bercabang tanpa suis
+A track ends here joined to no other (the ends must meet within 1.5 m, running on within 40°), away from the edge of the map and from any buffer stop: a tram or train runs off its end. Join it to the track it should run on into, or put a buffer stop there.	Trek berakhir di sini tanpa bersambung dengan yang lain (hujung mesti bertemu dalam 1.5 m, dan bersambung dalam 40°), jauh dari tepi peta dan daripada sebarang hentian penampan: trem atau kereta api terkeluar di hujungnya. Sambungkan ke trek yang patut diteruskannya, atau letakkan hentian penampan di situ.
+A branch of a switch object leads on to no track: a train sent that way runs off its end. Lay a track from the branch, or draw the track off another one so that openMapper lays the switch.	Cabang objek suis tidak menuju mana-mana trek: kereta api yang dihantar ke situ terkeluar di hujungnya. Bentangkan trek dari cabang, atau lukis trek dari yang lain supaya openMapper meletakkan suis.
+A switch object's file is not right: its paths set the points ([switchdir] after a [path]) so that the game cannot send a train both ways. It needs at least two tracks parting at its toe, each with its own [switchdir] within the [switch]'s positions. Use another switch, or put the file right.	Fail objek suis tidak betul: laluannya menetapkan suis ([switchdir] selepas [path]) supaya permainan tidak dapat menghantar kereta api ke dua arah. Ia perlukan sekurang-kurangnya dua trek yang bercabang di hujung tajamnya, setiap satu dengan [switchdir] sendiri dalam kedudukan [switch]. Gunakan suis lain, atau betulkan fail itu.
+Two or more tracks go on from the end of one, and no switch object stands there to set which: trams and trains cannot be sent one way or the other. Draw the branch off the track with the Tracks tool (it lays a switch), or put a switch object there and join the tracks to it.	Dua atau lebih trek bersambung dari hujung satu trek, dan tiada objek suis di situ untuk menetapkan yang mana: trem dan kereta api tidak boleh dihantar ke satu arah atau arah yang lain. Lukis cabang dari trek dengan alat Trek (ia meletakkan suis), atau letakkan objek suis di situ dan sambungkan trek kepadanya.
+Tile back as saved	Jubin kembali seperti disimpan
+The tile has no saved file to go back to	Jubin tiada fail disimpan untuk kembali
+Tile back as saved:	Jubin kembali seperti disimpan:
+Tools (the left bar)	Alatan (bar kiri)
+Toolbox of presets…	Kotak alat pratetap…
+Save the selection as a preset…	Simpan pilihan sebagai pratetap…
+Editors	Penyunting
+Paths through a junction object…	Laluan melalui objek persimpangan…
+The top bar	Bar atas
+From the real world	Dari dunia sebenar
+Real place: satellite, terrain, OSM…	Tempat sebenar: satelit, rupa bumi, OSM…
+Import LiDAR…	Masukkan LiDAR…
+This map	Peta ini
+Check and fix	Semak dan betulkan
+Road types from LiDAR…	Jenis jalan daripada LiDAR…
+Drive it	Pandu ia
+Transit	Transit awam
+Import GTFS (stops, lines, timetable)…	Import GTFS (hentian, laluan, jadual)…
+On the road	Di jalan
+Draw custom shape	Lukis bentuk tersuai
+Primitives and lamps	Bentuk asas dan lampu
+Export tiles as OBJ or DirectX .x…	Eksport jubin sebagai OBJ atau DirectX .x…
+Click a tile, Shift+click to add more. Writes the ground and every object, road and row of objects on those tiles into one OBJ for Blender, or one DirectX .x (choose the type in the file dialog).	Klik satu jubin, Shift+klik untuk menambah lagi. Menulis tanah dan setiap objek, jalan serta barisan objek pada jubin itu ke satu OBJ untuk Blender, atau satu DirectX .x (pilih jenis dalam dialog fail).
+Spray brush: paint trees or any objects	Berus sembur: cat pokok atau mana-mana objek
+Change the object's pictures or put on another look of it: one model, as many looks as you like, for one object or every one of its kind	Tukar gambar objek atau kenakan rupa lain: satu model, sebanyak rupa yang anda mahu, untuk satu objek atau setiap satu jenisnya
+Export OBJ…	Eksport OBJ…
+The building as a Wavefront OBJ with its textures (PNG)	Bangunan sebagai Wavefront OBJ dengan teksturnya (PNG)
+UV layout…	Susun atur UV…
+The selected building becomes a copy of its own with one texture (its look baked in; the others of its kind stay as they are), and its UV layout is written as a 2048 px PNG with that texture beside it: paint it, then put it on in Textures and looks	Bangunan yang dipilih menjadi salinan sendiri dengan satu tekstur (rupanya dibakar; yang lain sejenis kekal), dan susun atur UV ditulis sebagai PNG 2048 px dengan tekstur itu di sebelahnya: cat, kemudian letakkan dalam Tekstur dan rupa
+Texture offset	Anjakan tekstur
+Where along its textures the spline starts: the markings, sleepers or kerb stones slide along it (OMSI counts it on along a linked road)	Di mana sepanjang teksturnya spline bermula: tanda, alas landasan atau batu tepi jalan gelongsor di sepanjangnya (OMSI mengiranya terus di sepanjang jalan terpaut)
+Spray it with the brush	Sembur dengan berus
+Paint it over the map with the mouse held down, scattered and turned at random (the Objects tool's spray brush)	Cat di atas peta dengan tetikus ditekan, bertaburan dan diputar secara rawak (berus sembur alat Objek)
+Add to the spray mix	Tambah ke campuran sembur
+Shift+click more assets in the grid to spray a mix	Shift+klik lebih banyak aset dalam grid untuk menyembur campuran
+Play the program: the drawing and the signal heads on the map show each second of it	Mainkan program: lukisan dan kepala isyarat pada peta menunjukkan setiap saatnya
+Stop: the map shows the lights as the game runs them again	Berhenti: peta menunjukkan lampu semula seperti permainan menjalankannya
+Drag a ball of one of them: the matching balls of the others beside it come along, and splines lying side by side stay parallel	Seret bebola salah satunya: bebola sepadan yang lain di sebelah ikut, dan spline yang berdampingan kekal selari
+Custom shape between them	Bentuk tersuai antara mereka
+A custom shape filling the space between the selected splines (two kerbs, road edges), or what they close when they join round an outline. Its vertices, texture and Flip UV are then on the right	Bentuk tersuai yang mengisi ruang antara spline yang dipilih (dua batu tepi, tepi jalan), atau yang ditutup apabila mereka bertemu mengelilingi garis luar. Bucu, tekstur dan Terbalikkan UV kemudian di sebelah kanan
+Place the map on the Earth first (Real place: satellite, terrain, OSM…)	Letakkan peta di Bumi dahulu (Tempat sebenar: satelit, rupa bumi, OSM…)
+Real place: satellite, terrain, OSM	Tempat sebenar: satelit, rupa bumi, OSM
+Take out single-pixel spikes and pits	Buang pancang dan lubang satu piksel
+A point of the data far above or below all the points round it (a building, a bridge or a hole the satellite saw) takes their height	Satu titik data yang jauh di atas atau di bawah semua titik di sekelilingnya (bangunan, jambatan atau lubang yang dilihat satelit) mengambil tinggi mereka
+Lay lakes and rivers flat at their banks (OpenStreetMap)	Bentangkan tasik dan sungai rata pada ketinggian tebing (OpenStreetMap)
+The water areas of OpenStreetMap are fetched with the heights; the ground under each is laid flat at the height of its banks	Kawasan air OpenStreetMap diambil bersama ketinggian; tanah di bawah setiap satu dibentangkan rata pada ketinggian tebing
+Generate the map from OpenStreetMap (+ LiDAR)	Jana peta daripada OpenStreetMap (+ LiDAR)
+Precise placement	Peletakan tepat
+Map point	Titik peta
+The middle of what is selected in the view	Tengah apa yang dipilih dalam paparan
+lies at	terletak di
+latitude, longitude (paste from a web map)	latitud, longitud (tampal dari peta web)
+Put it there	Letakkan di situ
+The map moves so that this point lies at these coordinates; its turn and scale stay	Peta bergerak supaya titik ini terletak pada koordinat ini; pusingan dan skalanya kekal
+Keep as point 1	Simpan sebagai titik 1
+Keep as point 2	Simpan sebagai titik 2
+Fit turn and scale to the two points	Laraskan pusingan dan skala kepada dua titik
+scale	skala
+The two points lie on one another	Dua titik terletak di atas satu sama lain
+Move the map by	Gerakkan peta sebanyak
+South	Selatan
+West	Barat
+Metres on the ground to a metre of the map (1: true size)	Meter di tanah bagi satu meter peta (1: saiz sebenar)
+True size	Saiz sebenar
+tiles show imagery made for an earlier placement.	jubin menunjukkan imejan yang dibuat untuk peletakan terdahulu.
+Make it again	Buat semula
+Bus	Bas
+Trolleybus	Bas troli
+Tram	Trem
+Monday	Isnin
+Tuesday	Selasa
+Wednesday	Rabu
+Thursday	Khamis
+Friday	Jumaat
+Saturday	Sabtu
+Sunday	Ahad
+Reading the feed…	Membaca suapan…
+stops near the map	hentian berhampiran peta
+routes through it	laluan yang melaluinya
+Could not read the feed	Suapan tidak dapat dibaca
+A transit agency's GTFS timetable (a .zip): its stops put down at the roads of the map, its routes made lines with their trips, and its departures of a day the lines' tours. Build the roads first.	Jadual GTFS sebuah agensi transit (sebuah .zip): hentian diletakkan di jalan peta, laluan dijadikan talian dengan perjalanan, dan perlepasan sehari menjadi giliran talian. Bina jalan dahulu.
+The map does not lie on the Earth yet: place it in Real place (Map menu, I) first.	Peta belum terletak di Bumi: letakkan dahulu di Tempat sebenar (menu Peta, I).
+Open a GTFS zip…	Buka zip GTFS…
+A folder…	Folder…
+A GTFS feed unpacked into a folder	Suapan GTFS yang dinyahzip ke dalam folder
+Day	Hari
+The busiest weekday, every day	Hari bekerja tersibuk, setiap hari
+The weekday of the feed with the most trips; its tours run every day	Hari bekerja suapan yang paling banyak perjalanan; gilirannya berjalan setiap hari
+Weekdays, Saturday and Sunday	Hari bekerja, Sabtu dan Ahad
+The busiest of each, each with its own tours (Sunday's on holidays too)	Yang paling sibuk bagi setiap satu, masing-masing dengan giliran sendiri (yang Ahad juga pada hari cuti)
+On a date	Pada tarikh
+No such day in the feed's calendar	Tiada hari itu dalam kalendar suapan
+Place stops at the nearest road	Letakkan hentian di jalan terdekat
+Each stop at the kerb of the road beside it, on the side its buses go, as one placed by hand; a stop with no road within 25 m is left out. Off: each where the feed has it.	Setiap hentian di tepi jalan di sebelahnya, di sisi yang dilalui basnya, seperti diletakkan tangan; hentian tanpa jalan dalam 25 m ditinggalkan. Mati: masing-masing di tempat suapan.
+Leave out stops nearer the map's edge than	Tinggalkan perhentian yang lebih dekat ke tepi peta daripada
+Make lines, trips and tours	Buat laluan, perjalanan dan giliran
+A line for each route, a trip for each way it goes through the map's stops (the way found along the roads), and the day's departures put into tours	Satu laluan bagi setiap rute, satu perjalanan bagi setiap cara melalui perhentian peta (laluan dicari sepanjang jalan), dan perlepasan hari itu dimasukkan ke giliran
+Timetable from stop_times (exact)	Jadual daripada stop_times (tepat)
+Each departure at the feed's own time, the times at the stops too	Setiap perlepasan pada masa suapan sendiri, masa di perhentian juga
+By headway (first to last, evenly)	Mengikut sela (dari pertama hingga terakhir, sekata)
+As many departures as the feed has, spread evenly from its first to its last	Sebanyak perlepasan yang ada pada suapan, tersebar sekata dari yang pertama hingga terakhir
+Stop object	Objek perhentian
+none in the catalogue	tiada dalam katalog
+Stops on the map:	Perhentian pada peta:
+off it	di luarnya
+None of the chosen routes' stops on that day lie on the map	Tiada perhentian laluan yang dipilih pada hari itu terletak pada peta
+A real place? Map > Real place: find it, load the satellite and the terrain, then Generate the map from OpenStreetMap (+ LiDAR) builds its roads, buildings, trees, water and stops.	Tempat sebenar? Peta > Tempat sebenar: cari, muat satelit dan rupa bumi, kemudian Jana peta daripada OpenStreetMap (+ LiDAR) membina jalan, bangunan, pokok, air dan perhentiannya.
+The selection copied again and again, each copy a step on from the one before: the green ghosts show where they go	Pilihan disalin berulang kali, setiap salinan selangkah dari yang sebelumnya: hantu hijau menunjukkan ke mana ia pergi
+From one copy to the next: east, north and up	Dari satu salinan ke seterusnya: timur, utara dan atas
+Each copy turned this much more than the one before, round its own middle	Setiap salinan diputar lebih banyak sekian daripada yang sebelumnya, di sekeliling tengahnya sendiri
+Grow each	Besarkan setiap
+Each object copy this much bigger than the one before (scaled copies of its type are made, as the scale handles make them)	Setiap salinan objek sebesar ini lebih besar daripada yang sebelumnya (salinan berskala jenisnya dibuat, seperti pemegang skala)
+The copies follow a road and turn as it does: the selected road (it is not copied), else the nearest one	Salinan mengikut jalan dan membelok bersamanya: jalan yang dipilih (tidak disalin), jika tidak yang terdekat
+every 	setiap 
+selected	dipilih
+copies, one undo step	salinan, satu langkah buat asal
+Make the copies	Buat salinan
+Select what is to be copied	Pilih apa yang hendak disalin
+Made:	Dibuat:
+Each selected object turned, tilted, grown and moved by its own random amount, up to these (a wood, rocks, a car park that looks lived in)	Setiap objek dipilih diputar, dicondongkan, dibesarkan dan dialihkan mengikut jumlah rawak sendiri, hingga had ini (hutan, batu, tempat letak kereta yang kelihatan hidup)
+Tilt	Kecondongan
+From the smaller to the larger, 1 being as it is (scaled copies of its type are made)	Dari yang lebih kecil ke yang lebih besar, 1 ialah seadanya (salinan berskala jenisnya dibuat)
+One undo step; again for another throw	Satu langkah buat asal; lagi untuk lemparan lain
+Select some objects	Pilih beberapa objek
+Randomized:	Dirawak:
+Select what is to stay in sight first	Pilih dahulu apa yang perlu kekal kelihatan
+shows it all again	menunjukkan semuanya semula
+Choose an object in the catalogue first	Pilih dahulu objek dalam katalog
+Copies of the selection with an offset, a turn and a size step, or along a road	Salinan pilihan dengan anjakan, pusingan dan langkah saiz, atau sepanjang jalan
+Random turns, tilts, sizes and places for the selected objects	Pusingan, kecondongan, saiz dan tempat rawak untuk objek dipilih
+Replace with the chosen asset	Ganti dengan aset yang dipilih
+The selected objects become the object chosen in the catalogue, where they stand and turned as they were	Objek dipilih menjadi objek yang dipilih dalam katalog, di tempat ia berdiri dan berpusing seperti sediakala
+Not drawn and not picked until shown again; the map files are not changed	Tidak dilukis dan tidak boleh dipilih sehingga ditunjukkan semula; fail peta tidak berubah
+Only the selection stays in sight (isolate it)	Hanya pilihan kekal kelihatan (asingkannya)
+Everything hidden is drawn again	Semua yang tersembunyi dilukis semula
+Hidden things	Perkara tersembunyi
+Cordon	Kordon
+A box on the map: outside it nothing is drawn or picked. Only the view; the map is saved whole	Kotak pada peta: di luarnya tiada yang dilukis atau dipilih. Hanya paparan; peta disimpan sepenuhnya
+Cordon on	Kordon hidup
+Draw a cordon box first	Lukis dahulu kotak kordon
+Draw a cordon box	Lukis kotak kordon
+Click two corners on the map, or drag from one to the other	Klik dua bucu pada peta, atau seret dari satu ke yang lain
+The box round what is selected, 10 m more each way	Kotak di sekeliling yang dipilih, 10 m lebih pada setiap arah
+Clear the cordon	Buang kordon
+The whole map in sight again	Seluruh peta kelihatan semula
+Click to show them all again	Klik untuk menunjukkan semuanya semula
+cordon	kordon
+The view is cut down to the cordon box. Click to see the whole map (right-click: more)	Paparan dipotong ke kotak kordon. Klik untuk melihat seluruh peta (klik kanan: lagi)
+The cordon is off. Click to cut the view down to its box again (right-click: more)	Kordon mati. Klik untuk memotong paparan semula ke kotaknya (klik kanan: lagi)
+A point cloud (LAS, LAZ, XYZ) or an elevation GeoTIFF laid on the map as its ground	Awan titik (LAS, LAZ, XYZ) atau GeoTIFF ketinggian yang diletakkan pada peta sebagai tanah
+Road types…	Jenis jalan…
+The roads whose type does not fit what the LiDAR measured	Jalan yang jenisnya tidak sepadan dengan yang diukur LiDAR
+LiDAR point clouds or elevation rasters	Awan titik LiDAR atau raster ketinggian
+Reading the files…	Membaca fail…
+By its coordinates on the map's place on the Earth	Mengikut koordinatnya di tempat peta di Bumi
+By its coordinates, moved by hand	Mengikut koordinatnya, dialihkan dengan tangan
+Its middle on the view's middle	Tengahnya di tengah paparan
+Its coordinate system is not known: its middle goes on the view's middle	Sistem koordinatnya tidak diketahui: tengahnya diletakkan di tengah paparan
+The map is not placed on the Earth (Real place): its middle goes on the view's middle	Peta tidak diletakkan di Bumi (Tempat sebenar): tengahnya diletakkan di tengah paparan
+The map has no tiles	Peta tiada jubin
+no ground points fell on the map's tiles	tiada titik tanah jatuh pada jubin peta
+Gathering the points…	Mengumpul titik…
+The LiDAR import stopped	Import LiDAR terhenti
+The LiDAR could not be imported	LiDAR tidak dapat diimport
+The LiDAR surface could not be kept with the map	Permukaan LiDAR tidak dapat disimpan bersama peta
+The cloud covers none of the map's terrain	Awan tidak meliputi rupa bumi peta
+LiDAR laid on	LiDAR diletakkan pada
+cells of ground	sel tanah
+Road types from LiDAR	Jenis jalan daripada LiDAR
+Choose files…	Pilih fail…
+Choose one or more files of one area. Classified clouds (ground = class 2) give the cleanest ground; LAZ is read as it is.	Pilih satu atau lebih fail bagi satu kawasan. Awan terkelas (tanah = kelas 2) memberi tanah paling bersih; LAZ dibaca seadanya.
+points/m²	titik/m²
+Coordinates	Koordinat
+No ground class: the lowest point of each cell is taken as the ground	Tiada kelas tanah: titik terendah setiap sel diambil sebagai tanah
+Classes	Kelas
+Placement	Peletakan
+By coordinates	Mengikut koordinat
+Move by	Alih sebanyak
+east 	timur 
+north 	utara 
+Blend at the edges	Adun di tepi
+Heights	Ketinggian
+The map's (base taken off)	Kepunyaan peta (asas ditolak)
+The height the map's fetched terrain was lowered by (or an earlier LiDAR import's) is taken off, so the ground lies near 0 m	Tinggi yang digunakan menurunkan rupa bumi peta yang diambil (atau import LiDAR terdahulu) ditolak, supaya tanah dekat 0 m
+Above the sea	Di atas laut
+Raise by	Naikkan sebanyak
+Detail	Perincian
+Ground points only (class 2)	Hanya titik tanah (kelas 2)
+Roads and objects keep their heights: best done before building. The fine surface is kept with the map for the road types' fit.	Jalan dan objek kekal pada ketinggiannya: terbaik dilakukan sebelum membina. Permukaan halus disimpan bersama peta untuk padanan jenis jalan.
+Measured:	Diukur:
+Few kerbs found: the edges are read from the asphalt	Sedikit batu tepi: tepi dibaca daripada asfalt
+Recommended:	Disyorkan:
+The road's type fits	Jenis jalan sepadan
+▾ other fits	▾ padanan lain
+ · now	 · kini
+The map has no LiDAR yet: Terrain tool > Import LiDAR…	Peta belum ada LiDAR: alat Rupa bumi > Import LiDAR…
+Look at every road	Lihat setiap jalan
+Apply all	Guna semua
+Roads given another type:	Jalan yang diberi jenis lain:
+Each road read across every 3 m: kerbs, the asphalt's width and the footways, compared with the road types of the catalogue	Setiap jalan dibaca melintang setiap 3 m: batu tepi, lebar asfalt dan laluan pejalan kaki, dibandingkan dengan jenis jalan katalog
+Every road the LiDAR covers has a type that fits	Setiap jalan yang diliputi LiDAR mempunyai jenis yang sepadan
+Measured	Diukur
+Recommended	Disyorkan
+Download OSM for the map's area	Muat turun OSM untuk kawasan peta
+Find the map's place above first	Cari dahulu tempat peta di atas
+Open a file (.osm, .json)…	Buka fail (.osm, .json)…
+areas	kawasan
+the map's surface is used (heights of ground, buildings and trees)	permukaan peta digunakan (tinggi tanah, bangunan dan pokok)
+LiDAR: none for this map (Map → LiDAR… imports it); OSM alone is used	LiDAR: tiada untuk peta ini (Peta → LiDAR… mengimportnya); hanya OSM digunakan
+Reading the installation's models	Membaca model pemasangan
+building models	model bangunan
+tree models	model pokok
+street furniture models	model perabot jalan
+ground textures	tekstur tanah
+asphalt found	asfalt dijumpai
+no asphalt texture	tiada tekstur asfalt
+A street lamp model was found	Model lampu jalan dijumpai
+No street lamp model: openMapper's own lamp is made	Tiada model lampu jalan: lampu sendiri openMapper dibuat
+What to make	Apa yang hendak dibuat
+Roads and junctions	Jalan dan simpang
+Footpaths and cycleways	Laluan pejalan kaki dan laluan basikal
+Zebra crossings at junctions	Lintasan zebra di simpang
+Street lamps	Lampu jalan
+Along every street at its kerb, both sides of wide and divided ones; OSM's own lamps where a street has them. Without a lamp model in the installation, openMapper's own lamp that lights up at night	Sepanjang setiap jalan di tepi jalan, kedua belah bagi yang lebar dan terbahagi; lampu sendiri OSM jika jalan mempunyainya. Tanpa model lampu dalam pemasangan, lampu sendiri openMapper yang menyala pada waktu malam
+Benches, bins, hydrants, bollards, post boxes	Bangku, tong sampah, pili bomba, bollard, peti surat
+Where OSM has them, turned to the street; each with a fitting model of the installation	Di mana OSM mempunyainya, menghadap ke jalan; setiap satu dengan model pemasangan yang sesuai
+Fences and walls	Pagar dan dinding
+Where OSM draws them, with the installation's fence and wall splines; cut where they would cross a road	Di mana OSM melukisnya, dengan spline pagar dan dinding pemasangan; dipotong di mana ia akan melintasi jalan
+Bus and tram stops	Perhentian bas dan trem
+Buildings from OSM footprints (with their parts)	Bangunan daripada tapak OSM (dengan bahagiannya)
+Make 3D buildings (heights, roof shapes)	Buat bangunan 3D (tinggi, bentuk bumbung)
+library models where they fit	model pustaka di tempat yang sesuai
+0: every building made from its footprint. Higher: a model of the installation is put where its size fits the footprint this well	0: setiap bangunan dibuat daripada tapaknya. Lebih tinggi: model pemasangan diletakkan di mana saiznya sepadan dengan tapak setakat ini
+Woods, parks, tree rows, hedges	Hutan, taman, deretan pokok, pagar hidup
+trees a hectare in woods	pokok sehektar dalam hutan
+Where LiDAR does not show the crowns themselves	Di mana LiDAR tidak menunjukkan silara itu sendiri
+Trees along residential streets	Pokok di sepanjang jalan kediaman
+In the verge behind the sidewalk, where there is room before the houses	Di laluan hijau di belakang laluan pejalan kaki, yang ada ruang sebelum rumah
+Paint the ground by land use	Cat tanah mengikut guna tanah
+Grass in parks and lawns, forest floor in woods, fields, sand, gravel by railways: with the installation's ground textures, each on its own layer	Rumput di taman dan halaman, lantai hutan di hutan, ladang, pasir, kerikil di sepanjang landasan: dengan tekstur tanah pemasangan, setiap satu pada lapisan sendiri
+The map has no LiDAR surface (Map → LiDAR…)	Peta tiada permukaan LiDAR (Peta → LiDAR…)
+Left-hand traffic	Lalu lintas kiri
+Variation 	Variasi 
+The same variation gives the same map every time; another one picks other models and turns	Variasi yang sama memberi peta yang sama setiap kali; yang lain memilih model dan pusingan lain
+Plan, then generate	Rancang, kemudian jana
+Work out the plan	Sediakan rancangan
+How it was read	Bagaimana ia dibaca
+Generate (one undo step)	Jana (satu langkah buat asal)
+Import roads by hand instead (types per road class, bus lines)…	Import jalan dengan tangan sebagai ganti (jenis mengikut kelas jalan, laluan bas)…
+Download failed:	Muat turun gagal:
+The plan could not be made (see the log)	Rancangan tidak dapat dibuat (lihat log)
+LiDAR	LiDAR
+Load the terrain heights first (Real place): the roads follow the ground as it is when they are built.	Muat dahulu ketinggian rupa bumi (Tempat sebenar): jalan mengikut tanah sebagaimana semasa dibina.
+Objects only	Objek sahaja
+Splines	Spline
+Roads and splines only	Jalan dan spline sahaja
+hidden	tersembunyi
+Show all	Tunjuk semua
+Selection sets	Set pilihan
+Save the selection as a set	Simpan pilihan sebagai set
+Kept until the map is closed: a click selects it again (Shift: adds it). Unlike a group, its things are picked one by one as before	Kekal sehingga peta ditutup: klik memilihnya semula (Shift: menambahnya). Tidak seperti kumpulan, perkaranya dipilih satu demi satu seperti dahulu
+Select something first	Pilih sesuatu dahulu
+Select it again (Shift: add it to the selection)	Pilih semula (Shift: tambah pada pilihan)
+Forget this set	Lupakan set ini
+Saved as	Disimpan sebagai
+Hidden: click to show it	Tersembunyi: klik untuk menunjukkannya
+Partly hidden: click to hide all of it	Sebahagian tersembunyi: klik untuk menyembunyikan semuanya
+Click to hide it in the view (the map files are not changed)	Klik untuk menyembunyikannya dalam paparan (fail peta tidak diubah)
+Hide or show it	Sembunyi atau tunjuk
+Hide or show all of them	Sembunyi atau tunjuk semuanya
+Replace the selection with the chosen asset	Ganti pilihan dengan aset yang dipilih
+Custom shape: draw on the map	Bentuk sendiri: lukis pada peta
+Custom shape from the selected splines	Bentuk sendiri daripada spline yang dipilih
+Generate the map from OpenStreetMap…	Jana peta daripada OpenStreetMap…
+Import GTFS…	Masukkan GTFS…
+Cordon on / off	Kordon hidup / mati
+Suggest types for all roads from LiDAR	Cadangkan jenis untuk semua jalan daripada LiDAR
+Original	Asal
+look:	rupa:
+Looks — click one to put it on	Rupa — klik satu untuk memakainya
+Put on:	Pakai pada:
+all of this kind on the map	semua jenis ini pada peta
+Every object on the map of the same file as the selected ones	Setiap objek pada peta dengan fail yang sama seperti yang dipilih
+Select the objects to put the look on first	Pilih dahulu objek untuk dipakaikan rupa
+This object has no textures to change.	Objek ini tiada tekstur untuk diubah.
+Before	Sebelum
+After	Selepas
+Another picture…	Gambar lain…
+Put a picture of your own in its place (or drop one onto this window): it is made the original's size	Letakkan gambar sendiri di tempatnya (atau jatuhkan satu ke tetingkap ini): ia dijadikan saiz asal
+Own picture off	Gambar sendiri mati
+Hue	Rona
+Saturation	Ketepuan
+Brightness	Kecerahan
+Contrast	Kontras
+Laid over the picture, its light and dark kept: a white sign takes the colour, its black letters stay black	Diletakkan di atas gambar, terang dan gelapnya kekal: papan putih mengambil warna, huruf hitamnya kekal hitam
+left–right	kiri–kanan
+up–down	atas–bawah
+As the original	Seperti asal
+New look:	Rupa baharu:
+The pictures as changed here saved as a look of their own (the original is not touched) and put on the objects chosen above	Gambar yang diubah di sini disimpan sebagai rupa sendiri (asal tidak disentuh) dan dipakaikan pada objek yang dipilih di atas
+Save as new look	Simpan sebagai rupa baharu
+A look of that name is there already	Rupa dengan nama itu sudah ada
+Look saved:	Rupa disimpan:
+Every object wearing this look changes with it	Setiap objek yang memakai rupa ini berubah bersamanya
+Save into	Simpan ke
+Delete look	Padam rupa
+The objects wearing it go back to the original	Objek yang memakainya kembali ke asal
+Delete its files?	Padam failnya?
+The original stays as it is: changes are saved as a look of its own.	Asal kekal sebagaimana adanya: perubahan disimpan sebagai rupa sendiri.
+Custom shapes	Bentuk sendiri
+A surface of your own (a square, a platform, a pavement, an island): click its outline on the map, or pick roads or kerbs first and make it between them. Its vertices, texture, Flip UV and Fit To Mesh are on the right once it is made	Permukaan sendiri (sebuah dataran, platform, laluan pejalan kaki, pulau): klik garis luarnya pada peta, atau pilih jalan atau tepi dahulu dan buat di antaranya. Bucu, tekstur, Flip UV dan Fit To Mesh ada di kanan setelah siap
+Click the hole's vertices inside the shape, one after another round it	Klik bucu lubang di dalam bentuk, satu demi satu mengelilinginya
+Click the shape's vertices on the ground or a road, one after another round it	Klik bucu bentuk di tanah atau jalan, satu demi satu mengelilinginya
+The first vertex clicked again, or Enter, closes the outline. A right click, Esc or Backspace takes the last vertex back	Bucu pertama diklik semula, atau Enter, menutup garis luar. Klik kanan, Esc atau Backspace mengembalikan bucu terakhir
+Vertices:	Bucu:
+Close the outline (Enter)	Tutup garis luar (Enter)
+Last vertex back (Esc)	Bucu terakhir kembali (Esc)
+Stop drawing: no shape is made	Henti melukis: tiada bentuk dibuat
+Then: drag its vertices, Ctrl+click on an edge adds one, Tab when done. Its texture, Flip UV and Fit To Mesh are in the properties on the right	Kemudian: seret bucunya, Ctrl+klik pada tepi menambah satu, Tab apabila siap. Tekstur, Flip UV dan Fit To Mesh ada dalam sifat di kanan
+Flip U	Flip U
+Flip the texture left to right (mirror along U); again to put it back	Terbalikkan tekstur dari kiri ke kanan (cermin sepanjang U); sekali lagi untuk mengembalikannya
+Flip V	Flip V
+Flip the texture top to bottom (mirror along V); again to put it back	Terbalikkan tekstur dari atas ke bawah (cermin sepanjang V); sekali lagi untuk mengembalikannya
+Place the map on the Earth first (Map > Real place)	Letakkan peta di Bumi dahulu (Peta > Tempat sebenar)
