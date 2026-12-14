@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	ऑब्जेक्ट टूल से
 Add a start point and bus stops with Game logic	गेम लॉजिक से शुरुआती बिंदु और बस स्टॉप जोड़ें
 Drive it in openOMSI with Test drive	टेस्ट ड्राइव से इसे openOMSI में चलाएँ
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	जो आप बनाते हैं वह ज़मीन के साथ चलता है: सड़कें, पाथ और ट्रैक उसकी ऊँचाई लेते हैं (बंद: वे शुरुआत से समतल चलते हैं)
-Connect these two paths	इन दो पथों को जोड़ें
-Select one path, then the other with Shift+click	एक पथ चुनें, फिर Shift+क्लिक से दूसरा
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	हर एक के एक खाली पथ के बीच एक नया Spline बिछाया जाता है, ताकि पथ मिल जाएँ। Spline आपस में नहीं जुड़ते। यह J नहीं है
-These two have no path	इन दोनों का कोई पथ नहीं है
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	वर्टेक्स स्नैप: चयनित Spline पर स्रोत वर्टेक्स पर क्लिक करें (रद्द करने के लिए Esc)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	एज स्नैप: चयनित Spline पर स्रोत किनारे पर क्लिक करें (रद्द करने के लिए Esc)
 Parallel splines move with this one:	समानांतर Spline इसके साथ चलते हैं:

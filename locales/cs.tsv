@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	Umístěte budovy a stromy nástrojem Obj
 Add a start point and bus stops with Game logic	Přidejte startovní bod a zastávky nástrojem Logika hry
 Drive it in openOMSI with Test drive	Projeďte ji v openOMSI: Zkušební jízda
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	To, co stavíte, sleduje zem: silnice, cesty a koleje přebírají její výšku (vypnuto: vedou rovně od počátku)
-Connect these two paths	Spojit tyto dvě cesty
-Select one path, then the other with Shift+click	Vyberte jednu cestu a pak druhou se Shift+klikem
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	Mezi volnou cestu každého se položí nový splin, aby se cesty setkaly. Samotné spliny se nespojí. Toto není J
-These two have no path	Tyto dvě nemají cestu
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Uchop vertexu: klikněte na zdrojový vertex na vybraném splinu (Esc pro zrušení)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	Uchopení hrany: klikněte na zdrojovou hranu na vybraném splinu (zrušte pomocí klávesy Esc)
 Parallel splines move with this one:	Rovnoběžné spliny se pohybují s tímto:

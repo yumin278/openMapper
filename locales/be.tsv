@@ -5669,10 +5669,6 @@ Place buildings and trees with Objects	Пастаўце дамы і дрэвы �
 Add a start point and bus stops with Game logic	Дадайце пункт старту і прыпынкі ў «Службовым»
 Drive it in openOMSI with Test drive	Праедзьце яе ў openOMSI: «Тэст-драйв»
 What you build follows the ground: roads, paths and tracks take its height (off: they run level from where they start)	Новае падладжваецца пад рэльеф: дарогі, шляхі і рэйкі бяруць яго вышыню (выкл.: ідуць роўна ад кропкі пачатку)
-Connect these two paths	Злучыць гэтыя два шляхі
-Select one path, then the other with Shift+click	Выберыце адзін шлях, потым другі з Shift+пстрыкам
-A new spline is laid between a free path of each, so those paths meet. The splines themselves are not linked. This is not J	Паміж свабодным шляхам кожнага кладзецца новы сплайн, каб шляхі сышліся. Самі сплайны не звязваюцца. Гэта не J
-These two have no path	У гэтых двух няма шляху
 Vertex snap: click a source vertex on the selected spline (Esc to cancel)	Прывязка да вяршыні: пстрыкніце зыходную вяршыню на выбраным сплайне (Esc для адмены)
 Edge snap: click a source edge on the selected spline (Esc to cancel)	Прывязка краю: пстрыкніце зыходны край на выбраным сплайне (Esc для адмены)
 Parallel splines move with this one:	Паралельныя сплайны рухаюцца разам з гэтым:
