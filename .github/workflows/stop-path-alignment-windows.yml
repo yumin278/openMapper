@@ -1,0 +1,37 @@
+name: Windows x64 stop path alignment
+on:
+  push:
+    branches: [feature/stop-path-alignment]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-stop-path-alignment-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-x64-upstream-0.3.8
+      - name: Stop path alignment tests
+        run: cargo test --release --locked stop_alignment -- --nocapture
+      - name: Stop Alt lateral tests
+        run: cargo test --release --locked stop_alt_lateral -- --nocapture
+      - name: Build portable Windows x64 ZIP
+        shell: pwsh
+        run: ./tools/package-windows.ps1 -Target x86_64-pc-windows-msvc
+      - uses: actions/upload-artifact@v7
+        with:
+          name: openMapper-windows-x64-stop-path-alignment
+          path: target/package/openMapper-*-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14

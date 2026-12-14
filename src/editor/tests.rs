@@ -5671,7 +5671,7 @@ fn a_plant_stroke_is_one_step_and_a_line_sets_its_rows_out() {
         ed.cursor = Some(DVec3::new(2.0, 50.0, 0.0));
         ed.stop_hover_lane = Some(lane.clone());
 
-        let before = DVec2::new(3.2, 50.0);
+        let before = DVec2::new(0.5, 50.0);
         ed.stop_lateral_key(true);
         ed.cursor = Some(DVec3::new(5.0, 73.0, 0.0));
         let session = ed.stop_lateral.as_ref().expect("Alt locks a vehicle lane");
@@ -5679,8 +5679,8 @@ fn a_plant_stroke_is_one_step_and_a_line_sets_its_rows_out() {
         let during = session.anchor.truncate() + roads::right(0.0) * offset;
         println!("RHT path={:?} original={before:?} pointer_start={:?} pointer_now={:?} locked_path_point={:?} offset_before={} offset_during={} preview_during={during:?}",
             lane.pts, session.pointer, ed.cursor.unwrap(), session.anchor, session.initial_offset, offset);
-        assert!((offset - 6.2).abs() < 1e-9, "Alt changed only cross-path displacement");
-        assert!((during.x - 6.2).abs() < 1e-9);
+        assert!((offset - 3.5).abs() < 1e-9, "Alt changed only cross-path displacement");
+        assert!((during.x - 3.5).abs() < 1e-9);
         assert!((during.y - 50.0).abs() < 1e-9, "Alt never moves longitudinally");
 
         ed.stop_lateral_offset = offset;
@@ -5689,13 +5689,13 @@ fn a_plant_stroke_is_one_step_and_a_line_sets_its_rows_out() {
         let next_path_point = ed.stop_lateral.as_ref().unwrap().lane.nearest(DVec2::new(5.0, 90.0)).unwrap().0;
         let after = next_path_point.truncate() + roads::right(0.0) * ed.stop_lateral_offset;
         println!("Alt released: offset={} along_path_point={next_path_point:?} final_preview={after:?}", ed.stop_lateral_offset);
-        assert!((after.x - 6.2).abs() < 1e-9, "lateral offset persists");
+        assert!((after.x - 3.5).abs() < 1e-9, "lateral offset persists");
         assert!((after.y - 90.0).abs() < 1e-9, "normal movement resumes along the selected path");
 
         ed.cancel();
         println!("After cancel: offset={} session={}", ed.stop_lateral_offset, ed.stop_lateral.is_some());
         assert!(ed.stop_lateral.is_none());
-        assert_eq!(ed.stop_lateral_offset, 3.2);
+        assert_eq!(ed.stop_lateral_offset, 0.5);
     }
 
     fn rule(path: i32, kind: &str, value: f64, extra: f64, kill: bool) -> omsi_map::MapRule {
@@ -5806,10 +5806,10 @@ fn a_plant_stroke_is_one_step_and_a_line_sets_its_rows_out() {
             kind: 0, direction: 0, spline: None, object: None, index: 0,
         };
         for (direction, lht, dx, expected) in [
-            (0, false, 2.0, 5.2),
-            (0, true, -2.0, 5.2),
-            (1, false, -2.0, 5.2),
-            (1, true, 2.0, 5.2),
+            (0, false, 2.0, 2.5),
+            (0, true, -2.0, 2.5),
+            (1, false, -2.0, 2.5),
+            (1, true, 2.0, 2.5),
         ] {
             let mut ed = Editor::default();
             ed.tool = Tool::Logic;
