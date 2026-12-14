@@ -5,6 +5,7 @@ on:
     branches:
       - integration
       - fix/junction-turn-leads
+      - port/upstream-172-177-176-178-174-173
   workflow_dispatch:
 
 permissions:

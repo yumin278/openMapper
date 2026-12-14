@@ -22,16 +22,15 @@ impl Editor {
             self.toast(tr("Select a road piece first", "Сначала выберите кусок дороги"));
             return false;
         };
-        let mut sources = vec![(k, id)];
-        for m in self.edit_mates(k, id) {
-            if self.is_selected(Sel::Spline(m.0, m.1)) && !sources.contains(&m) {
-                sources.push(m);
-            }
+        let mut sources = vec![((k, id), forward)];
+        for (mate, same_way) in self.edit_mates_with_orientation(k, id) {
+            // A reversed parallel's start is beside the primary's end, and vice versa.
+            sources.push((mate, if same_way { forward } else { !forward }));
         }
         let primary = (k, id);
         let mut nexts = Vec::new();
-        for (k, id) in &sources {
-            if let Some(n) = linked(doc, *k, *id, forward) {
+        for ((k, id), at_end) in &sources {
+            if let Some(n) = linked(doc, *k, *id, *at_end) {
                 let sel = Sel::Spline(n.0, n.1);
                 if !nexts.contains(&sel) {
                     nexts.push(sel);
@@ -136,5 +135,56 @@ mod tests {
         assert!(v.contains(&Sel::Spline((0, 0), 2)), "{v:?}");
         assert!(v.contains(&Sel::Spline((0, 0), 5)), "{v:?}");
         assert!(!v.contains(&Sel::Spline((0, 0), 1)), "{v:?}");
+    }
+
+    /// A set can contain a carriageway or track whose spline runs backwards.
+    #[test]
+    fn steps_reversed_parallel_splines_in_the_primarys_physical_direction() {
+        let mut ed = Editor::default();
+        let mut doc = crate::selection::tests::flat_map(1);
+        let t = doc.tiles.get_mut(&(0, 0)).unwrap();
+        for (id, prev, next, x, y, heading) in [
+            (1, 0, 2, 100.0, 80.0, 0.0),
+            (2, 1, 3, 100.0, 100.0, 0.0),
+            (3, 2, 0, 100.0, 120.0, 0.0),
+            (4, 0, 5, 105.0, 80.0, 0.0),
+            (5, 4, 6, 105.0, 100.0, 0.0),
+            (6, 5, 0, 105.0, 120.0, 0.0),
+            (7, 0, 8, 110.0, 140.0, 180.0),
+            (8, 7, 9, 110.0, 120.0, 180.0),
+            (9, 8, 0, 110.0, 100.0, 180.0),
+            (10, 0, 11, 115.0, 100.0, 0.0),
+            (11, 10, 0, 115.0, 120.0, 0.0),
+        ] {
+            let mut s = piece(id, prev, next, x);
+            s.pos = [x, y, 0.0];
+            s.heading = heading;
+            t.tile.splines.push(s);
+        }
+        // Show full input geometry and linked IDs in the CI output.
+        println!("Input (id, prev_id, next_id, pos, heading, length): {:#?}",
+            t.tile.splines.iter().map(|s| (s.id, s.prev_id, s.next_id, s.pos, s.heading, s.length)).collect::<Vec<_>>());
+        ed.doc = Some(doc);
+        let sels = |ids: &[i64]| ids.iter().map(|&id| Sel::Spline((0, 0), id)).collect::<Vec<_>>();
+        for (source, forward, expected, old_expected) in [
+            ([2, 5, 8], true, [3, 6, 7], [3, 6, 9]),
+            ([2, 5, 8], false, [1, 4, 9], [1, 4, 7]),
+            ([8, 2, 5], true, [9, 1, 4], [9, 3, 6]),
+            ([8, 2, 5], false, [7, 3, 6], [7, 1, 4]),
+        ] {
+            ed.set_selection(sels(&source));
+            let old = source.iter().filter_map(|&id| linked(ed.doc.as_ref().unwrap(), (0, 0), id, forward))
+                .map(|(k, id)| Sel::Spline(k, id)).collect::<Vec<_>>();
+            assert_eq!(old, sels(&old_expected));
+            assert!(ed.select_linked(forward, false));
+            let actual = ed.selection();
+            println!("source={source:?}, forward={forward}, before fix={old:?}, after fix={actual:?}, camera={:?}", ed.look_request);
+            assert_eq!(actual, sels(&expected));
+        }
+        ed.set_selection(sels(&[2, 5, 8]));
+        assert!(ed.select_linked(true, true));
+        let actual = ed.selection();
+        println!("Shift+next: before={:?}, after={actual:?}", sels(&[2, 5, 8]));
+        assert_eq!(actual, sels(&[3, 2, 5, 8, 6, 7]));
     }
 }

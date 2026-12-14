@@ -91,10 +91,14 @@ fn beside(a: &Tip, b: &Tip, length: f64, opposite: bool, tol: Tol) -> Option<f64
     Some(side)
 }
 
-fn lines_up(a0: &Tip, a1: &Tip, b0: &Tip, b1: &Tip, length: f64, tol: Tol, slack: f64) -> bool {
+// The matching pair of ends also identifies which way the parallel spline runs.
+fn parallel_orientation(a0: &Tip, a1: &Tip, b0: &Tip, b1: &Tip, length: f64, tol: Tol, slack: f64) -> Option<bool> {
     let same = beside(a0, b0, length, false, tol).zip(beside(a1, b1, length, false, tol));
     let back = beside(a0, b1, length, true, tol).zip(beside(a1, b0, length, true, tol));
-    same.or(back).is_some_and(|(s0, s1)| (s0 - s1).abs() <= slack)
+    same.map(|(s0, s1)| (true, s0, s1))
+        .or_else(|| back.map(|(s0, s1)| (false, s0, s1)))
+        .filter(|(_, s0, s1)| (s0 - s1).abs() <= slack)
+        .map(|(same_way, _, _)| same_way)
 }
 
 /// Every spline id of the road `id` belongs to, walking both ways.
@@ -142,6 +146,11 @@ impl Editor {
     /// Both ends side by side (about 0.3 to 45 m), the same way or back, within about 3 m of
     /// height. The next piece of the same road is not one of them.
     pub fn edit_mates(&self, k: TileKey, id: i64) -> Vec<(TileKey, i64)> {
+        self.edit_mates_with_orientation(k, id).into_iter().map(|(mate, _)| mate).collect()
+    }
+
+    /// The same selected parallels, with true for matching orientation and false for reverse.
+    pub(crate) fn edit_mates_with_orientation(&self, k: TileKey, id: i64) -> Vec<((TileKey, i64), bool)> {
         let Some(doc) = self.doc.as_ref() else { return Vec::new() };
         let Some((a0, a1, _, _)) = tips_of(doc, k, id) else { return Vec::new() };
         let length = doc.spline(k, id).map(|s| s.length).unwrap_or(0.0);
@@ -153,8 +162,8 @@ impl Editor {
                 continue;
             }
             let Some((b0, b1, _, _)) = tips_of(doc, bk, bid) else { continue };
-            if lines_up(&a0, &a1, &b0, &b1, length, TIGHT, AUTO_SLACK) {
-                mates.push((bk, bid));
+            if let Some(same_way) = parallel_orientation(&a0, &a1, &b0, &b1, length, TIGHT, AUTO_SLACK) {
+                mates.push(((bk, bid), same_way));
             }
         }
         mates
