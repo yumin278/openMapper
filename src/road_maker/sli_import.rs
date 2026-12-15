@@ -335,7 +335,7 @@ fn infer_section(
                     if (width*0.9-p.width).abs() > 0.001 {
                         log::info!("road maker: vehicle path x={:.3} source width {:.3}, output {:.3}", p.start[0], p.width, width*0.9);
                     }
-                    strips.push(Strip::Lane { dir: if p.direction == 0 { Direction::Fwd } else { Direction::Back }, width, bus_only: false, path_offset: offset, track: None });
+                    strips.push(Strip::Lane { dir: if p.direction == 0 { Direction::Fwd } else { Direction::Back }, width, bus_only: false, path_offset: offset, track: None, trolley_wire: false });
                     edge = next;
                 }
                 if hi > edge { strips.push(shoulder(hi-edge)); }

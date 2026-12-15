@@ -22,7 +22,7 @@ fn reference_layouts_are_named_by_their_structure() {
 }
 
 fn lane(dir: Direction, width: f32) -> Strip {
-    Strip::Lane { dir, width, bus_only: false, path_offset: 0.0, track: None }
+    Strip::Lane { dir, width, bus_only: false, path_offset: 0.0, track: None, trolley_wire: false }
 }
 
 fn road(strips: Vec<Strip>) -> RoadSpec {

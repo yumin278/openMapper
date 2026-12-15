@@ -39,6 +39,10 @@ pub enum Strip {
         /// A tram track laid in the lane.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         track: Option<Track>,
+        /// openOMSI's trolleybus overhead wire runs over this lane (data only: the Trolleybus wire
+        /// tool reads it; it changes nothing in the .sli).
+        #[serde(default, skip_serializing_if = "super::is_false")]
+        trolley_wire: bool,
     },
     Median {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -360,7 +364,7 @@ mod tests {
             dir,
             width,
             bus_only: false,
-            path_offset: 0.0, track: None,
+            path_offset: 0.0, track: None, trolley_wire: false,
         }
     }
 
@@ -409,7 +413,7 @@ mod tests {
         let foot = Strip::Footway { uv: None, width: 2.0, tex: PathBuf::new(), path: true, height: Some(-0.1), path_offset: 0.5 };
         let median = Strip::Median { outer_height: None, uv: None, width: 2.0, raised: true, tex: PathBuf::new(), height: None, track: None };
         assert!(warnings(&[foot.clone(), median, lane(Direction::Fwd, 3.0), foot, Strip::BusBay { width: 3.0 }, lane(Direction::Back, 3.0)], 0.15).is_empty());
-        for strips in [vec![], vec![lane(Direction::Fwd, f32::NAN)], vec![lane(Direction::Fwd, -1.0)], vec![Strip::Lane { dir: Direction::Fwd, width: 3.0, bus_only: false, path_offset: 2.0, track: None }], vec![lane(Direction::Fwd, 3.0), Strip::Footway { uv: None, width: 2.0, tex: PathBuf::new(), path: true, height: None, path_offset: 1.1 }]] {
+        for strips in [vec![], vec![lane(Direction::Fwd, f32::NAN)], vec![lane(Direction::Fwd, -1.0)], vec![Strip::Lane { dir: Direction::Fwd, width: 3.0, bus_only: false, path_offset: 2.0, track: None, trolley_wire: false }], vec![lane(Direction::Fwd, 3.0), Strip::Footway { uv: None, width: 2.0, tex: PathBuf::new(), path: true, height: None, path_offset: 1.1 }]] {
             let spec = super::super::RoadSpec { strips, left_hand: Some(false), ..Default::default() };
             assert!(!spec.warnings().is_empty());
             assert_eq!(spec.sli(false).is_empty(), spec.strips.is_empty());

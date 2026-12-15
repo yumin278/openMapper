@@ -4,6 +4,7 @@ mod strip_panel;
 mod strip_preview;
 mod texture_choices;
 use texture_choices::TextureChoices;
+mod default_footway;
 #[cfg(test)]
 mod scroll_tests;
 #[cfg(test)]
@@ -206,6 +207,7 @@ impl RoadBlocks {
     }
 
     fn maker_ui(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &mut Option<Vec<PathBuf>>, search: &mut [String; 4], roots: &Roots, tex: &mut TexCache, canvas: &mut bool, left_hand: bool, edit: Option<&MakerTarget>, map_dir: Option<&Path>) {
+        default_footway::apply(s, roots, edit.is_none());
         ui.label(RichText::new(tr("Road maker", "Конструктор дороги")).strong().color(Color32::WHITE));
         let map_left_hand = left_hand;
         let left_hand = s.left_hand.unwrap_or(map_left_hand);

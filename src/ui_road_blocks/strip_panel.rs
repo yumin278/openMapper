@@ -62,6 +62,7 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &TextureChoic
                             dir,
                             width,
                             bus_only,
+                            trolley_wire,
                             path_offset,
                             ..
                         } => {
@@ -77,6 +78,7 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &TextureChoic
                                 crate::i18n::tr("Backward ↓", "Против хода ↓"),
                             );
                             ui.checkbox(bus_only, crate::i18n::tr("bus only", "только автобусы"));
+                            ui.checkbox(trolley_wire, crate::i18n::tr("trolleybus wire", "троллейбусный провод"));
                             offset_field(ui, path_offset);
                         }
                         Strip::Median { width, raised, height, outer_height, .. } => {
@@ -148,7 +150,7 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &TextureChoic
                 dir: Direction::Fwd,
                 width: 3.5,
                 bus_only: false,
-                path_offset: 0.0, track: None,
+                path_offset: 0.0, track: None, trolley_wire: false,
             });
         }
         if ui
