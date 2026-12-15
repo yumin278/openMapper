@@ -553,6 +553,16 @@ impl Editor {
                             }
                             if section.is_some() && spec.has_track() { embedded_streets.insert(si); }
                             if made_types.insert(r.clone()) {
+                                if section.is_some() {
+                                    // Once per type, with final indices (including bridge barriers) and path X.
+                                    log::info!("CS1 {}: trolley_wire (strip index, x) = {:?}", spec.name,
+                                        spec.strips.iter().zip(spec.strip_positions()).enumerate()
+                                            .filter_map(|(i, (strip, (lo, hi)))| match strip {
+                                                crate::road_maker::Strip::Lane { trolley_wire: true, .. } =>
+                                                    Some((i, spec.strip_path_x(strip, lo, hi))),
+                                                _ => None,
+                                            }).collect::<Vec<_>>());
+                                }
                                 let t1 = Instant::now();
                                 while assets.spline(&r).is_none() && !assets.spline_failed(&r) && t1.elapsed().as_secs() < 10 {
                                     assets.poll();
