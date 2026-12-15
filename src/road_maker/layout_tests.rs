@@ -5,7 +5,7 @@ fn lane(dir: Direction, width: f32, bus_only: bool) -> Strip {
         dir,
         width,
         bus_only,
-        path_offset: 0.0, track: None,
+        path_offset: 0.0, track: None, trolley_wire: false,
     }
 }
 fn spec() -> RoadSpec {
