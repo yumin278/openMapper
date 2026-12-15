@@ -53,6 +53,7 @@ pub fn lay(ed: &mut Editor, assets: &mut Assets, roots: &crate::install::Roots, 
                     paved: Vec::new(),
                     heights: r.heights.clone(),
                     cs1_height: opt.cs1_height,
+                    cs1_markings: opt.cs1_markings,
                     lights: Default::default(),
                     crossings: plan.junctions.crossings.clone(),
                 };

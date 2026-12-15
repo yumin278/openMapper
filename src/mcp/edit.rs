@@ -847,6 +847,7 @@ impl Server {
         };
         let types = crate::editor::StreetTypes {
             cs1_height: Default::default(),
+            cs1_markings: Default::default(),
             road: [(pick("main", 0)?, pick("main", 1)?), (pick("street", 0)?, pick("street", 1)?), (pick("service", 0)?, pick("service", 1)?)],
             path: pick("path", 0)?,
             choices,

@@ -25,6 +25,8 @@ use crate::lidar::surface::Surface;
 pub struct Options {
     pub roads: bool,
     pub cs1_height: crate::editor::Cs1Height,
+    /// Markings painted onto generated CS1 road types.
+    pub cs1_markings: crate::street_model::Cs1Markings,
     /// Manual override for a zero-default-density UVG if the name is not recognized.
     pub bicycle_group: Option<String>,
     /// Footways and paths (not sidewalks: those are part of the roads).
@@ -65,6 +67,7 @@ impl Default for Options {
         Options {
             roads: true,
             cs1_height: Default::default(),
+            cs1_markings: Default::default(),
             bicycle_group: None,
             paths: true,
             buildings: true,
@@ -352,3 +355,13 @@ impl Report {
 pub use lay::lay;
 
 mod lay;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn options_default_to_standard_cs1_markings() {
+        assert_eq!(Options::default().cs1_markings, crate::street_model::Cs1Markings::Standard);
+    }
+}

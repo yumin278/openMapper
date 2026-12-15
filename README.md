@@ -124,6 +124,11 @@ questions go to [Issues](https://github.com/turbo-devv/openMapper/issues).
 [GNU AGPL v3 only](LICENSE) (`AGPL-3.0-only`), matching openOMSI.
 Copyright (c) 2026 openOMSI contributors. Files carrying their own license notices retain those licenses.
 
+The CS1 Vanilla marking style in `src/street_model/cs1/vanilla.rs` is ported from
+[Blank Road Builder](https://github.com/asventura96/CSBlankRoadBuilder) at commit
+`bdf0bc34d83e05859792c7f0ff247abaa68c6279` (Copyright (c) 2022 Nick Morrison), under the
+MIT License; the full notice is at the top of that file.
+
 The logo and the interface are set in [Inter](https://rsms.me/inter/) (SIL Open Font License, in
 `assets/fonts`); the icons are Google's [Material Symbols](https://fonts.google.com/icons)
 (Apache 2.0).

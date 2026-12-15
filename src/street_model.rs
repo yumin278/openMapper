@@ -13,6 +13,18 @@ use crate::roads::{self, Seg};
 
 pub(crate) mod cs1;
 
+/// Markings painted on roads generated from explicit CS1 cross-sections.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Cs1Markings {
+    /// No painted lines (plain roadway texture).
+    None,
+    /// The road maker's standard markings (default).
+    #[default]
+    Standard,
+    /// Blank Road Builder's Vanilla style, derived from neighbouring lanes.
+    Cs1Vanilla,
+}
+
 /// The cell of the grids the network is searched in (m).
 const GRID: f64 = 40.0;
 
