@@ -40,6 +40,7 @@ impl Lane {
     }
     fn bicycle(&self) -> bool { self.road() && self.has("Bicycle") && !self.car() && !self.tram() }
     fn car(&self) -> bool { self.road() && self.has("Car") }
+    fn trolleybus(&self) -> bool { self.road() && self.has("Trolleybus") }
     fn tram(&self) -> bool { self.road() && self.has("Tram") }
     fn direction(&self) -> Option<Direction> {
         match self.dir { 'F' => Some(Direction::Fwd), 'B' => Some(Direction::Back), _ => None }
@@ -207,7 +208,7 @@ impl Section {
         #[derive(Clone, Copy, PartialEq)]
         enum Shoulder { Left, Right }
         #[derive(Clone)]
-        struct Band { lane: Lane, lo: f32, hi: f32, track_dir: Option<char>, tram_only: bool, raised: bool, outer_walk: bool, shoulder: Option<Shoulder> }
+        struct Band { lane: Lane, lo: f32, hi: f32, track_dir: Option<char>, tram_only: bool, trolley_wire: bool, raised: bool, outer_walk: bool, shoulder: Option<Shoulder> }
         let mut bands: Vec<Band> = Vec::new();
         let has_trolleybus = self.has_trolleybus();
         let first_road = self.lanes.iter().position(|l| !l.walk() && self.surface(l)).unwrap_or(0);
@@ -225,9 +226,13 @@ impl Section {
                 continue;
             }
             // Coincident motor and tram entries share one physical strip.
-            if l.tram() && !l.car() && self.lanes.iter().any(|c| c.car() && (c.x-l.x).abs()<0.001) { continue; }
-            let track = if l.car() {
-                self.lanes.iter().find(|t| t.tram() && (t.x-l.x).abs()<0.001)
+            let motor = |c: &Lane| c.car() || (c.trolleybus() && !c.tram());
+            if l.tram() && !l.car() && self.lanes.iter().any(|c| motor(c) && (c.x-l.x).abs()<0.001) { continue; }
+            let mut trolley_wire = l.trolleybus();
+            let track = if motor(l) {
+                let mut trams = self.lanes.iter().filter(|t| t.tram() && (t.x-l.x).abs()<0.001);
+                trolley_wire |= trams.clone().any(Lane::trolleybus);
+                trams.next()
             } else if l.tram() { Some(l) } else { None };
             let outer_walk = l.walk() && (i < first_road || i > last_road);
             let (lo,hi) = (l.x-l.width/2.0,l.x+l.width/2.0);
@@ -248,7 +253,7 @@ impl Section {
                     continue;
                 }
             }
-            bands.push(Band { lane:l.clone(),lo,hi,track_dir:track.map(|t|t.dir),tram_only:l.tram()&&!l.car(),raised,outer_walk,shoulder });
+            bands.push(Band { lane:l.clone(),lo,hi,track_dir:track.map(|t|t.dir),tram_only:l.tram()&&!l.car()&&!trolley_wire,trolley_wire,raised,outer_walk,shoulder });
         }
         // Wide gaps between driving entries become flat filler strips so both entries
         // keep their nominal width and path x. Narrow gaps still meet halfway below.
@@ -262,7 +267,7 @@ impl Section {
                     log::info!("CS1 {}: flat filler gap {:.3}m at x={}..{} (centre {})", self.kind, gap, prev_hi, band.lo, mid);
                     with_fillers.push(Band {
                         lane: Lane { kind: "None".into(), vehicles: vec!["None".into()], dir: '0', x: mid, width: gap },
-                        lo: prev_hi, hi: band.lo, track_dir: None, tram_only: false, raised: false, outer_walk: false, shoulder: None,
+                        lo: prev_hi, hi: band.lo, track_dir: None, tram_only: false, trolley_wire: false, raised: false, outer_walk: false, shoulder: None,
                     });
                 }
             }
@@ -314,10 +319,11 @@ impl Section {
             }
             let strip=if b.outer_walk {
                 Strip::Footway {width,tex:paving.to_path_buf(),path:true,path_offset,height:None,uv:None}
-            } else if l.car() || b.tram_only || (bicycles && l.bicycle()) {
+            } else if l.car() || b.trolley_wire || b.tram_only || (bicycles && l.bicycle()) {
                 if l.bicycle() { spec.bicycle_strips.push(spec.strips.len()); }
                 let track=b.track_dir.map(|d|Track {rail_tex:textures.rail.clone(),tram_only:b.tram_only,direction:match d {'F'=>Some(Direction::Fwd),'B'=>Some(Direction::Back),_=>None}});
-                Strip::Lane {width,dir:l.direction().unwrap_or(Direction::Fwd),bus_only:l.kind=="TransportVehicle"&&l.car(),path_offset,track,trolley_wire: false}
+                let bus_only = if l.car() { l.kind == "TransportVehicle" } else { b.trolley_wire };
+                Strip::Lane {width,dir:l.direction().unwrap_or(Direction::Fwd),bus_only,path_offset,track,trolley_wire:b.trolley_wire}
             } else {
                 // Parking and unsupported lanes are flat asphalt, not fake through/bus lanes.
                 Strip::Median {width,raised:b.raised,tex:if b.raised {paving.to_path_buf()}else{PathBuf::new()},height:None,uv:None,outer_height:None,track:None}
@@ -650,6 +656,107 @@ mod surface_regressions {
             let p: Vec<_> = p.lines().take(5).collect();
             (p[0] == "0").then(|| (p[3].parse().unwrap(), p[4].parse().unwrap()))
         }).collect()
+    }
+    fn wire_lanes(s: &RoadSpec) -> Vec<(f32, bool)> {
+        let positions = s.strip_positions();
+        s.strips.iter().zip(positions).filter_map(|(strip, (lo, hi))| match strip {
+            Strip::Lane { trolley_wire, .. } => Some((s.strip_path_x(strip, lo, hi), *trolley_wire)),
+            _ => None,
+        }).collect()
+    }
+    fn assert_wire_lanes(s: &RoadSpec, expected: &[(f32, bool)]) {
+        let actual = wire_lanes(s);
+        assert_eq!(actual.len(), expected.len(), "{actual:?}");
+        for (&(x, wire), &(want_x, want_wire)) in actual.iter().zip(expected) {
+            assert!((x - want_x).abs() < 0.001, "lane at {x}, expected {want_x}");
+            assert_eq!(wire, want_wire, "trolley_wire at {x}");
+        }
+    }
+    fn assert_ai_paths(s: &RoadSpec, expected: &[(f32, i32)]) {
+        let sli = s.sli(true);
+        let actual: Vec<(f32, i32)> = sli.split("[path]\n").skip(1).filter_map(|p| {
+            let mut fields = p.lines();
+            (fields.next() == Some("0")).then(|| (
+                fields.next().unwrap().parse().unwrap(), fields.nth(2).unwrap().parse().unwrap()
+            ))
+        }).collect();
+        assert_eq!(actual.len(), expected.len(), "{actual:?}");
+        for (&(x, direction), &(want_x, want_direction)) in actual.iter().zip(expected) {
+            assert!((x - want_x).abs() < 0.001, "path at {x}, expected {want_x} in {actual:?}");
+            assert_eq!(direction, want_direction, "direction at {x} in {actual:?}");
+        }
+    }
+    #[test]
+    fn cs1_trolleybus_lanes_set_wire_and_emit_ai_paths() {
+        let s = spec("Medium Road Trolleybus", TROLLEY, false);
+        assert_wire_lanes(&s, &[(-7.5, true), (-4.5, false), (4.5, false), (7.5, true)]);
+        assert_ai_paths(&s, &[(-7.5, 0), (-4.5, 0), (4.5, 1), (7.5, 1)]);
+    }
+    #[test]
+    fn cs1_bridge_trolleybus_lanes_set_wire_and_emit_ai_paths() {
+        let s = spec_in("Medium Road Bridge Trolleybus", BRIDGE_TROLLEY, false, "bridge");
+        assert_wire_lanes(&s, &[(-6.5, true), (-3.5, false), (3.5, false), (6.5, true)]);
+        assert_ai_paths(&s, &[(-6.5, 1), (-3.5, 1), (3.5, 0), (6.5, 0)]);
+    }
+    #[test]
+    fn cs1_trolleybus_only_lanes_become_bus_lanes_with_ai_paths() {
+        let raw = "Pedestrian/None/2/-6/2;Vehicle/Trolleybus/B/-2/4;Vehicle/Trolleybus/F/2/4;Pedestrian/None/2/6/2";
+        let s = spec("Trolleybus Only", raw, false);
+        let lanes: Vec<_> = s.strips.iter().filter_map(|strip| match strip {
+            Strip::Lane { bus_only, trolley_wire, .. } => Some((*bus_only, *trolley_wire)),
+            _ => None,
+        }).collect();
+        assert_eq!(lanes, vec![(true, true), (true, true)]);
+        assert_wire_lanes(&s, &[(-2.0, true), (2.0, true)]);
+        assert_ai_paths(&s, &[(-2.0, 1), (2.0, 0)]);
+    }
+    #[test]
+    fn cs1_profiles_without_trolleybus_keep_lanes_and_ai_paths() {
+        let bike = spec("Basic Road Bicycle", BICYCLE, true);
+        assert_eq!(kinds(&bike), vec!["walk", "F", "F", "B", "B", "walk"]);
+        assert_wire_lanes(&bike, &[(-4.0, false), (-1.5, false), (1.5, false), (4.0, false)]);
+        assert_ai_paths(&bike, &[(-4.0, 0), (-1.5, 0), (1.5, 1), (4.0, 1)]);
+        let no_bike = spec("Basic Road Bicycle", BICYCLE, false);
+        assert_eq!(kinds(&no_bike), vec!["walk", "flat", "F", "B", "flat", "walk"]);
+        assert_wire_lanes(&no_bike, &[(-1.5, false), (1.5, false)]);
+        assert_ai_paths(&no_bike, &[(-1.5, 0), (1.5, 1)]);
+        let monorail = spec("Medium Road Monorail", MONORAIL, false);
+        assert_eq!(kinds(&monorail), vec!["walk", "flat", "F", "F", "raised", "B", "B", "flat", "walk"]);
+        assert_wire_lanes(&monorail, &[(-7.5, false), (-4.5, false), (4.5, false), (7.5, false)]);
+        assert_ai_paths(&monorail, &[(-7.5, 0), (-4.5, 0), (4.5, 1), (7.5, 1)]);
+        for s in [&bike, &no_bike, &monorail] {
+            assert!(s.strips.iter().all(|strip| !matches!(strip, Strip::Lane { trolley_wire: true, .. })));
+        }
+    }
+    #[test]
+    fn cs1_trolleybus_wire_flags_do_not_change_emitted_sli() {
+        let s = spec("Medium Road Trolleybus", TROLLEY, false);
+        assert!(s.strips.iter().any(|strip| matches!(strip, Strip::Lane { trolley_wire: true, .. })));
+        let mut cleared = s.clone();
+        for strip in &mut cleared.strips {
+            if let Strip::Lane { trolley_wire, .. } = strip {
+                *trolley_wire = false;
+            }
+        }
+        assert!(cleared.strips.iter().all(|strip| !matches!(strip, Strip::Lane { trolley_wire: true, .. })));
+        assert_eq!(s.sli(true), cleared.sli(true));
+    }
+    #[test]
+    fn cs1_shared_tram_and_motor_lane_sets_trolley_wire_from_either_source() {
+        for raw in [
+            "Vehicle/Car, Trolleybus/F/-1.5/3;Vehicle/Tram/F/-1.5/3;Vehicle/Car/B/1.5/3",
+            "Vehicle/Car/F/-1.5/3;Vehicle/Tram, Trolleybus/F/-1.5/3;Vehicle/Car/B/1.5/3",
+            "Vehicle/Trolleybus/F/-1.5/3;Vehicle/Tram/F/-1.5/3;Vehicle/Car/B/1.5/3",
+        ] {
+            let s = spec("Coincident", raw, false);
+            assert_wire_lanes(&s, &[(-1.5, true), (1.5, false)]);
+            assert_ai_paths(&s, &[(-1.5, 0), (1.5, 1)]);
+            let lanes: Vec<_> = s.strips.iter().filter_map(|strip| match strip {
+                Strip::Lane { trolley_wire, track, .. } => Some((*trolley_wire, track.is_some())),
+                _ => None,
+            }).collect();
+            assert_eq!(lanes, vec![(true, true), (false, false)], "{raw}");
+        }
     }
     #[test]
     fn cs1_trolley_poles_never_become_surface_strips() {
