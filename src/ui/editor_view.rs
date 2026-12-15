@@ -92,6 +92,7 @@ pub fn editor(root: &mut egui::Ui, st: &mut UiState, u: EditorUi, actions: &mut 
     about(&ctx, st);
     st.check.window(&ctx, ed, lib, actions);
     st.find.window(&ctx, ed, lib, actions);
+    super::junction_level::window(&ctx, &mut st.junction_level_report, ed, actions);
     st.groups.window(&ctx, ed, lib, actions);
     history_window(&ctx, st, ed, actions);
     st.merge.window(&ctx, ed, lib);

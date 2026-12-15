@@ -1385,6 +1385,7 @@ pub fn junction_section(ui: &mut egui::Ui, ed: &mut Editor, k: TileKey, id: i64,
     let mut new = opts.clone();
     let mut apply = false;
     egui::Frame::new().inner_margin(Margin::same(8)).show(ui, |ui| {
+        crate::ui::junction_level::button(ui, ed, actions);
         if check(ui, &mut new.lights, tr("Traffic lights", "Светофоры")).changed() {
             apply = true;
         }

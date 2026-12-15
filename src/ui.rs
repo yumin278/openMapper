@@ -121,6 +121,8 @@ pub enum Action {
     CrossingFromSplinesCancel,
     /// Save the selected automatic junction as a standalone OMSI object.
     PersistJunction(crate::doc::TileKey, i64),
+    /// Level selected automatic junctions, or all when None.
+    LevelJunctionArms(Option<Vec<i64>>),
     /// Put the crossing being edited in the middle of the map's view, close enough that its
     /// paths fill it.
     CrossingFrame,
@@ -341,6 +343,7 @@ pub struct UiState {
     pub vcs: crate::ui_vcs::VcsWindow,
     /// The window of the edits made (undo and redo by a click).
     pub history_open: bool,
+    pub junction_level_report: Option<crate::editor::LevelReport>,
     /// The preferences' starred and recently used assets, for the catalogue.
     pub favourites: Vec<String>,
     pub recent_assets: Vec<String>,
@@ -431,6 +434,7 @@ impl Default for UiState {
             versions_open: false,
             vcs: Default::default(),
             history_open: false,
+            junction_level_report: None,
             favourites: Vec::new(),
             rule_presets: Vec::new(),
             quick: Default::default(),
@@ -731,6 +735,7 @@ fn theme_choice(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
 // (the interface's parts)
 mod dialogs;
 mod editor_view;
+pub(crate) mod junction_level;
 mod left_panel;
 pub(crate) use left_panel::{close_road_catalogue, escape_road_catalogue, show_road_catalogue, sync_road_catalogue};
 mod quick_bar;
