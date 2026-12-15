@@ -357,11 +357,16 @@ fn generate(case: &'static str, arms: &[(f64, bool, &str, &str, &str)]) {
     ed.doc = Some(doc);
     ed.content_dir = Some(root.clone());
     let mut assets = Assets::new(root.join("omsi"), root.clone());
-    let types = StreetTypes {
+    let mut types = StreetTypes {
         make: Some((tex, paving)),
         heights: plan.heights,
         ..Default::default()
     };
+    // The mixed legacy snapshot includes material names and UVs from unpainted
+    // SLIs. Reproduce that input when checking the byte-for-byte fallback.
+    if case == "mixed" {
+        types.cs1_markings = crate::street_model::Cs1Markings::None;
+    }
     CASE.set(case);
     let r = ed.build_streets(&mut assets, &plan.net, &types);
     CASE.set("");
