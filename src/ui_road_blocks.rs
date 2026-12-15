@@ -2,6 +2,8 @@
 use std::path::{Path, PathBuf};
 mod strip_panel;
 mod strip_preview;
+mod texture_choices;
+use texture_choices::TextureChoices;
 mod default_footway;
 #[cfg(test)]
 mod scroll_tests;
@@ -215,8 +217,9 @@ impl RoadBlocks {
 
         if let Some(error) = &s.mode_error { ui.colored_label(Color32::YELLOW, error); }
         let list = textures.get_or_insert_with(|| crate::assets::spline_textures(roots));
-        strip_panel::panel(ui, s, list.as_slice());
-        strip_panel::structures_panel(ui, s, list.as_slice());
+        let choices = TextureChoices::new(roots, list.as_slice());
+        strip_panel::panel(ui, s, &choices);
+        strip_panel::structures_panel(ui, s, &choices);
         if let Err(error) = s.validate() { ui.colored_label(Color32::RED, error); }
         for warning in s.warnings() {
             ui.colored_label(Color32::YELLOW, warning);
@@ -232,7 +235,7 @@ impl RoadBlocks {
             egui::ComboBox::from_id_salt("road tex").width(260.0).selected_text(file_name(cur)).show_ui(ui, |ui| {
                 ui.add(egui::TextEdit::singleline(&mut search[0]).hint_text(tr("Search", "Поиск")));
                 let q = search[0].to_lowercase();
-                for p in list.iter().filter(|p| q.is_empty() || file_name(p).to_lowercase().contains(&q)).take(300) {
+                for p in choices.entries().iter().filter(|p| q.is_empty() || file_name(p).to_lowercase().contains(&q)).take(300) {
                     if ui.selectable_label(p == cur, file_name(p)).clicked() { *cur = p.clone(); }
                 }
             });
