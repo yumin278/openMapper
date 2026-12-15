@@ -17,6 +17,7 @@ fn road_maker_full_section_seeburger_blocks() {
     let spec = fixture_spec();
     println!("Full section: {:#?}", spec.strips);
     assert_eq!(spec.strips.len(), 6);
+    assert!(spec.strips.iter().all(|s| !matches!(s, Strip::Lane { trolley_wire: true, .. })));
     for (i, (strip, width)) in spec.strips.iter().zip([5.0, 1.858, 3.642, 3.642, 1.858, 5.0]).enumerate() {
         close(strip.width(), width);
         match (i, strip) {

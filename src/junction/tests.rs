@@ -1106,7 +1106,7 @@ fn generated_junction_bus_rules_come_from_road_blocks_not_map_rules() {
     use crate::road_maker::{RoadSpec, Strip, Direction};
     let (mut doc,mut assets,content,arms) = signal_positions_fixture("junction-road-blocks-only");
     doc.content_root = Some(content.clone());
-    let lane = |dir,bus_only| Strip::Lane { dir,width:3.5,bus_only,path_offset:0.0, track: None };
+    let lane = |dir,bus_only| Strip::Lane { dir,width:3.5,bus_only,path_offset:0.0, track: None, trolley_wire: false };
     let spec = RoadSpec { name:"road".into(),advanced:true,left_hand:Some(false),strips:vec![
         lane(Direction::Back,true),lane(Direction::Back,false),lane(Direction::Fwd,false),lane(Direction::Fwd,true),
     ],..Default::default() }.normalised(false);
@@ -1155,7 +1155,7 @@ fn junction_road_blocks_rail_and_bicycle_outputs_read_back() {
     std::fs::create_dir_all(dir.join("texture")).unwrap();
     let rail=dir.join("texture").join("test_rail.png");
     image::RgbaImage::from_pixel(8,8,image::Rgba([200,200,200,255])).save(&rail).unwrap();
-    let lane=|dir,width,track|Strip::Lane{dir,width,bus_only:false,path_offset:0.0,track};
+    let lane=|dir,width,track|Strip::Lane{dir,width,bus_only:false,path_offset:0.0,track,trolley_wire: false};
     let track=|dir|Some(Track{rail_tex:rail.clone(),tram_only:true,direction:Some(dir)});
     let spec=RoadSpec{name:"road".into(),advanced:true,left_hand:Some(false),bicycle_strips:vec![0,5],strips:vec![
         lane(Direction::Back,2.0,None),lane(Direction::Back,3.0,None),lane(Direction::Back,3.0,track(Direction::Back)),
@@ -1271,7 +1271,7 @@ fn cs1_large_wide_tram_bikes_bus_no_zebra_steel_is_not_paint() {
     for i in 0..8 {
         let bus_only=matches!(i,1|6);
         let dir=if i<4 {Direction::Back} else {Direction::Fwd};
-        spec.strips.push(Strip::Lane{dir,width:if matches!(i,0|7){2.0}else{3.0},bus_only,path_offset:0.,
+        spec.strips.push(Strip::Lane{dir,width:if matches!(i,0|7){2.0}else{3.0},bus_only,path_offset:0.,trolley_wire: false,
             track:bus_only.then(||Track{rail_tex:bright.clone(),tram_only:false,direction:Some(dir)})});
     }
     let mut def=omsi_scenery::Spline::parse(&omsi_cfg::CfgFile::from_str("wide.sli",&spec.sli(false)));
