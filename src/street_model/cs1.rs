@@ -1,5 +1,5 @@
 //! CS1 explicit cross-sections, in the source way's physical left-to-right order.
-use super::RawWay;
+use super::{Cs1Markings, RawWay};
 use crate::road_maker::{Direction, RoadSpec, Strip, Track};
 use std::path::{Path, PathBuf};
 
@@ -153,7 +153,7 @@ impl Section {
 
     pub(crate) fn bicycle_count(&self) -> usize { self.lanes.iter().filter(|l| l.bicycle()).count() }
 
-    fn name(&self, bicycles: bool) -> String {
+    fn name(&self, bicycles: bool, markings: Cs1Markings) -> String {
         // Stable FNV-1a over the canonical, axis-oriented lane list (not Rust's randomized hash).
         let mut hash = 0xcbf29ce484222325u64;
         let canonical = self.lanes.iter().map(|l| format!("{}/{}/{}/{:08x}/{:08x};",l.kind,l.vehicles.join(","),l.dir,l.x.to_bits(),l.width.to_bits())).collect::<String>();
@@ -162,20 +162,34 @@ impl Section {
         if self.lanes.iter().any(Lane::skipped_surface) || self.bicycle_count() > 0 {
             for b in if bicycles && self.bicycle_count() > 0 { b"surface-v2-bike" } else { b"surface-v2-none" } { hash = (hash ^ *b as u64).wrapping_mul(0x100000001b3); }
         }
+        // Never reuse a pre-shoulder / pre-painted-median cross-section.
+        let mode: &[u8] = match markings {
+            Cs1Markings::None => b"",
+            Cs1Markings::Standard => b"markings-standard",
+            Cs1Markings::Cs1Vanilla => b"markings-cs1-vanilla",
+        };
+        for &b in b"surface-v3".iter().chain(mode) {
+            hash = (hash ^ b as u64).wrapping_mul(0x100000001b3);
+        }
         let kind = crate::omsi_name::ascii_stem_with_replacements(&self.kind).0;
         format!("cs1_{}_{hash:016x}", if kind.is_empty() { "road" } else { &kind })
     }
 
     pub(crate) fn road_spec(&self, asphalt: &Path, paving: &Path, textures: &TrackTextures, left_hand: bool) -> RoadSpec {
-        self.road_spec_with_bicycles(asphalt, paving, textures, left_hand, false)
+        self.road_spec_with_bicycles(asphalt, paving, textures, left_hand, false, Cs1Markings::default())
     }
 
-    pub(crate) fn road_spec_with_bicycles(&self, asphalt: &Path, paving: &Path, textures: &TrackTextures, left_hand: bool, bicycles: bool) -> RoadSpec {
+    pub(crate) fn road_spec_with_bicycles(&self, asphalt: &Path, paving: &Path, textures: &TrackTextures, left_hand: bool, bicycles: bool, markings: Cs1Markings) -> RoadSpec {
+        #[derive(Clone, Copy, PartialEq)]
+        enum Shoulder { Left, Right }
         #[derive(Clone)]
-        struct Band { lane: Lane, lo: f32, hi: f32, track_dir: Option<char>, tram_only: bool, raised: bool, outer_walk: bool }
+        struct Band { lane: Lane, lo: f32, hi: f32, track_dir: Option<char>, tram_only: bool, raised: bool, outer_walk: bool, shoulder: Option<Shoulder> }
         let mut bands: Vec<Band> = Vec::new();
         let first_road = self.lanes.iter().position(|l| !l.walk() && !l.skipped_surface()).unwrap_or(0);
         let last_road = self.lanes.iter().rposition(|l| !l.walk() && !l.skipped_surface()).unwrap_or(first_road);
+        let driving = |l: &Lane| !l.skipped_surface() && (l.road() || matches!(l.kind.as_str(), "Parking" | "Bicycle"));
+        let first_drive = self.lanes.iter().position(driving).unwrap_or(first_road);
+        let last_drive = self.lanes.iter().rposition(driving).unwrap_or(last_road);
         for (i,l) in self.lanes.iter().enumerate() {
             if l.skipped_surface() {
                 log::info!("CS1 {}: omitted non-surface entry {}/{} at x={}", self.kind, l.kind, l.vehicles.join(", "), l.x);
@@ -187,10 +201,19 @@ impl Section {
                 self.lanes.iter().find(|t| t.tram() && (t.x-l.x).abs()<0.001)
             } else if l.tram() { Some(l) } else { None };
             let outer_walk = l.walk() && (i < first_road || i > last_road);
-            // Outer None strips on a tram portal are paved shoulders.
-            let shoulder = self.structure == "portal" && self.has_tram() && (i == first_road || i == last_road);
-            let raised = l.walk() || (l.divider() && !shoulder);
             let (lo,hi) = (l.x-l.width/2.0,l.x+l.width/2.0);
+            // Prop anchors can span a lane even when their centre lies outside it.
+            let outer_none = l.divider() && (i < first_drive || i > last_drive);
+            if l.divider() {
+                if let Some(d) = self.lanes.iter().find(|d| driving(d) &&
+                    hi.min(d.x+d.width/2.0) - lo.max(d.x-d.width/2.0) > 0.01) {
+                    log::info!("CS1 {}: skipped None prop x={} width={} overlapping {}/{} x={} width={}",
+                        self.kind, l.x, l.width, d.kind, d.vehicles.join(", "), d.x, d.width);
+                    continue;
+                }
+            }
+            let shoulder = outer_none.then_some(if i < first_drive { Shoulder::Left } else { Shoulder::Right });
+            let raised = l.walk() || (l.divider() && shoulder.is_none());
             // Interior walkways and divider overlap in CS1; union, never sum their widths.
             if !outer_walk && raised {
                 if let Some(prev) = bands.last_mut().filter(|b| b.raised && !b.outer_walk && b.track_dir.is_none()) {
@@ -199,13 +222,40 @@ impl Section {
                     continue;
                 }
             }
-            bands.push(Band { lane:l.clone(),lo,hi,track_dir:track.map(|t|t.dir),tram_only:l.tram()&&!l.car(),raised,outer_walk });
+            bands.push(Band { lane:l.clone(),lo,hi,track_dir:track.map(|t|t.dir),tram_only:l.tram()&&!l.car(),raised,outer_walk,shoulder });
         }
+        // Wide gaps between driving entries become flat filler strips so both entries
+        // keep their nominal width and path x. Narrow gaps still meet halfway below.
+        let mut with_fillers: Vec<Band> = Vec::with_capacity(bands.len());
+        for band in bands {
+            if let Some(prev) = with_fillers.last() {
+                let prev_hi = prev.hi;
+                let gap = band.lo - prev_hi;
+                if driving(&prev.lane) && driving(&band.lane) && gap >= 1.0 {
+                    let mid = (prev_hi + band.lo) / 2.0;
+                    log::info!("CS1 {}: flat filler gap {:.3}m at x={}..{} (centre {})", self.kind, gap, prev_hi, band.lo, mid);
+                    with_fillers.push(Band {
+                        lane: Lane { kind: "None".into(), vehicles: vec!["None".into()], dir: '0', x: mid, width: gap },
+                        lo: prev_hi, hi: band.lo, track_dir: None, tram_only: false, raised: false, outer_walk: false, shoulder: None,
+                    });
+                }
+            }
+            with_fillers.push(band);
+        }
+        let mut bands = with_fillers;
         // Resolve adjacent gaps/overlap halfway between their nominal edges, constrained
         // between source centres. Path offsets below retain exact x even when width changes.
         for i in 1..bands.len() {
             let a=bands[i-1].hi; let b=bands[i].lo;
             if (a-b).abs()>0.0001 {
+                let left_shoulder = bands[i-1].shoulder == Some(Shoulder::Left);
+                let right_shoulder = bands[i].shoulder == Some(Shoulder::Right);
+                if left_shoulder || right_shoulder {
+                    let mid = if left_shoulder { b } else { a };
+                    log::info!("CS1 {} shoulder boundary {}: gap/overlap {:.3}m ({} to {}) -> {} (lane nominal edge kept)", self.kind, i, b-a, a, b, mid);
+                    if left_shoulder { bands[i-1].hi = mid; } else { bands[i].lo = mid; }
+                    continue;
+                }
                 let left=(bands[i-1].lo+a)/2.0;
                 let right=(b+bands[i].hi)/2.0;
                 // Keep the bicycle surface's nominal CS1 width. Prefer its boundary
@@ -223,7 +273,7 @@ impl Section {
             }
         }
         let mut spec=RoadSpec {
-            name:self.name(bicycles),advanced:true,left_hand:Some(left_hand),
+            name:self.name(bicycles, markings),advanced:true,left_hand:Some(left_hand),
             roadway_tex:asphalt.to_path_buf(),footway_tex:paving.to_path_buf(),median_tex:paving.to_path_buf(),
             wire_tex: if self.has_tram() {textures.wire.clone()} else {PathBuf::new()},
             wire_pickup_tex: if self.has_tram() {textures.pickup.clone()} else {PathBuf::new()},
@@ -274,6 +324,23 @@ impl Section {
         // The maker centres its layout on the through roadway, CS1 on the way axis.
         // Align the left boundary (all remaining boundaries are cumulative).
         if let (Some(b),Some((lo,_)))=(bands.first(),spec.strip_positions().get(usize::from(spec.deck.is_some()))) {spec.x_offset=b.lo-*lo;}
+        if markings == Cs1Markings::Standard {
+            spec.marked = true;
+            spec.markings = spec.standard_markings();
+            // The first two markings are the outer edges. Only move them for
+            // actual shoulders, not parking, cycle strips or interior medians.
+            let traffic = |b: &Band| driving(&b.lane);
+            if let Some(i) = bands.iter().position(traffic) {
+                if i > 0 && bands[i-1].lane.divider() && !bands[i-1].raised {
+                    spec.markings[0].x = bands[i].lo - spec.x_offset;
+                }
+            }
+            if let Some(i) = bands.iter().rposition(traffic) {
+                if bands.get(i+1).is_some_and(|b| b.lane.divider() && !b.raised) {
+                    spec.markings[1].x = bands[i].hi - spec.x_offset;
+                }
+            }
+        }
         spec
     }
 }
@@ -289,6 +356,67 @@ pub(crate) mod tests {
     const BUS: &str="Pedestrian/None/2/-14/4;Parking/Car/F/-10/2;TransportVehicle/Car/F/-7.5/3;Vehicle/Car/F/-4.5/3;Vehicle/Car/F/-1.5/3;Vehicle/Car/B/1.5/3;Vehicle/Car/B/4.5/3;TransportVehicle/Car/B/7.5/3;Parking/Car/B/10/2;Pedestrian/None/2/14/4";
     fn section(kind:&str, raw:&str)->Section {Section {structure:String::new(),kind:kind.into(),lanes:parse(raw).unwrap(),inputs:vec![]}}
     fn spec(s:&Section)->RoadSpec {s.road_spec(Path::new("asphalt.bmp"),Path::new("paving.bmp"),&TrackTextures::default(),true)}
+    const TWO_LANE: &str = "None/None/0/-7.3/2;Vehicle/Car/F/-2.3/3.85;Vehicle/Car/F/2.3/3.85;None/None/0/7.3/2";
+    const TWO_LANE_TWOWAY: &str = "None/None/0/-7.3/2;Vehicle/Car/B/-2.3/3.85;Vehicle/Car/F/2.3/3.85;None/None/0/7.3/2";
+    const HIGHWAY: &str = "None/None/0/-10/2;Vehicle/Car/F/-4/4;Vehicle/Car/F/0/4;None/None/0/0/22;Vehicle/Car/F/4/4;None/None/0/10/2";
+    const HWY_MEDIAN: &str = "None/None/0/-9.3/2;Vehicle/Car/B/-4/4;Vehicle/Car/F/4/4;None/None/0/9.3/2";
+
+    fn with_mode(raw: &str, mode: Cs1Markings) -> RoadSpec {
+        section("Test", raw).road_spec_with_bicycles(Path::new("asphalt.bmp"), Path::new("paving.bmp"),
+            &TrackTextures::default(), true, false, mode)
+    }
+
+    #[test]
+    fn cs1_standard_is_the_default_and_modes_never_reuse_files() {
+        let standard = spec(&section("Test", BUS));
+        assert!(standard.marked);
+        assert_eq!(standard.markings, standard.standard_markings());
+        let none = with_mode(BUS, Cs1Markings::None);
+        assert!(!none.marked && none.markings.is_empty());
+        let vanilla = with_mode(BUS, Cs1Markings::Cs1Vanilla);
+        assert_ne!(standard.name, none.name);
+        assert_ne!(standard.name, vanilla.name);
+        assert_ne!(none.name, vanilla.name);
+    }
+
+    #[test]
+    fn cs1_highways_keep_flat_shoulders_and_original_paths() {
+        use crate::road_maker::{MarkStyle, WHITE, YELLOW};
+        for (raw, expected) in [(TWO_LANE, &[-2.3, 2.3][..]), (TWO_LANE_TWOWAY, &[-2.3, 2.3]),
+                                (HIGHWAY, &[-4., 0., 4.]), (HWY_MEDIAN, &[-4., 4.])] {
+            let s = spec(&section("Highway", raw));
+            assert_eq!(s.strips.len(), expected.len() + 2 + usize::from(raw == HWY_MEDIAN));
+            let mut paths = vec![];
+            for (i, (strip, (lo, hi))) in s.strips.iter().zip(s.strip_positions()).enumerate() {
+                match strip {
+                    Strip::Median { raised: false, tex, width, .. } if tex.as_os_str().is_empty() => {
+                        if i != 0 && i + 1 != s.strips.len() {
+                            assert_eq!(raw, HWY_MEDIAN);
+                            assert!((*width - 4.).abs() < 0.001);
+                        }
+                    }
+                    Strip::Lane { path_offset, width, .. } => {
+                        paths.push(s.output_x((lo + hi) / 2. + path_offset));
+                        if raw == HWY_MEDIAN {
+                            assert!((*width - 4.).abs() < 0.001 && path_offset.abs() < 0.001);
+                        }
+                    }
+                    _ => panic!("unexpected highway strip {strip:?}"),
+                }
+            }
+            assert_eq!(paths.len(), expected.len());
+            assert!(paths.iter().zip(expected).all(|(x, want)| (x - want).abs() < 0.001));
+            let has = |x: f32, style, color| s.markings.iter().any(|m|
+                (m.x - x).abs() < 0.001 && m.style == style && m.color == color);
+            if raw == TWO_LANE {
+                assert!(has(-4.225, MarkStyle::Solid, WHITE) && has(4.225, MarkStyle::Solid, WHITE));
+            } else if raw == TWO_LANE_TWOWAY {
+                assert!(has(0., MarkStyle::Double, YELLOW));
+            } else if raw == HWY_MEDIAN {
+                assert!(has(-2.2, MarkStyle::Solid, WHITE) && has(2.2, MarkStyle::Solid, WHITE));
+            }
+        }
+    }
     fn lanes(s:&RoadSpec)->Vec<(Direction,bool,bool,bool)> {
         s.strips.iter().filter_map(|s|match s {Strip::Lane{dir,bus_only,track,..}=>Some((*dir,*bus_only,track.is_some(),track.as_ref().is_some_and(|t|t.tram_only))),_=>None}).collect()
     }
@@ -399,7 +527,7 @@ mod surface_regressions {
     const BICYCLE: &str = "Pedestrian/None/2/-7/2;Vehicle/Bicycle/F/-4/2;Vehicle/Car/F/-1.5/3;Vehicle/Car/B/1.5/3;Vehicle/Bicycle/B/4/2;Pedestrian/None/2/7/2";
     const MONORAIL: &str = "Pedestrian/None/2/-14/4;Parking/Car/F/-10/2;Vehicle/Car/F/-7.5/3;Vehicle/Car/F/-4.5/3;Vehicle/Monorail/F/-1.5/3;None/None/0/0/4;Vehicle/Monorail/B/1.5/3;Vehicle/Car/B/4.5/3;Vehicle/Car/B/7.5/3;Parking/Car/B/10/2;Pedestrian/None/2/14/4";
     fn spec(kind: &str, raw: &str, bike: bool) -> RoadSpec {
-        Section { structure:String::new(), kind: kind.into(), lanes: parse(raw).unwrap(), inputs: vec![] }.road_spec_with_bicycles(Path::new("road.bmp"), Path::new("paving.bmp"), &TrackTextures::default(), true, bike)
+        Section { structure:String::new(), kind: kind.into(), lanes: parse(raw).unwrap(), inputs: vec![] }.road_spec_with_bicycles(Path::new("road.bmp"), Path::new("paving.bmp"), &TrackTextures::default(), true, bike, Cs1Markings::default())
     }
     fn kinds(s: &RoadSpec) -> Vec<&'static str> {
         s.strips.iter().map(|s| match s {

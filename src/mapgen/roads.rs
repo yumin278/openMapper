@@ -403,7 +403,9 @@ mod tests {
         let spec = s.road_spec(std::path::Path::new("road.bmp"), std::path::Path::new("paving.bmp"), &Default::default(), true);
         use crate::road_maker::{Direction, Strip};
         assert!(matches!(&spec.strips[0], Strip::Lane { dir: Direction::Fwd, track: Some(_), .. }));
-        assert!(matches!(&spec.strips[1], Strip::Lane { dir: Direction::Fwd, track: None, .. }));
+        // The two 3 m lanes at ±2 m leave exactly 1 m for a painted median.
+        assert!(matches!(&spec.strips[1], Strip::Median { raised: false, width, .. } if *width == 1.0));
+        assert!(matches!(&spec.strips[2], Strip::Lane { dir: Direction::Fwd, track: None, .. }));
     }
 
     #[test]

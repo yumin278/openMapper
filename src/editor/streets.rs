@@ -62,6 +62,7 @@ pub enum Cs1Height {
 #[derive(Clone, Debug, Default)]
 pub struct StreetTypes {
     pub cs1_height: Cs1Height,
+    pub cs1_markings: crate::street_model::Cs1Markings,
     /// By class (0 main, 1 street, 2 service): two-way type and one-way type.
     pub road: [(String, String); 3],
     pub path: String,
@@ -523,7 +524,7 @@ impl Editor {
                             log::info!("CS1 street {si}: way={} reversed={} cs1:lanes={}", input.way, input.reversed, input.raw);
                         }
                         if bicycle_group.is_none() { rep.bicycle_lanes_without_paths += section.bicycle_count(); }
-                        let spec = section.road_spec_with_bicycles(asph, pave, &track_textures, doc.global.left_hand_traffic, bicycle_group.is_some());
+                        let spec = section.road_spec_with_bicycles(asph, pave, &track_textures, doc.global.left_hand_traffic, bicycle_group.is_some(), types.cs1_markings);
                         log::info!("CS1 street {si}: name={} strips={:#?}", spec.name, spec.strips);
                         spec
                     } else {
