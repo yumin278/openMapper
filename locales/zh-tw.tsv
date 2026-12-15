@@ -5795,3 +5795,5 @@ Junctions skipped due to conflicts:	因衝突跳過的路口：
 Junctions with fewer than two arms:	少於兩臂的路口：
 Connected to a skipped junction:	連接至已跳過的路口：
 Conflicting junction heights	路口高度衝突
+Junctions with changed arms, not rebuilt:	臂被改到、未重建的路口：
+Maximum height change	最大高度變化

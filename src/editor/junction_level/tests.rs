@@ -172,18 +172,121 @@ fn level_junction_arms_all_one_undo() {
 }
 
 #[test]
-fn level_junction_arms_tolerance_and_order() {
-    let (mut ed, mut assets, a, b) = setup("level-arms-tolerance", true, true);
+fn level_junction_arms_strict_equality_and_order() {
+    let (mut ed, mut assets, a, b) = setup("level-arms-strict", true, true);
     let b = b.unwrap();
-    ed.doc.as_mut().unwrap().tiles.get_mut(&K).unwrap().tile.objects.iter_mut().find(|o| o.id == b).unwrap().pos[2] = 10.01;
+    ed.doc.as_mut().unwrap().tiles.get_mut(&K).unwrap().tile.objects.iter_mut().find(|o| o.id == b).unwrap().pos[2] = 10.004;
     let before = snapshot(ed.doc.as_ref().unwrap());
-    let report = ed.level_junction_arms(&mut assets,&[b,a]);
-    assert!(report.conflicts.is_empty(), "{report:?}");
-    assert_eq!(report.processed,vec![a,b]);
+    for ids in [vec![a,b], vec![b,a]] {
+        let report = ed.level_junction_arms(&mut assets,&ids);
+        ed.tick(&mut assets,0.0,false);
+        let after = snapshot(ed.doc.as_ref().unwrap());
+        println!("ids={ids:?} before={before:#?}\nafter={after:#?}\nreport={report:#?}");
+        assert_eq!(before,after);
+        assert!(report.processed.is_empty());
+        assert_eq!(report.skipped,BTreeSet::from([a,b]));
+        assert_eq!(report.conflicts.len(),1);
+        assert_eq!(report.conflicts[0].junctions,[a,b]);
+        assert_eq!(report.conflicts[0].heights,[10.0,10.004]);
+        assert_eq!(report.conflicts[0].splines,vec![3,4]);
+        assert!(report.touched_unrebuilt.is_empty());
+    }
+    ed.doc.as_mut().unwrap().tiles.get_mut(&K).unwrap().tile.objects.iter_mut().find(|o| o.id == b).unwrap().pos[2] = 10.0;
+    let equal = snapshot(ed.doc.as_ref().unwrap());
+    let mut expected = None;
+    for ids in [vec![a,b],vec![b,a]] {
+        let report = ed.level_junction_arms(&mut assets,&ids);
+        assert!(report.conflicts.is_empty(), "{report:?}");
+        assert_eq!(report.processed,vec![a,b]);
+        assert!(report.touched_unrebuilt.is_empty());
+        ed.tick(&mut assets,0.0,false);
+        let doc = ed.doc.as_ref().unwrap();
+        for id in [1,2,3,4,5,6] { check_flat(doc,id,10.0); }
+        let after = snapshot(doc);
+        println!("ids={ids:?} before={equal:#?}\nafter={after:#?}\nreport={report:#?}");
+        assert!(after.1.iter().all(|(id, _, _)| *id != a && *id != b));
+        let geometry = (after.0, after.1.into_iter().map(|(_,pos,file)| (pos,file)).collect::<Vec<_>>());
+        if let Some(old) = &expected { assert_eq!(old,&geometry); } else { expected = Some(geometry); }
+        ed.undo();
+        assert_eq!(equal,snapshot(ed.doc.as_ref().unwrap()));
+    }
+    // Roundoff alone is not a conflict; targets still use their own world Z.
+    assert!(!different(10.0, 10.0 + 0.5e-6));
+    assert!(different(10.0, 10.0 + 2e-6));
+    let plans = BTreeMap::from([
+        (a, Plan { height: 10.0, arms: vec![arm(1,false),arm(3,false)] }),
+        (b, Plan { height: 10.0 + 0.5e-6, arms: vec![arm(4,true),arm(5,false)] }),
+    ]);
+    let edges = BTreeMap::from([((a,b),BTreeSet::from([3,4]))]);
+    let mut report = LevelReport::default();
+    let own = targets(&plans,&BTreeSet::from([a,b]),&edges,&mut report);
+    println!("roundoff plans={plans:?} targets={own:?} report={report:?}");
+    assert_eq!(own,BTreeMap::from([(a,plans[&a].height),(b,plans[&b].height)]));
+}
+
+fn touched_unrebuilt_case(split: bool) {
+    let (mut ed, mut assets, a, b) = setup(if split {"level-arms-touched-direct"} else {"level-arms-touched-shared"}, true, split);
+    let b = b.unwrap();
+    ed.doc.as_mut().unwrap().tiles.get_mut(&K).unwrap().tile.objects.iter_mut().find(|o| o.id == b).unwrap().pos[2] = 10.0;
+    let doc = ed.doc.as_ref().unwrap();
+    let before = snapshot(doc);
+    let road = if split {4} else {3};
+    let old = profile(doc,(K,road)).unwrap();
+    let other_arms = [profile(doc,(K,5)).unwrap(),profile(doc,(K,6)).unwrap()];
+    let obj = doc.object(K,b).unwrap();
+    let sco = omsi_cfg::resolve_path(ed.content_dir.as_ref().unwrap(),&obj.file);
+    let sco_before = std::fs::read(&sco).unwrap();
+    let mut object_before = String::new();
+    crate::doc::save::object(&mut object_before,obj,false);
+    ed.select(Some(Sel::Object(K,a)));
+    let ids = ed.selected_junction_ids();
+    assert_eq!(ids,vec![a]);
+    let report = ed.level_junction_arms(&mut assets,&ids);
+    assert_eq!(report.processed,vec![a],"{report:#?}");
+    assert!(report.conflicts.is_empty() && report.skipped.is_empty());
+    assert_eq!(ed.pending_rebuild,vec![a]);
+    let doc = ed.doc.as_ref().unwrap();
+    let new = profile(doc,(K,road)).unwrap();
+    println!("before={before:#?}\nold={old:#?}\nnew={new:#?}\nreport={report:#?}");
+    assert_eq!(report.touched_unrebuilt.len(),1);
+    let j = &report.touched_unrebuilt[0];
+    assert_eq!(j.id,b);
+    assert_eq!(j.height,10.0);
+    assert_eq!(j.arms.len(),1);
+    let r = &j.arms[0];
+    assert_eq!(r.spline_id,road);
+    assert!(r.at_end);
+    assert_eq!((r.before_height,r.before_grade),(old.z[1],old.grade[1]));
+    assert_eq!((r.after_height,r.after_grade),(new.z[1],new.grade[1]));
+    assert_eq!((r.other_before_height,r.other_before_grade),(old.z[0],old.grade[0]));
+    assert_eq!((r.other_after_height,r.other_after_grade),(new.z[0],new.grade[0]));
+    if split {
+        assert_eq!(new.z,[10.0,old.z[1]]);
+        assert_eq!(new.grade,[0.0,old.grade[1]]);
+    } else {
+        check_flat(doc,road,10.0);
+    }
+    let max = (new.z[0]-old.z[0]).abs().max((new.z[1]-old.z[1]).abs());
+    assert!(max > 0.0);
+    assert_eq!(j.max_height_change(),max);
     ed.tick(&mut assets,0.0,false);
     let doc = ed.doc.as_ref().unwrap();
-    for id in [1,2,3,4,5,6] { check_flat(doc,id,10.0); }
-    println!("before={before:#?}\nafter={:#?}\nreport={report:#?}",snapshot(doc));
+    let mut object_after = String::new();
+    crate::doc::save::object(&mut object_after,doc.object(K,b).unwrap(),false);
+    let sco_after = std::fs::read(&sco).unwrap();
+    println!("after={:#?}\nobject before={object_before}\nobject after={object_after}\nSCO before:\n{}\nSCO after:\n{}",snapshot(doc),String::from_utf8_lossy(&sco_before),String::from_utf8_lossy(&sco_after));
+    assert_eq!(object_before.as_bytes(),object_after.as_bytes());
+    assert_eq!(sco_before,sco_after);
+    assert!(doc.object(K,a).is_none());
+    assert_eq!(ed.all_junction_ids().len(),2);
+    assert_eq!([profile(doc,(K,5)).unwrap(),profile(doc,(K,6)).unwrap()],other_arms);
+    assert_eq!(profile(doc,(K,road)).unwrap(),new);
     ed.undo();
     assert_eq!(before,snapshot(ed.doc.as_ref().unwrap()));
 }
+
+#[test]
+fn level_junction_arms_touched_unrebuilt_shared() { touched_unrebuilt_case(false); }
+
+#[test]
+fn level_junction_arms_touched_unrebuilt_direct() { touched_unrebuilt_case(true); }

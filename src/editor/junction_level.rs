@@ -4,7 +4,8 @@ use super::*;
 use crate::junction::Arm;
 use std::collections::{BTreeMap, BTreeSet};
 
-const HEIGHT_TOLERANCE: f64 = 0.01;
+// Only absorb floating-point roundoff; users must enter the same junction height.
+const HEIGHT_TOLERANCE: f64 = 1e-6;
 type Road = (TileKey, i64);
 
 #[derive(Debug, Clone)]
@@ -23,6 +24,37 @@ pub struct LevelReport {
     pub skipped: BTreeSet<i64>,
     pub too_few: Vec<i64>,
     pub protected: Vec<i64>,
+    pub touched_unrebuilt: Vec<TouchedJunction>,
+}
+
+#[derive(Debug, Clone)]
+pub struct TouchedJunction {
+    pub id: i64,
+    pub height: f64,
+    pub arms: Vec<TouchedArm>,
+}
+
+#[derive(Debug, Clone)]
+pub struct TouchedArm {
+    pub spline_id: i64,
+    pub at_end: bool,
+    // At the junction end, measured from the spline before and after the writes.
+    pub before_height: f64,
+    pub after_height: f64,
+    pub before_grade: f64,
+    pub after_grade: f64,
+    // The opposite end may change even when the junction end stays unchanged.
+    pub other_before_height: f64,
+    pub other_after_height: f64,
+    pub other_before_grade: f64,
+    pub other_after_grade: f64,
+}
+
+impl TouchedJunction {
+    pub fn max_height_change(&self) -> f64 {
+        self.arms.iter().map(|a| (a.after_height - a.before_height).abs()
+            .max((a.other_after_height - a.other_before_height).abs())).fold(0.0, f64::max)
+    }
 }
 
 #[derive(Debug)]
@@ -89,12 +121,11 @@ fn connections(doc: &Document, plans: &BTreeMap<i64, Plan>) -> BTreeMap<(i64, i6
 }
 
 fn different(a: f64, b: f64) -> bool {
-    (a - b).abs() > HEIGHT_TOLERANCE + 1e-9
+    (a - b).abs() > HEIGHT_TOLERANCE
 }
 
-/// A shared arm or joint has one physical height. Within the allowed tolerance use the
-/// lowest of the connected selected heights, deterministically, without averaging.
-/// Never resolve a real conflict this way.
+/// Preflight incompatible heights and protect skipped junctions. Every accepted
+/// junction keeps its own original world Z; there is no common height selection.
 fn targets(
     plans: &BTreeMap<i64, Plan>, requested: &BTreeSet<i64>,
     edges: &BTreeMap<(i64, i64), BTreeSet<i64>>, report: &mut LevelReport,
@@ -122,35 +153,10 @@ fn targets(
         report.skipped.extend(add);
     }
 
-    let mut remaining: BTreeSet<i64> = requested.iter().filter(|&&id| !report.skipped.contains(&id) && plans.get(&id).is_some_and(|p| p.arms.len() >= 2)).copied().collect();
-    let mut result = BTreeMap::new();
-    while let Some(&root) = remaining.iter().next() {
-        let mut group = BTreeSet::from([root]);
-        let mut stack = vec![root];
-        remaining.remove(&root);
-        while let Some(id) = stack.pop() {
-            for &(a, b) in edges.keys() {
-                let other = if a == id { b } else if b == id { a } else { continue };
-                if remaining.remove(&other) {
-                    group.insert(other);
-                    stack.push(other);
-                }
-            }
-        }
-        let low = group.iter().map(|id| plans[id].height).fold(f64::INFINITY, f64::min);
-        let high = group.iter().map(|id| plans[id].height).fold(f64::NEG_INFINITY, f64::max);
-        // Pairwise near-equality is not transitive. Do not silently move a distant member
-        // beyond the allowed tolerance just because the intervening joints are near-equal.
-        if different(low, high) {
-            for &(a, b) in edges.keys().filter(|(a,b)| group.contains(a) && group.contains(b)) {
-                report.conflicts.push(LevelConflict { junctions: [a,b], heights: [plans[&a].height, plans[&b].height], splines: edges[&(a,b)].iter().copied().collect() });
-            }
-            report.skipped.extend(group);
-        } else {
-            result.extend(group.into_iter().map(|id| (id, low)));
-        }
-    }
-    result
+    requested.iter()
+        .filter(|&&id| !report.skipped.contains(&id) && plans.get(&id).is_some_and(|p| p.arms.len() >= 2))
+        .map(|&id| (id, plans[&id].height))
+        .collect()
 }
 
 impl Editor {
@@ -206,6 +212,30 @@ impl Editor {
                 }
             }
         }
+        // Identify the write footprint before any changes, using precisely the arms
+        // the write loop will visit and their reciprocal outside links.
+        let mut footprint = BTreeSet::new();
+        for id in targets.keys() {
+            for &a in &plans[id].arms {
+                footprint.insert((a.key, a.id));
+                if let Some((other, _)) = outside(doc, a) {
+                    footprint.insert(other);
+                }
+            }
+        }
+        let mut touched_before = Vec::new();
+        for (&id, p) in &plans {
+            if targets.contains_key(&id) { continue; }
+            let arms: Vec<_> = p.arms.iter().filter_map(|&a| {
+                let road = (a.key, a.id);
+                if !footprint.contains(&road) { return None; }
+                profile(doc, road).map(|old| (a, old))
+            }).collect();
+            if !arms.is_empty() {
+                touched_before.push((id, p.height, arms));
+            }
+        }
+
         if !targets.is_empty() {
             self.history.begin(tr("Level the junctions' arms", "Выровнять ветви перекрёстков"));
             let doc = self.doc.as_mut().unwrap();
@@ -224,6 +254,28 @@ impl Editor {
         }
         let doc = self.doc.as_ref().unwrap();
         report.changed_splines = before.iter().filter(|(road, old)| **old != profile(doc, **road)).count();
+        for (id, height, candidates) in touched_before {
+            let arms: Vec<_> = candidates.into_iter().filter_map(|(a, old)| {
+                let new = profile(doc, (a.key, a.id))?;
+                // A no-op write does not change the arm. Compare the whole profile,
+                // not only the junction end: propagation can change its other end.
+                if old == new { return None; }
+                let i = if a.at_end { 1 } else { 0 };
+                let j = 1 - i;
+                Some(TouchedArm {
+                    spline_id: a.id, at_end: a.at_end,
+                    before_height: old.z[i], after_height: new.z[i],
+                    before_grade: old.grade[i], after_grade: new.grade[i],
+                    other_before_height: old.z[j], other_after_height: new.z[j],
+                    other_before_grade: old.grade[j], other_after_grade: new.grade[j],
+                })
+            }).collect();
+            if !arms.is_empty() {
+                let touched = TouchedJunction { id, height, arms };
+                log::info!("junction level touched_unrebuilt: id={} H={} arms={:?}", touched.id, touched.height, touched.arms);
+                report.touched_unrebuilt.push(touched);
+            }
+        }
         for id in requested {
             if let Some(p) = plans.get(&id) {
                 let mut details = Vec::new();
@@ -242,8 +294,9 @@ impl Editor {
                 log::info!("junction level: id={id} H=unavailable arms=[] skipped=true");
             }
         }
-        log::info!("junction level summary: processed={} ids={:?} changed_splines={} skipped={} ids={:?} conflicts={:?} protected={:?} fewer_than_two={:?}",
-            report.processed.len(), report.processed, report.changed_splines, report.skipped.len(), report.skipped, report.conflicts, report.protected, report.too_few);
+        log::info!("junction level summary: processed={} ids={:?} changed_splines={} skipped={} ids={:?} conflicts={:?} protected={:?} fewer_than_two={:?} touched_unrebuilt={:?}",
+            report.processed.len(), report.processed, report.changed_splines, report.skipped.len(), report.skipped, report.conflicts, report.protected, report.too_few,
+            report.touched_unrebuilt.iter().map(|j| j.id).collect::<Vec<_>>());
         report
     }
 }

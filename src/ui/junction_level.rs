@@ -25,6 +25,7 @@ pub(super) fn window(ctx: &egui::Context, report: &mut Option<LevelReport>, ed: 
             ui.label(format!("{} {}", tr("Splines changed:", "Сплайнов изменено:"), r.changed_splines));
             ui.label(format!("{} {}", tr("Junctions skipped due to conflicts:", "Перекрёстков пропущено из-за конфликтов:"), r.skipped.len()));
             ui.label(format!("{} {}", tr("Junctions with fewer than two arms:", "Перекрёстков с менее чем двумя ветвями:"), r.too_few.len()));
+            ui.label(format!("{} {}", tr("Junctions with changed arms, not rebuilt:", "Перекрёстков с изменёнными ветвями без перестроения:"), r.touched_unrebuilt.len()));
             egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
                 if !r.conflicts.is_empty() {
                     ui.separator();
@@ -47,6 +48,16 @@ pub(super) fn window(ctx: &egui::Context, report: &mut Option<LevelReport>, ed: 
                             if ui.small_button(format!("ID {id}")).clicked() { go = Some(*id); }
                         }
                     });
+                }
+                if !r.touched_unrebuilt.is_empty() {
+                    ui.separator();
+                    ui.label(tr("Junctions with changed arms, not rebuilt:", "Перекрёстков с изменёнными ветвями без перестроения:"));
+                    for j in &r.touched_unrebuilt {
+                        if ui.small_button(format!("ID {} · {} {:.3} m", j.id,
+                            tr("Maximum height change", "Максимальное изменение высоты"), j.max_height_change())).clicked() {
+                            go = Some(j.id);
+                        }
+                    }
                 }
                 if !r.too_few.is_empty() {
                     ui.label(tr("Junctions with fewer than two arms:", "Перекрёстков с менее чем двумя ветвями:"));
