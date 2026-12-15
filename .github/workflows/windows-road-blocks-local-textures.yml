@@ -1,0 +1,35 @@
+name: Windows x64 Road Blocks local textures
+on:
+  pull_request:
+    branches: [feature/merge-upstream-0.3.8]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-road-blocks-local-textures-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  windows-x64:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/road-blocks-local-textures'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-x64-upstream-0.3.8
+      - name: Road Blocks texture tests with full output
+        run: cargo test --release --locked road_blocks_local_textures -- --nocapture
+      - name: Build release Windows x64
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+      - uses: actions/upload-artifact@v7
+        with:
+          name: openMapper-windows-x64-road-blocks-local-textures
+          path: target/x86_64-pc-windows-msvc/release/openmapper.exe
+          if-no-files-found: error
+          retention-days: 14

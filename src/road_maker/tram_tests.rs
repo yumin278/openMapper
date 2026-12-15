@@ -120,7 +120,7 @@ fn assert_chain(what: &str, expected: &[Pt], actual: &[Pt], all: &str) {
 }
 
 fn lane(dir: Direction, width: f32, track: Option<Track>) -> Strip {
-    Strip::Lane { dir, width, bus_only: false, path_offset: 0.0, track }
+    Strip::Lane { dir, width, bus_only: false, path_offset: 0.0, track, trolley_wire: false }
 }
 
 fn median(width: f32, height: Option<f32>, outer_height: Option<f32>, track: Option<Track>) -> Strip {
@@ -234,7 +234,7 @@ fn foot() -> Strip {
 fn ordered_spec() -> RoadSpec {
     let mut s = spec("order", vec![
         foot(),
-        Strip::Lane { dir: Direction::Back, width: 3.5, bus_only: true, path_offset: 0.0, track: None },
+        Strip::Lane { dir: Direction::Back, width: 3.5, bus_only: true, path_offset: 0.0, track: None, trolley_wire: false },
         median(3.0, None, None, track()),
         lane(Direction::Fwd, 3.5, track()),
         Strip::BusBay { width: 3.0 },
@@ -253,7 +253,7 @@ fn paths_keep_their_order_and_tracks_come_before_the_air_path() {
     assert_eq!(kinds, expected, "{}", describe("actual", &[], &parse_sli(&s.sli(false)).paths));
     let plain = RoadSpec {
         strips: s.strips.iter().cloned().map(|strip| match strip {
-            Strip::Lane { dir, width, bus_only, path_offset, .. } => Strip::Lane { dir, width, bus_only, path_offset, track: None },
+            Strip::Lane { dir, width, bus_only, path_offset, trolley_wire, .. } => Strip::Lane { dir, width, bus_only, path_offset, track: None, trolley_wire },
             Strip::Median { track: _, outer_height, width, raised, tex, height, uv } => Strip::Median { track: None, outer_height, width, raised, tex, height, uv },
             other => other,
         }).collect(),

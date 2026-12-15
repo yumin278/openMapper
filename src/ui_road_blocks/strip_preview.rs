@@ -385,7 +385,7 @@ mod tests {
                     dir: Direction::Back,
                     width: 3.0,
                     bus_only: false,
-                    path_offset: 0.0, track: None,
+                    path_offset: 0.0, track: None, trolley_wire: false,
                 },
                 Strip::Median { outer_height: None, uv: None,
                     width: 2.0,
@@ -397,7 +397,7 @@ mod tests {
                     dir: Direction::Fwd,
                     width: 4.0,
                     bus_only: false,
-                    path_offset: 0.0, track: None,
+                    path_offset: 0.0, track: None, trolley_wire: false,
                 },
                 foot(true),
             ],
@@ -511,7 +511,7 @@ mod tests {
                 dir: Direction::Fwd,
                 width: 3.5,
                 bus_only: false,
-                path_offset: 0.25, track: None,
+                path_offset: 0.25, track: None, trolley_wire: false,
             }],
             ..Default::default()
         };

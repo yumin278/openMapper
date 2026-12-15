@@ -26,6 +26,8 @@ mod structures;
 pub(crate) mod tram;
 #[cfg(test)]
 mod tram_tests;
+#[cfg(test)]
+mod trolley_wire_tests;
 mod naming;
 #[cfg(test)]
 mod naming_tests;

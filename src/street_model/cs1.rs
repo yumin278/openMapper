@@ -317,7 +317,7 @@ impl Section {
             } else if l.car() || b.tram_only || (bicycles && l.bicycle()) {
                 if l.bicycle() { spec.bicycle_strips.push(spec.strips.len()); }
                 let track=b.track_dir.map(|d|Track {rail_tex:textures.rail.clone(),tram_only:b.tram_only,direction:match d {'F'=>Some(Direction::Fwd),'B'=>Some(Direction::Back),_=>None}});
-                Strip::Lane {width,dir:l.direction().unwrap_or(Direction::Fwd),bus_only:l.kind=="TransportVehicle"&&l.car(),path_offset,track}
+                Strip::Lane {width,dir:l.direction().unwrap_or(Direction::Fwd),bus_only:l.kind=="TransportVehicle"&&l.car(),path_offset,track,trolley_wire: false}
             } else {
                 // Parking and unsupported lanes are flat asphalt, not fake through/bus lanes.
                 Strip::Median {width,raised:b.raised,tex:if b.raised {paving.to_path_buf()}else{PathBuf::new()},height:None,uv:None,outer_height:None,track:None}
