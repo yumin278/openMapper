@@ -180,6 +180,8 @@ impl Section {
         let mode: &[u8] = match markings {
             Cs1Markings::None => b"",
             Cs1Markings::Standard => b"markings-standard",
+            Cs1Markings::Cs1Vanilla if self.lanes.iter().any(|l| l.kind == "Parking") =>
+                b"markings-cs1-vanilla-no-parking-lines",
             Cs1Markings::Cs1Vanilla => b"markings-cs1-vanilla",
         };
         for &b in b"surface-v3".iter().chain(mode) {
@@ -408,22 +410,20 @@ pub(crate) mod tests {
         use crate::road_maker::MarkStyle::{Dashed, Double, Solid};
         let s = with_mode(BUS, Cs1Markings::Cs1Vanilla);
         assert!(s.marked);
-        // Left half: parking ends at -10+2/2=-9 (Parking). Bus ends at
+        // Left half: parking ends at -10+2/2=-9 (unpainted). Bus ends at
         // -7.5+3/2=-6 (Bus and Car are disjoint => Normal|Hard), then
         // -4.5+3/2=-3 (Car contains Car => Normal|Soft). At -1.5+3/2=0
         // the directions reverse => Flipped|Hard. Mirror on the right.
         // Both parking/footway boundaries touch virtual curbs: no line.
         let mut lines = s.markings.clone();
         lines.sort_by(|a,b| a.x.total_cmp(&b.x));
-        let expected = [(-9.,Dashed), (-6.,Solid), (-3.,Dashed), (0.,Double),
-                        (3.,Dashed), (6.,Solid), (9.,Dashed)];
+        let expected = [(-6.,Solid), (-3.,Dashed), (0.,Double), (3.,Dashed), (6.,Solid)];
         assert_eq!(lines.len(), expected.len(), "{lines:?}");
         for (m, (x, style)) in lines.iter().zip(expected) {
             assert!((m.x-x).abs() < 0.001, "{m:?}");
             assert_eq!(m.style, style);
             assert_eq!(m.color, [200; 3]);
-            assert_eq!(m.width, if x.abs() == 9. {0.30} else {0.15});
-            if x.abs() == 9. { assert_eq!((m.dash,m.gap), (0.7,1.)); }
+            assert_eq!(m.width, 0.15);
             if x.abs() == 3. { assert_eq!((m.dash,m.gap), (1.5,2.)); }
             if x == 0. { assert_eq!(m.spacing, Some(0.15)); }
         }

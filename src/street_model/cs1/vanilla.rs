@@ -403,7 +403,8 @@ const VANILLA_LINES: &[(u32, LineStyle)] = &[
     (MARK_HARD | MARK_FLIPPED, LineStyle::double(0.15, 0.15)),
     (MARK_SOFT | MARK_NORMAL, LineStyle::dashed(0.15, 1.5, 2.0)),
     (MARK_BIKE | MARK_FLIPPED, LineStyle::dashed(0.15, 0.75, 1.0)),
-    (MARK_PARKING, LineStyle::dashed(0.30, 0.7, 1.0)),
+    // A parking strip is not evidence of paint. Leave MARK_PARKING unstyled
+    // after priority resolution so a competing End cannot replace it either.
 ];
 
 const VANILLA: StyleTable = StyleTable {
