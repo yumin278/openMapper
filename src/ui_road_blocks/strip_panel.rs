@@ -1,7 +1,7 @@
 use super::*;
 use crate::road_maker::{AirPath, BarrierKind, Deck, Track, Direction, Lamp, Strip, StripUv, TunnelMode, TunnelShell};
 
-pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
+pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &TextureChoices<'_>) {
     let kerb = s.kerb;
     ui.horizontal(|ui| {
         ui.label(crate::i18n::tr("Name", "Название"));
@@ -123,7 +123,7 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
                 if let Strip::Lane { track, .. } | Strip::Median { track, .. } = strip {
                     let mut on = track.is_some();
                     if ui.checkbox(&mut on, tr("Tram track", "Путь трамвая")).changed() {
-                        set_track(track, &mut s.wire_tex, &mut s.wire_pickup_tex, on, had_track, textures);
+                        set_track(track, &mut s.wire_tex, &mut s.wire_pickup_tex, on, had_track, textures.defaults());
                     }
                     if let Some(track) = track {
                         texture_picker(ui, tr("Rail texture", "Текстура рельсов"), &mut track.rail_tex, textures,
@@ -179,12 +179,12 @@ pub(super) fn panel(ui: &mut egui::Ui, s: &mut RoadSpec, textures: &[PathBuf]) {
     });
     ui.horizontal_wrapped(|ui| {
         if ui.button(tr("Barrier", "Ограждение")).clicked() {
-            add_edge(s, Strip::Barrier { kind: BarrierKind::A, tex: named_texture(textures, "str_betonplatten.bmp") });
+            add_edge(s, Strip::Barrier { kind: BarrierKind::A, tex: named_texture(textures.defaults(), "str_betonplatten.bmp") });
         }
         if ui.button(tr("Centre barrier", "Центральное ограждение")).clicked() {
             let index = s.strips.iter().position(|strip| matches!(strip, Strip::Lane { dir: Direction::Fwd, .. }))
                 .filter(|&index| index > 0).unwrap_or(s.strips.len() / 2);
-            s.strips.insert(index, Strip::CentreBarrier { tex: named_texture(textures, "str_betonplatten.bmp") });
+            s.strips.insert(index, Strip::CentreBarrier { tex: named_texture(textures.defaults(), "str_betonplatten.bmp") });
         }
     });
 }
@@ -222,7 +222,7 @@ fn named_texture(textures: &[PathBuf], name: &str) -> PathBuf {
     textures.iter().find(|p| file_name(p).eq_ignore_ascii_case(name)).cloned().unwrap_or_default()
 }
 
-pub(super) fn structures_panel(ui: &mut egui::Ui, spec: &mut RoadSpec, textures: &[PathBuf]) {
+pub(super) fn structures_panel(ui: &mut egui::Ui, spec: &mut RoadSpec, textures: &TextureChoices<'_>) {
     toggle(ui, tr("Bridge deck", "Мостовой настил"), &mut spec.deck, Deck::default);
     let fallback = tr("Use roadway texture", "Использовать текстуру дороги");
     if let Some(deck) = &mut spec.deck {
@@ -235,10 +235,10 @@ pub(super) fn structures_panel(ui: &mut egui::Ui, spec: &mut RoadSpec, textures:
             tr("No texture", "Без текстуры"));
     }
     toggle(ui, tr("Tunnel shell", "Оболочка тоннеля"), &mut spec.tunnel, || TunnelShell {
-        foot_tex: named_texture(textures, "beton_tonnel.bmp"),
-        wall_tex: named_texture(textures, "Tonnel_stena.bmp"),
-        ceiling_tex: named_texture(textures, "Tonnel_potolok.bmp"),
-        lamp_tex: named_texture(textures, "Tonnel_svet.bmp"),
+        foot_tex: named_texture(textures.defaults(), "beton_tonnel.bmp"),
+        wall_tex: named_texture(textures.defaults(), "Tonnel_stena.bmp"),
+        ceiling_tex: named_texture(textures.defaults(), "Tonnel_potolok.bmp"),
+        lamp_tex: named_texture(textures.defaults(), "Tonnel_svet.bmp"),
         ..Default::default()
     });
     if let Some(shell) = &mut spec.tunnel {
@@ -327,7 +327,7 @@ fn optional_uv(ui: &mut egui::Ui, label: &str, value: &mut Option<f32>, top: f32
     });
 }
 
-fn texture_picker(ui: &mut egui::Ui, label: &str, tex: &mut PathBuf, textures: &[PathBuf], empty_label: &str) {
+fn texture_picker(ui: &mut egui::Ui, label: &str, tex: &mut PathBuf, textures: &TextureChoices<'_>, empty_label: &str) {
     ui.horizontal(|ui| {
         ui.label(label);
         egui::ComboBox::from_id_salt(label)
@@ -336,7 +336,7 @@ fn texture_picker(ui: &mut egui::Ui, label: &str, tex: &mut PathBuf, textures: &
                 if ui.selectable_label(tex.as_os_str().is_empty(), empty_label).clicked() {
                     tex.clear();
                 }
-                for path in textures {
+                for path in textures.entries().iter() {
                     if ui.selectable_label(tex == path, file_name(path)).clicked() {
                         *tex = path.clone();
                     }
