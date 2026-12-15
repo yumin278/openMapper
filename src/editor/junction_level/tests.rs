@@ -137,7 +137,11 @@ fn conflict_case(split: bool) {
         if split { check_flat(doc,4,10.0); }
         let after = snapshot(doc);
         println!("equal={equal:#?}\nafter={after:#?}\nreport={report:#?}");
-        if let Some(old) = &expected { assert_eq!(old,&after); } else { expected = Some(after); }
+        // Undo deliberately does not recycle allocated object IDCodes. The two orders
+        // must still produce exactly the same spline profiles, plate positions and SCOs.
+        assert!(after.1.iter().all(|(id, _, _)| *id != a && *id != b));
+        let geometry = (after.0, after.1.into_iter().map(|(_, pos, file)| (pos, file)).collect::<Vec<_>>());
+        if let Some(old) = &expected { assert_eq!(old, &geometry); } else { expected = Some(geometry); }
         ed.undo();
         assert_eq!(equal,snapshot(ed.doc.as_ref().unwrap()));
     }
