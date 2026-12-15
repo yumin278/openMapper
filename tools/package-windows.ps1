@@ -18,6 +18,11 @@ if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
 New-Item -ItemType Directory -Force (Join-Path $dir "docs") | Out-Null
 Copy-Item "target\$Target\release\openmapper.exe", README.md $dir
 Copy-Item docs\TUTORIAL.md (Join-Path $dir "docs")
+if ($env:GITHUB_REF_NAME -eq "feature/cs1-markings-v2") {
+    cargo test --release --locked --target $Target cs1_real_maps -- --nocapture
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Copy-Item -Recurse "target\junction-preview\cs1-marking-road-types" (Join-Path $dir "docs")
+}
 if (Test-Path LICENSE) { Copy-Item LICENSE $dir }
 # which of the two downloads a PC needs (the usual "this app can't run on your PC" is the wrong one)
 @"

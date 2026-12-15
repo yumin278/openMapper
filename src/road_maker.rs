@@ -72,6 +72,9 @@ pub struct Marking {
     /// A dashed line's dash and the gap after it (m).
     pub dash: f32,
     pub gap: f32,
+    /// Clear space between two strokes; older roads use 0.10 m.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spacing: Option<f32>,
 }
 
 pub const WHITE: [u8; 3] = [235, 235, 230];
@@ -114,14 +117,25 @@ pub fn default_roadway_texture(textures: &[PathBuf]) -> Option<PathBuf> {
 
 impl Default for Marking {
     fn default() -> Self {
-        Marking { x: 0.0, style: MarkStyle::Solid, color: WHITE, width: 0.12, dash: 3.0, gap: 6.0 }
+        Marking { x: 0.0, style: MarkStyle::Solid, color: WHITE, width: 0.12, dash: 3.0, gap: 6.0, spacing: None }
     }
+}
+
+#[test]
+fn double_marking_spacing_round_trips_and_defaults_for_old_roads() {
+    let mut m: Marking = serde_json::from_str(r#"{"width":0.15}"#).unwrap();
+    m.style = MarkStyle::Double;
+    assert_eq!(m.lines_at(), vec![(-0.125, false), (0.125, false)]);
+    assert!(!serde_json::to_string(&m).unwrap().contains("spacing"));
+    m.spacing = Some(0.15);
+    let saved: Marking = serde_json::from_str(&serde_json::to_string(&m).unwrap()).unwrap();
+    assert_eq!(saved.lines_at(), vec![(-0.15, false), (0.15, false)]);
 }
 
 impl Marking {
     /// The lines it is made of: across position, and whether dashed.
     pub fn lines_at(&self) -> Vec<(f32, bool)> {
-        let off = (0.1 + self.width) / 2.0;
+        let off = (self.spacing.unwrap_or(0.1) + self.width) / 2.0;
         match self.style {
             MarkStyle::Solid => vec![(self.x, false)],
             MarkStyle::Dashed => vec![(self.x, true)],
@@ -671,7 +685,7 @@ impl RoadSpec {
         if self.marked { 1.0 / self.mark_period() } else { 0.1 }
     }
 
-    fn roadway_tex_name(&self) -> String {
+    pub(crate) fn roadway_tex_name(&self) -> String {
         if self.marked {
             format!("{}_lines.bmp", self.file_stem())
         } else {

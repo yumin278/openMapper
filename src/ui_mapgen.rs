@@ -179,6 +179,21 @@ impl MapgenUi {
                         if let Cs1Height::Fixed(z) = &mut o.cs1_height {
                             ui.add(egui::DragValue::new(z).speed(0.01).suffix(" m").max_decimals(3));
                         }
+                        use crate::street_model::Cs1Markings;
+                        let standard = tr("openMapper default markings", "Стандартная разметка openMapper");
+                        let none = tr("No markings", "Без разметки");
+                        let vanilla = tr("CS1 Vanilla-style markings", "Разметка в стиле оригинальной CS1");
+                        let label = match o.cs1_markings {
+                            Cs1Markings::Standard => standard,
+                            Cs1Markings::None => none,
+                            Cs1Markings::Cs1Vanilla => vanilla,
+                        };
+                        ui.label(tr("CS1 road markings", "Разметка дорог CS1"));
+                        egui::ComboBox::from_id_salt("cs1 road markings").selected_text(label).show_ui(ui, |ui| {
+                            ui.selectable_value(&mut o.cs1_markings, Cs1Markings::None, none);
+                            ui.selectable_value(&mut o.cs1_markings, Cs1Markings::Standard, standard);
+                            ui.selectable_value(&mut o.cs1_markings, Cs1Markings::Cs1Vanilla, vanilla);
+                        });
                         let groups = &doc.traffic.veh_groups;
                         let detected = crate::road_rules::bicycle_group(groups, o.bicycle_group.as_deref());
                         let shown = detected.and_then(|i| groups.get(i)).map(|g| g.0.as_str()).unwrap_or(tr("No bicycle group (surface only)", "Нет группы велосипедов (только покрытие)")).to_string();

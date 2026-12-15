@@ -2590,3 +2590,5 @@ mod tests;
 
 #[cfg(test)]
 mod cs1_tests;
+#[cfg(test)]
+mod cs1_real_maps;

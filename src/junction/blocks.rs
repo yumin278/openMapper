@@ -130,7 +130,16 @@ pub(super) fn section_from_blocks(
         .find(|b| matches!(b.0, Strip::Lane { .. }))
         .ok_or("no lane")?;
     let mid = (lane.1 + lane.2) * 0.5;
-    let asphalt = material(&spec.roadway_tex);
+    // Painted CS1 splines reference the lines bitmap, not the asphalt in
+    // road.json. Read UVs from that profile, but cut the junction surface
+    // from the original asphalt copied beside it by the road writer.
+    let painted = spec.marked && spec.name.starts_with("cs1_");
+    let roadway = if painted {
+        PathBuf::from(spec.roadway_tex_name())
+    } else {
+        spec.roadway_tex.clone()
+    };
+    let asphalt = material(&roadway);
     let road_tex = model
         .def
         .profiles
@@ -148,8 +157,15 @@ pub(super) fn section_from_blocks(
                     return None;
                 }
                 let u = a.u as f64 + (b.u - a.u) as f64 * (mid - lo) / (hi - lo);
+                let mut source = texture(&roadway)?;
+                if painted {
+                    source.set_file_name(spec.roadway_tex.file_name()?);
+                    if !source.is_file() {
+                        return None;
+                    }
+                }
                 Some((
-                    texture(&spec.roadway_tex)?,
+                    source,
                     u,
                     (b.u - a.u).abs() as f64,
                     1. / (a.v_scale.abs() as f64).max(0.001),
