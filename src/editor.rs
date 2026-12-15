@@ -858,6 +858,8 @@ pub struct Editor {
     pub junction_search: String,
     /// The kind of bus stop the Game logic tool places.
     pub stop_kind: crate::stops::StopKind,
+    /// Which traffic paths the Logic stop tool aligns to.
+    pub stop_snap_kind: StopSnapKind,
     // tiles
     hover_tile: Option<TileKey>,
     /// The tile clicked last with the Tiles tool (its overlay shown in the panel).
@@ -1089,7 +1091,7 @@ impl Default for Editor {
             align_guide: None,
             stop_hover_lane: None,
             stop_lateral: None,
-            stop_lateral_offset: 3.2,
+            stop_lateral_offset: DEFAULT_STOP_OFFSET,
             shift_held: false,
             plant_brush: false,
             plant_erase: false,
@@ -1115,6 +1117,7 @@ impl Default for Editor {
             stop_twin: None,
             stop_both_sides: true,
             stop_kind: Default::default(),
+            stop_snap_kind: Default::default(),
             junction_piece: None,
             junction_search: String::new(),
             hover_tile: None,
@@ -1842,7 +1845,7 @@ impl Editor {
     pub fn cancel(&mut self) {
         self.stop_lateral = None;
         self.stop_hover_lane = None;
-        self.stop_lateral_offset = 3.2;
+        self.stop_lateral_offset = DEFAULT_STOP_OFFSET;
         // (a grab or a turn taken hold of by R is called off: nothing of it stands)
         if self.grab.take().is_some() || self.rot.take().is_some() {
             if let Some(doc) = &mut self.doc {
@@ -2126,9 +2129,14 @@ mod drawing;
 mod frame;
 mod grab;
 mod junctions;
+mod junction_level;
+pub use junction_level::LevelReport;
 mod lane_links;
 mod road_type_junctions;
 mod objects;
+mod stop_alignment;
+pub use stop_alignment::StopSnapKind;
+use stop_alignment::DEFAULT_STOP_OFFSET;
 mod picking;
 pub mod preset_tool;
 pub mod multi_tool;

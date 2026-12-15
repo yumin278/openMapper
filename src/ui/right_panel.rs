@@ -75,6 +75,12 @@ pub(super) fn properties(ui: &mut egui::Ui, st: &mut UiState, ed: &mut Editor, l
     };
     if ed.selection().len() > 1 {
         crate::ui_edit::group_properties(ui, ed, lib, st.parent_lights.as_ref(), actions);
+        if !ed.selected_junction_ids().is_empty() {
+            section(ui, Icon::Junction, tr("Junction", "Перекрёсток"));
+            Frame::new().inner_margin(Margin::same(8)).show(ui, |ui| {
+                crate::ui::junction_level::button(ui, ed, actions);
+            });
+        }
         let presets = st.rule_presets.clone();
         crate::ui_path_rules::section(ui, ed, lib, &presets, actions);
         let objects = ed.selection().iter().filter(|s| !matches!(s, Sel::Spline(..))).count();

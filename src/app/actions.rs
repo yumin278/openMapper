@@ -1806,6 +1806,12 @@ impl App {
                 self.stream_set = None;
                 self.ed.toast(if on { tr("Only the tiles round the camera are loaded; more load as you go there", "Загружены только тайлы вокруг камеры; остальные подгружаются, когда вы туда доходите") } else { tr("All tiles are loaded", "Загружены все тайлы") }.to_string());
             }
+            Action::LevelJunctionArms(ids) => {
+                if let Some(assets) = self.assets.as_mut() {
+                    let ids = ids.unwrap_or_else(|| self.ed.all_junction_ids());
+                    self.ui.junction_level_report = Some(self.ed.level_junction_arms(assets, &ids));
+                }
+            }
             Action::PersistJunction(k, id) => {
                 if self.collab.is_guest() {
                     self.ed.error(tr("In multiplayer the host saves the map. Leave the session to save this as a copy of your own.", "В совместной правке карту сохраняет хост. Выйдите из сессии, чтобы сохранить копию для себя."));

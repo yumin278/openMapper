@@ -449,21 +449,15 @@ impl Editor {
         }
     }
 
-    /// One of openMapper's junctions made again in place for the roads now ending at its
-    /// helper points: a new plate for a bus bay taper or at least three arms, a joint for
-    /// two ordinary arms, or nothing for fewer. Inside an open history step.
-    pub(super) fn rebuild_junction(&mut self, assets: &mut Assets, id: i64) {
-        let Some(content) = self.content_dir.clone() else { return };
-        let asphalt = self.asphalt.clone();
-        let adapt = self.auto_adapt;
-        let follow = self.follow_ground;
-        let was_selected = self.selection().iter().any(|s| matches!(s, Sel::Object(_, x) if *x == id));
-        let Some(doc) = self.doc.as_mut() else { return };
-        let Some((jk, o)) = doc.tiles.iter().find_map(|(k, t)| t.tile.objects.iter().find(|o| o.id == id && is_own_junction(&o.file)).map(|o| (*k, o.clone()))) else { return };
+    /// The same arm discovery for rebuilding and levelling (including the missing plate fallback).
+    pub(super) fn junction_arm_splines(&self, assets: &mut Assets, id: i64) -> Option<Vec<crate::junction::Arm>> {
+        let content = self.content_dir.as_ref()?;
+        let doc = self.doc.as_ref()?;
+        let (jk, o) = doc.tiles.iter().find_map(|(k, t)| t.tile.objects.iter().find(|o| o.id == id && is_own_junction(&o.file)).map(|o| (*k, o)))?;
         let mut arms: Vec<crate::junction::Arm> = Vec::new();
         // (a plate whose file is gone, a map moved without them: the roads that end facing
         // its middle are its arms; it stood at its own height)
-        let abs = match plate_helpers(&content, assets, &o.file) {
+        match plate_helpers(content, assets, &o.file) {
             Some((abs, helpers)) => {
                 let pts = selection::helper_points(doc, jk, id, abs, &helpers);
                 for a in selection::arms_of(doc, &pts) {
@@ -473,14 +467,28 @@ impl Editor {
                         }
                     }
                 }
-                abs
             }
             None if is_own_junction(&o.file) => {
                 arms = ends_facing(doc, tile_origin(jk) + DVec2::new(o.pos[0], o.pos[1]), 30.0);
-                true
             }
-            None => return,
+            None => return None,
         };
+        Some(arms)
+    }
+
+    /// One of openMapper's junctions made again in place for the roads now ending at its
+    /// helper points: a new plate for a bus bay taper or at least three arms, a joint for
+    /// two ordinary arms, or nothing for fewer. Inside an open history step.
+    pub(super) fn rebuild_junction(&mut self, assets: &mut Assets, id: i64) {
+        let Some(content) = self.content_dir.clone() else { return };
+        let asphalt = self.asphalt.clone();
+        let adapt = self.auto_adapt;
+        let follow = self.follow_ground;
+        let was_selected = self.selection().iter().any(|s| matches!(s, Sel::Object(_, x) if *x == id));
+        let Some(mut arms) = self.junction_arm_splines(assets, id) else { return };
+        let Some(doc) = self.doc.as_mut() else { return };
+        let Some((jk, o)) = doc.tiles.iter().find_map(|(k, t)| t.tile.objects.iter().find(|o| o.id == id && is_own_junction(&o.file)).map(|o| (*k, o.clone()))) else { return };
+        let abs = plate_helpers(&content, assets, &o.file).map(|(abs, _)| abs).unwrap_or(true);
         for a in self.pending_arms.remove(&id).unwrap_or_default() {
             if doc.spline(a.key, a.id).is_some() && !arms.iter().any(|x| x.id == a.id && x.at_end == a.at_end) {
                 arms.push(a);

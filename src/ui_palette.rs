@@ -202,6 +202,7 @@ fn menus() -> Vec<Command> {
             let n = ed.remake_all_junctions();
             ed.toast(format!("{} {n}", tr("Junctions made again:", "Перекрёстков перестроено:")));
         }),
+        cmd!(Icon::Junction, "Level the arms of all junctions", "Выровнять ветви всех перекрёстков", "junction level height grade flatten перекрёсток высота уклон", "", |_, _, a| a.push(Action::LevelJunctionArms(None))),
         cmd!(Icon::Layers, "Objects on the map by folder", "Объекты карты по папкам", "outliner hierarchy list tree folders иерархия список дерево папки", "", |st, ed, _| {
             ed.set_tool(Tool::Select);
             st.outliner.open = true;

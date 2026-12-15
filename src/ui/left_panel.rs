@@ -326,13 +326,21 @@ fn logic_controls(ui: &mut egui::Ui, ed: &mut Editor, lib: &Library, actions: &m
     ui.label(RichText::new(ed.logic.hint()).small().color(pal().text_dim));
     // (stops, start points and car parks go to the kerb or the lane by themselves: switchable)
     if matches!(ed.logic, LogicMode::Stops | LogicMode::Start | LogicMode::Parking) {
-        check(ui, &mut ed.align_to_road, tr("Line up with the nearest road (Shift: put it freely)", "Выравнивать по ближайшей дороге (Shift: ставить свободно)"));
+        let label = if ed.logic == LogicMode::Stops {
+            tr("Line up with the nearest path (Shift: put it freely)", "Выравнивать по ближайшему пути (Shift: ставить свободно)")
+        } else {
+            tr("Line up with the nearest road (Shift: put it freely)", "Выравнивать по ближайшей дороге (Shift: ставить свободно)")
+        };
+        check(ui, &mut ed.align_to_road, label);
     }
     ui.add_space(4.0);
     match ed.logic {
         LogicMode::Stops => {
+            let mut target = ed.stop_snap_kind;
+            ui.add_enabled_ui(ed.align_to_road, |ui| crate::ui_stops::snap_kind_picker(ui, &mut target));
+            ed.set_stop_snap_kind(target);
             crate::ui_stops::kind_picker(ui, &mut ed.stop_kind);
-            check(ui, &mut ed.stop_both_sides, tr("On both sides of the road", "С обеих сторон дороги")).on_hover_text(tr("A stop of the same name also goes at the kerb across the road, facing the other way", "Остановка с тем же названием ставится и у обочины напротив, в другую сторону"));
+            check(ui, &mut ed.stop_both_sides, tr("On both sides of the path", "С обеих сторон пути")).on_hover_text(tr("A stop of the same name also goes beside a nearby path of the selected type, facing the other way", "Остановка с тем же названием ставится у соседнего пути выбранного типа, в другую сторону"));
         }
         LogicMode::Parking => {
             check(ui, &mut ed.parking_row, tr("In a row along a line", "Рядом вдоль линии"));
