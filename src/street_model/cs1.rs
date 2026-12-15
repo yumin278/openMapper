@@ -22,15 +22,20 @@ impl Lane {
     fn walk(&self) -> bool { self.kind == "Pedestrian" }
     fn divider(&self) -> bool { self.kind == "None" && self.vehicles.len() == 1 && self.has("None") }
     fn pole(&self) -> bool { self.kind == "None" && self.vehicles.iter().any(|v| v.contains("Pole")) }
-    fn elevated(&self) -> bool { self.road() && !self.vehicles.is_empty() && self.vehicles.iter().all(|v| matches!(v.as_str(), "Monorail" | "Metro" | "Train" | "CableCar")) }
-    fn skipped_surface(&self) -> bool { self.pole() || self.elevated() }
-    fn driving(&self) -> bool {
-        !self.skipped_surface() && (self.road() || matches!(self.kind.as_str(), "Parking" | "Bicycle"))
+    fn unlabelled_trolleybus_wire(&self, has_trolleybus: bool) -> bool {
+        has_trolleybus && self.divider() && matches!(self.dir, 'F' | 'B') && self.width <= 0.15
     }
-    fn prop_overlap<'a>(&self, lanes: &'a [Lane]) -> Option<&'a Lane> {
+    fn elevated(&self) -> bool { self.road() && !self.vehicles.is_empty() && self.vehicles.iter().all(|v| matches!(v.as_str(), "Monorail" | "Metro" | "Train" | "CableCar")) }
+    fn skipped_surface(&self, has_trolleybus: bool) -> bool {
+        self.pole() || self.elevated() || self.unlabelled_trolleybus_wire(has_trolleybus)
+    }
+    fn driving(&self, has_trolleybus: bool) -> bool {
+        !self.skipped_surface(has_trolleybus) && (self.road() || matches!(self.kind.as_str(), "Parking" | "Bicycle"))
+    }
+    fn prop_overlap<'a>(&self, lanes: &'a [Lane], has_trolleybus: bool) -> Option<&'a Lane> {
         if !self.divider() { return None; }
         let (lo, hi) = (self.x - self.width / 2., self.x + self.width / 2.);
-        lanes.iter().find(|d| d.driving() &&
+        lanes.iter().find(|d| d.driving(has_trolleybus) &&
             hi.min(d.x + d.width / 2.) - lo.max(d.x - d.width / 2.) > 0.01)
     }
     fn bicycle(&self) -> bool { self.road() && self.has("Bicycle") && !self.car() && !self.tram() }
@@ -150,12 +155,14 @@ impl Section {
     }
 
     pub(crate) fn has_tram(&self) -> bool { self.lanes.iter().any(Lane::tram) }
+    fn has_trolleybus(&self) -> bool { self.lanes.iter().any(|l| l.has("Trolleybus")) }
     pub(crate) fn car_counts(&self) -> (u8,u8) {
         (self.lanes.iter().filter(|l| l.car() && l.dir == 'F').count().min(255) as u8,
          self.lanes.iter().filter(|l| l.car() && l.dir == 'B').count().min(255) as u8)
     }
     fn surface(&self, l: &Lane) -> bool {
-        !l.skipped_surface() && l.prop_overlap(&self.lanes).is_none()
+        let has_trolleybus = self.has_trolleybus();
+        !l.skipped_surface(has_trolleybus) && l.prop_overlap(&self.lanes, has_trolleybus).is_none()
     }
     pub(crate) fn half_width(&self) -> f64 {
         self.lanes.iter().filter(|l| self.surface(l)).map(|l| (l.x.abs()+l.width/2.0) as f64).fold(0.0, f64::max)
@@ -173,7 +180,8 @@ impl Section {
         let canonical = self.lanes.iter().map(|l| format!("{}/{}/{}/{:08x}/{:08x};",l.kind,l.vehicles.join(","),l.dir,l.x.to_bits(),l.width.to_bits())).collect::<String>();
         for b in canonical.bytes() { hash = (hash ^ b as u64).wrapping_mul(0x100000001b3); }
         // Corrected resources get new names rather than overwriting already referenced PR #79 assets.
-        if self.lanes.iter().any(Lane::skipped_surface) || self.bicycle_count() > 0 {
+        let has_trolleybus = self.has_trolleybus();
+        if self.lanes.iter().any(|l| l.skipped_surface(has_trolleybus)) || self.bicycle_count() > 0 {
             for b in if bicycles && self.bicycle_count() > 0 { b"surface-v2-bike" } else { b"surface-v2-none" } { hash = (hash ^ *b as u64).wrapping_mul(0x100000001b3); }
         }
         // Never reuse a pre-shoulder / pre-painted-median cross-section.
@@ -201,14 +209,19 @@ impl Section {
         #[derive(Clone)]
         struct Band { lane: Lane, lo: f32, hi: f32, track_dir: Option<char>, tram_only: bool, raised: bool, outer_walk: bool, shoulder: Option<Shoulder> }
         let mut bands: Vec<Band> = Vec::new();
+        let has_trolleybus = self.has_trolleybus();
         let first_road = self.lanes.iter().position(|l| !l.walk() && self.surface(l)).unwrap_or(0);
         let last_road = self.lanes.iter().rposition(|l| !l.walk() && self.surface(l)).unwrap_or(first_road);
-        let driving = Lane::driving;
+        let driving = |l: &Lane| l.driving(has_trolleybus);
         let first_drive = self.lanes.iter().position(driving).unwrap_or(first_road);
         let last_drive = self.lanes.iter().rposition(driving).unwrap_or(last_road);
         for (i,l) in self.lanes.iter().enumerate() {
-            if l.skipped_surface() {
-                log::info!("CS1 {}: omitted non-surface entry {}/{} at x={}", self.kind, l.kind, l.vehicles.join(", "), l.x);
+            if l.skipped_surface(has_trolleybus) {
+                if l.unlabelled_trolleybus_wire(has_trolleybus) {
+                    log::info!("CS1 {}: unlabelled trolleybus wire entry at x={} width={}", self.kind, l.x, l.width);
+                } else {
+                    log::info!("CS1 {}: omitted non-surface entry {}/{} at x={}", self.kind, l.kind, l.vehicles.join(", "), l.x);
+                }
                 continue;
             }
             // Coincident motor and tram entries share one physical strip.
@@ -220,7 +233,7 @@ impl Section {
             let (lo,hi) = (l.x-l.width/2.0,l.x+l.width/2.0);
             // Prop anchors can span a lane even when their centre lies outside it.
             let outer_none = l.divider() && (i < first_drive || i > last_drive);
-            if let Some(d) = l.prop_overlap(&self.lanes) {
+            if let Some(d) = l.prop_overlap(&self.lanes, has_trolleybus) {
                 log::info!("CS1 {}: skipped None prop x={} width={} overlapping {}/{} x={} width={}",
                     self.kind, l.x, l.width, d.kind, d.vehicles.join(", "), d.x, d.width);
                 continue;
@@ -612,10 +625,14 @@ mod surface_regressions {
     use super::*;
     use Direction::{Fwd, Back};
     const TROLLEY: &str = "Pedestrian/None/2/-14/4;None/TrolleybusRightPole/F/-10.1/0.1;Parking/Car/F/-10/2;None/TrolleybusLeftPole/F/-8.9/0.1;Vehicle/Car, Trolleybus/F/-7.5/3;Vehicle/Car/F/-4.5/3;None/None/0/0/6;Vehicle/Car/B/4.5/3;Vehicle/Car, Trolleybus/B/7.5/3;None/TrolleybusLeftPole/B/8.9/0.1;Parking/Car/B/10/2;None/TrolleybusRightPole/B/10.1/0.1;Pedestrian/None/2/14/4";
+    const BRIDGE_TROLLEY: &str = "Pedestrian/None/2/-11/4;None/None/B/-10.1/0.1;None/None/B/-8.9/0.1;Vehicle/Car, Trolleybus/B/-6.5/3;Vehicle/Car/B/-3.5/3;None/None/0/0/3;Vehicle/Car/F/3.5/3;Vehicle/Car, Trolleybus/F/6.5/3;None/None/F/8.9/0.1;None/None/F/10.1/0.1;Pedestrian/None/2/11/4";
     const BICYCLE: &str = "Pedestrian/None/2/-7/2;Vehicle/Bicycle/F/-4/2;Vehicle/Car/F/-1.5/3;Vehicle/Car/B/1.5/3;Vehicle/Bicycle/B/4/2;Pedestrian/None/2/7/2";
     const MONORAIL: &str = "Pedestrian/None/2/-14/4;Parking/Car/F/-10/2;Vehicle/Car/F/-7.5/3;Vehicle/Car/F/-4.5/3;Vehicle/Monorail/F/-1.5/3;None/None/0/0/4;Vehicle/Monorail/B/1.5/3;Vehicle/Car/B/4.5/3;Vehicle/Car/B/7.5/3;Parking/Car/B/10/2;Pedestrian/None/2/14/4";
+    fn spec_in(kind: &str, raw: &str, bike: bool, structure: &str) -> RoadSpec {
+        Section { structure:structure.into(), kind: kind.into(), lanes: parse(raw).unwrap(), inputs: vec![] }.road_spec_with_bicycles(Path::new(TEST_TEXTURE), Path::new("paving.bmp"), &TrackTextures::default(), true, bike, Cs1Markings::default())
+    }
     fn spec(kind: &str, raw: &str, bike: bool) -> RoadSpec {
-        Section { structure:String::new(), kind: kind.into(), lanes: parse(raw).unwrap(), inputs: vec![] }.road_spec_with_bicycles(Path::new(TEST_TEXTURE), Path::new("paving.bmp"), &TrackTextures::default(), true, bike, Cs1Markings::default())
+        spec_in(kind, raw, bike, "")
     }
     fn kinds(s: &RoadSpec) -> Vec<&'static str> {
         s.strips.iter().map(|s| match s {
@@ -640,6 +657,36 @@ mod surface_regressions {
         assert_eq!(kinds(&s), vec!["walk","flat","F","F","raised","B","B","flat","walk"]);
         assert_eq!(car_paths(&s).len(), 4);
         assert!((s.strips[4].width()-6.0).abs()<0.001);
+    }
+    #[test]
+    fn cs1_unlabelled_trolleybus_wires_never_become_surface_strips() {
+        let no_wires = BRIDGE_TROLLEY
+            .split(';')
+            .filter(|e| !matches!(*e, "None/None/B/-10.1/0.1" | "None/None/B/-8.9/0.1" | "None/None/F/8.9/0.1" | "None/None/F/10.1/0.1"))
+            .collect::<Vec<_>>()
+            .join(";");
+        let bridge = spec_in("Medium Road Bridge Trolleybus", BRIDGE_TROLLEY, false, "bridge");
+        let clean = spec_in("Medium Road Bridge Trolleybus", &no_wires, false, "bridge");
+        assert_eq!(bridge.strips, clean.strips);
+        assert!(bridge.strips.iter().all(|s| s.width() > 0.15));
+    }
+    #[test]
+    fn cs1_wide_directional_none_entry_is_still_a_divider() {
+        let raw = TROLLEY.replace("None/None/0/0/6", "None/None/F/0/6");
+        let s = spec("Large Road Trolleybus", &raw, false);
+        assert!(s.strips.iter().any(|s| matches!(s, Strip::Median { raised: true, width, .. } if (*width - 6.0).abs() < 0.001)));
+    }
+    #[test]
+    fn cs1_undirected_thin_none_entry_is_not_a_trolleybus_wire() {
+        let raw = "Vehicle/Car, Trolleybus/F/-1.55/3;None/None/0/0/0.1;Vehicle/Car, Trolleybus/B/1.55/3";
+        let s = spec("Asymmetric Trolleybus", raw, false);
+        assert!(s.strips.iter().any(|s| matches!(s, Strip::Median { raised: true, width, .. } if (*width - 0.1).abs() < 0.001)));
+    }
+    #[test]
+    fn cs1_thin_directional_none_entry_without_trolleybus_is_not_a_wire() {
+        let raw = "Vehicle/Car/F/-1.55/3;None/None/F/0/0.1;Vehicle/Car/B/1.55/3";
+        let s = spec("Asymmetric", raw, false);
+        assert!(s.strips.iter().any(|s| matches!(s, Strip::Median { raised: true, width, .. } if (*width - 0.1).abs() < 0.001)));
     }
     #[test]
     fn cs1_monorail_is_not_a_ground_surface() {
