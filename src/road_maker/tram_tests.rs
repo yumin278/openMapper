@@ -128,7 +128,7 @@ fn median(width: f32, height: Option<f32>, outer_height: Option<f32>, track: Opt
 }
 
 fn track() -> Option<Track> {
-    Some(Track { rail_tex: "rels.bmp".into() })
+    Some(Track { rail_tex: "rels.bmp".into(), ..Default::default() })
 }
 
 fn spec(name: &str, strips: Vec<Strip>) -> RoadSpec {

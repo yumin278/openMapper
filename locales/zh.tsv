@@ -5753,3 +5753,11 @@ The overhead wire's pantograph strip has no texture	架空线的受电弓检测�
 The overhead wire is above the tunnel ceiling: raise it to at least {:.3}	架空线高于隧道顶棚：顶棚至少要 {:.3}
 The tunnel lamp hangs into the overhead wire above a track	隧道灯具悬入轨道上方的架空线
 Pantograph strip texture	受电弓检测带贴图
+Use CS1 elevations	保留 CS1 原始高度
+Follow current terrain	跟随当前地形
+Fixed elevation	指定统一高度
+CS1 surface road elevation	CS1 地面道路高度
+openMapper default markings	openMapper 默认标线
+No markings	不画标线
+CS1 Vanilla-style markings	CS1 原版风格标线
+CS1 road markings	CS1 道路标线

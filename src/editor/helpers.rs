@@ -191,13 +191,14 @@ pub(super) fn fold_into_plate(doc: &mut Document, assets: &mut Assets, content: 
 /// from the one to the other (as a junction of two roads), else a bend of the first's type.
 /// Gives back whether the plate was laid (false: the ends are only joined by a bend).
 pub(super) fn join_two(doc: &mut Document, assets: &mut Assets, adapt: bool, follow: bool, content: &Path, asphalt: Option<&Path>, a: &crate::junction::Arm, b: &crate::junction::Arm) -> bool {
-    if adapt && width_step(doc, assets, a, b).is_some() {
+    let special = crate::junction::has_special_arms(doc, &[*a,*b]);
+    if special || (adapt && width_step(doc, assets, a, b).is_some()) {
         let ends = arm_ends_world(doc, &[*a, *b]);
         if ends.len() == 2 {
             let centre = (ends[0] + ends[1]) * 0.5;
             match crate::junction::make_with(doc, assets, content, asphalt, centre, &[*a, *b], &crate::junction::Options::default()) {
                 Ok(_) => {
-                    if follow {
+                    if follow && can_conform(doc, &ends, [a,b].map(|arm|doc.spline(arm.key,arm.id).map(|s|s.file.as_str()))) {
                         let reach = crate::junction::reach(doc, assets, centre, &[*a, *b]).max(4.0);
                         conform_disc(doc, centre, reach, &ends);
                     }
@@ -207,7 +208,8 @@ pub(super) fn join_two(doc: &mut Document, assets: &mut Assets, adapt: bool, fol
             }
         }
     }
-    join_arms(doc, a, b);
+    // A plain bend of the first road would invent missing bicycle/rail connections.
+    if !special { join_arms(doc, a, b); }
     false
 }
 
@@ -711,6 +713,32 @@ pub(super) fn piece_spline(rel: &str, p: &Seg, profile: &[(f64, f64)], i: usize,
     }
 }
 
+/// Nearest road sample at each affected terrain vertex. Visit only the neighbourhood
+/// of each sample, even when a width group spans the entire map.
+pub(super) fn ground_footprint(curves: &[omsi_geometry::SplineCurve], half: f64)
+    -> std::collections::HashMap<(i64, i64), (f64, DVec3)>
+{
+    let cell = tile_size() / (TERRAIN_SAMPLES - 1) as f64;
+    let reach = (half + 0.5 + 8.0).max(half + cell * std::f64::consts::SQRT_2 + 0.1);
+    let mut nearest = std::collections::HashMap::new();
+    for c in curves {
+        let steps = c.length.ceil().max(2.0) as usize;
+        for i in 0..=steps {
+            let p = c.point_at(c.length * i as f64 / steps as f64);
+            let range = |v: f64| ((v - reach) / cell).ceil() as i64..=((v + reach) / cell).floor() as i64;
+            for gy in range(p.y) {
+                for gx in range(p.x) {
+                    let d = (DVec2::new(gx as f64, gy as f64) * cell - p.truncate()).length();
+                    if d > reach { continue; }
+                    let best = nearest.entry((gx, gy)).or_insert((d, p));
+                    if d < best.0 { *best = (d, p); }
+                }
+            }
+        }
+    }
+    nearest
+}
+
 /// Bring the ground to a road: flat under it, blending back to the old ground beside it.
 /// The whole road at once (each ground point follows the road's nearest point), so the
 /// blend beside one piece never lifts the ground back over the piece next to it.
@@ -724,41 +752,15 @@ pub(super) fn conform_ground(doc: &mut Document, curves: &[omsi_geometry::Spline
     // through the road's edge. Within a cell's diagonal of the edge the ground is only ever
     // taken down to the road)
     let below = half + cell * std::f64::consts::SQRT_2 + 0.1;
-    let reach = (core + blend).max(below);
-    let mut pts: Vec<(DVec2, f64)> = Vec::new();
-    for c in curves {
-        let steps = (c.length / 1.0).ceil().max(2.0) as usize;
-        for i in 0..=steps {
-            let q = c.point_at(c.length * i as f64 / steps as f64);
-            pts.push((q.truncate(), q.z));
-        }
-    }
-    if pts.is_empty() {
-        return;
-    }
-    let (mut lo, mut hi) = (DVec2::splat(f64::MAX), DVec2::splat(f64::MIN));
-    for (q, _) in &pts {
-        lo = lo.min(*q);
-        hi = hi.max(*q);
-    }
-    lo -= DVec2::splat(reach);
-    hi += DVec2::splat(reach);
     let mut dummy = History::default();
-    for gy in (lo.y / cell).floor() as i64..=(hi.y / cell).ceil() as i64 {
-        for gx in (lo.x / cell).floor() as i64..=(hi.x / cell).ceil() as i64 {
-            let q = DVec2::new(gx as f64 * cell, gy as f64 * cell);
-            let (d, z) = pts.iter().map(|(a, z)| ((*a - q).length(), *z)).fold((f64::MAX, 0.0), |b, x| if x.0 < b.0 { x } else { b });
-            if d > reach {
-                continue;
-            }
-            let Some(old) = world_sample(doc, gx, gy, n) else { continue };
-            let target = z - 0.12;
-            let w = if d <= core { 1.0 } else { 1.0 - ((d - core) / blend).clamp(0.0, 1.0) };
-            let w = w * w * (3.0 - 2.0 * w);
-            let h = old as f64 + (target - old as f64) * w;
-            let h = if d <= below { h.min(target) } else { h };
-            set_world_sample(doc, &mut dummy, gx, gy, n, h as f32);
-        }
+    for ((gx, gy), (d, p)) in ground_footprint(curves, half) {
+        let Some(old) = world_sample(doc, gx, gy, n) else { continue };
+        let target = p.z - 0.12;
+        let w = if d <= core { 1.0 } else { 1.0 - ((d - core) / blend).clamp(0.0, 1.0) };
+        let w = w * w * (3.0 - 2.0 * w);
+        let h = old as f64 + (target - old as f64) * w;
+        let h = if d <= below { h.min(target) } else { h };
+        set_world_sample(doc, &mut dummy, gx, gy, n, h as f32);
     }
 }
 
@@ -886,6 +888,21 @@ pub(super) fn arm_ends_world(doc: &Document, arms: &[crate::junction::Arm]) -> V
             Some(if a.at_end { c.end_point() } else { c.point_at(0.0) })
         })
         .collect()
+}
+
+/// Never reshape terrain for an elevated or buried end. An open cut can
+/// meet the terrain at its surface mouth, but not at its buried end.
+pub(crate) fn can_conform<'a>(
+    doc: &Document, ends: &[DVec3], files: impl IntoIterator<Item = Option<&'a str>>,
+) -> bool {
+    let mut files = files.into_iter();
+    !ends.is_empty() && ends.iter().all(|p| {
+        if (p.z - doc.ground(p.truncate())).abs() > 0.05 { return false; }
+        let Some(Some(file)) = files.next() else { return false };
+        crate::road_maker::bus_rules::road_spec_for(doc, file, doc.content_root.as_deref())
+            .is_none_or(|(_, spec)| spec.deck.is_none() && spec.tunnel.is_none_or(|shell|
+                shell.mode == crate::road_maker::TunnelMode::End))
+    }) && files.next().is_none()
 }
 
 /// Bring the ground under a junction to its plate: within `r` of the centre onto the plane

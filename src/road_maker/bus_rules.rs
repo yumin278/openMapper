@@ -12,6 +12,11 @@ pub fn paths_for(doc: &Document, file: &str, content: Option<&std::path::Path>) 
 }
 
 pub fn paths_for_parts(doc: &Document, file: &str, content: Option<&std::path::Path>) -> (Vec<usize>, Vec<usize>) {
+    road_spec_for(doc, file, content).map(|(_, s)| (s.bus_paths, s.bay_paths)).unwrap_or_default()
+}
+
+/// Resolve Road Blocks metadata with the same search order for all path classes.
+pub(crate) fn road_spec_for(doc: &Document, file: &str, content: Option<&std::path::Path>) -> Option<(std::path::PathBuf, RoadSpec)> {
     let mut roots: Vec<std::path::PathBuf> = content
         .or(doc.content_root.as_deref())
         .map(|p| p.to_path_buf())
@@ -34,7 +39,7 @@ pub fn paths_for_parts(doc: &Document, file: &str, content: Option<&std::path::P
             std::env::current_dir().unwrap_or_default().join(&json)
         });
         if json.is_file() {
-            return parts_at(&sli, doc.global.left_hand_traffic);
+            return RoadSpec::of_with_traffic(&sli, doc.global.left_hand_traffic).map(|spec| (sli, spec));
         }
     }
     let normalized = file.replace('\\', "/").to_lowercase();
@@ -48,7 +53,7 @@ pub fn paths_for_parts(doc: &Document, file: &str, content: Option<&std::path::P
             )
         );
     }
-    (Vec::new(), Vec::new())
+    None
 }
 
 pub fn parts_at(sli: &std::path::Path, left_hand: bool) -> (Vec<usize>, Vec<usize>) {

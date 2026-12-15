@@ -338,7 +338,7 @@ impl Editor {
             // (going on from a spline of its own type, the row takes that one's mirror, which
             // already has the row's: turned again it would flip on every other stretch)
             let inherits = first.and_then(|(k, id, _)| self.doc.as_ref()?.spline(k, id)).is_some_and(|s| s.file.eq_ignore_ascii_case(&row.file));
-            let Some(made) = self.lay_road_with(assets, &row.file, &laid, 0.0, 0.0, at(first), Some(at(last)), row.half, Some(profile)) else { continue };
+            let Some(made) = self.lay_road_with(assets, &row.file, &laid, 0.0, 0.0, at(first), Some(at(last)), None, Some(profile)) else { continue };
             let doc = self.doc.as_mut()?;
             let mut curves = Vec::new();
             for (j, &(k, id)) in made.iter().enumerate() {
