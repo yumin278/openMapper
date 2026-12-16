@@ -908,8 +908,8 @@ impl Editor {
         if self.keep_height || !self.auto_terrain {
             even_profile(pieces, z0, z1)
         } else if self.snap_surface {
-            let hide = self.hide[2];
-            road_profile(pieces, z0, z1, &mut |p| cover_z(doc, assets, hide, p), false)
+            let (hide, walls) = (self.hide[2], self.walls_stand);
+            road_profile(pieces, z0, z1, &mut |p| cover_z(doc, assets, hide, walls, p), false)
         } else {
             road_profile(pieces, z0, z1, &mut |p| doc.ground(p), true)
         }

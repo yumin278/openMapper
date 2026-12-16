@@ -190,7 +190,7 @@ pub fn ruler_help() -> &'static str {
 }
 
 /// How many of the status bar's snapping units there are (see `snap_unit`).
-const SNAP_UNITS: usize = 5;
+const SNAP_UNITS: usize = 6;
 
 /// The size of the status bar's switches' text.
 const CHIP_TEXT: f32 = 11.5;
@@ -228,6 +228,7 @@ fn snap_unit_width(ui: &egui::Ui, i: usize) -> f32 {
         1 => GRID_W + gap + chip_width(ui, tr("Grid", "Сетка"), false) + gap,
         2 => GRID_W + gap + radius_label_width(ui) + gap,
         3 => chip_width(ui, tr("Surface", "Поверхность"), false) + gap,
+        4 => chip_width(ui, tr("Walls", "Стены"), false) + gap,
         _ => chip_width(ui, &auto_label(5), true) + gap,
     }
 }
@@ -273,6 +274,14 @@ fn step_combo(ui: &mut egui::Ui, id: &str, value: &mut f64, presets: &[f64], uni
         })
         .response
         .on_hover_text(hover);
+}
+
+/// What the Walls switch does (`wall_pick`).
+fn walls_help() -> &'static str {
+    tr(
+        "On: a spline drawn more than 0.5 m above its line (a wall, a fence, a bridge with a railing) is a wall: a click meets the face standing on its line, and road ends, Surface and ground shaping pass it by. Off: it is a road: one with a [heightprofile] lies at the lowest stretch of it (a bridge's roadway), one without at its top.",
+        "Вкл.: сплайн выше 0,5 м над своей линией (стена, забор, мост с ограждением) — это стена: щелчок попадает в её грань на линии, а концы дорог, Поверхность и формирование рельефа её обходят. Выкл.: это дорога: сплайн с [heightprofile] лежит на его самом низком участке (проезжая часть моста), без него — на своей верхней точке.",
+    )
 }
 
 /// The Automation button's name: how many of its five switches are on.
@@ -337,6 +346,11 @@ fn snap_unit(ui: &mut egui::Ui, ed: &mut Editor, i: usize, in_menu: bool) {
             let tip = tr("A road drawn or a spline's end dragged onto a road lands on its edge (the ground just beside it counts, so an edge is easy to hold) and at the road's own height; over an object it lands on the object's own face (a kerb, a pavement, a bridge's deck, a platform - a ring marks the place).", "Дорога или конец сплайна, наведённые на дорогу, ложатся на её край (земля рядом тоже считается, чтобы за край было легко взяться) и на её высоту; над объектом - на его грань (бордюр, тротуар, настил моста, платформа; место отмечено кольцом).");
             if chip(ui, ed.snap_surface, Icon::Layers, tr("Surface", "Поверхность"), false).on_hover_text(tip).clicked() {
                 ed.snap_surface = !ed.snap_surface;
+            }
+        }
+        4 => {
+            if chip(ui, ed.walls_stand, Icon::Fence, tr("Walls", "Стены"), false).on_hover_text(walls_help()).clicked() {
+                ed.walls_stand = !ed.walls_stand;
             }
         }
         _ if in_menu => auto_switches(ui, ed),

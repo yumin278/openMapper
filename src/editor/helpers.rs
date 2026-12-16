@@ -421,7 +421,7 @@ pub(super) fn even_profile(pieces: &[Seg], z0: f64, z1: f64) -> Vec<(f64, f64)> 
 
 /// The topmost surface under `p`: an object's face, or a road's ribbon (and the reach beside
 /// its edge), else the ground. A wall, a fence and an AI path are not a surface.
-pub(super) fn cover_z(doc: &Document, assets: &mut Assets, hide_roads: bool, p: DVec2) -> f64 {
+pub(super) fn cover_z(doc: &Document, assets: &mut Assets, hide_roads: bool, walls: bool, p: DVec2) -> f64 {
     let ground = doc.ground(p);
     let mut best = ground;
     let origin = DVec3::new(p.x, p.y, ground + 80.0);
@@ -462,7 +462,7 @@ pub(super) fn cover_z(doc: &Document, assets: &mut Assets, hide_roads: bool, p: 
             if model.is_ai_path() {
                 continue;
             }
-            let (sx0, sx1, top, standing) = model.surface_span();
+            let (sx0, sx1, top, standing) = model.pick_span(walls);
             if standing {
                 continue;
             }

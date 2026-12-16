@@ -130,10 +130,12 @@ impl Editor {
             for s in t.tile.splines.iter().filter(|s| !s.deleted && s.length > 0.05) {
                 let Some(m) = assets.spline(&s.file) else { continue };
                 let track = m.is_track();
-                // (a fence or a wall stands up from its line: not a surface, whatever its base strip)
-                if m.is_ai_path() || !track && (!(m.joinable() || !m.def.paths.is_empty()) || m.top() > 0.5) {
+                // (a fence or a wall stands up from its line: not a surface, whatever its base strip;
+                // with the Walls switch off it is a road, its height profile the surface)
+                if m.is_ai_path() || !track && (!(m.joinable() || !m.def.paths.is_empty()) || m.stands(self.walls_stand)) {
                     continue;
                 }
+                let by_height_profile = !track && !self.walls_stand && m.top() > crate::wall_pick::STANDING_TOP && !m.def.height_profiles.is_empty();
                 let c = omsi_geometry::SplineCurve::from_map(s, org);
                 let k = (s.length.ceil() as usize).max(1);
                 // (a structure: a bridge deck, a ramp, stairs, stands on its own: either end more
@@ -164,7 +166,8 @@ impl Editor {
                     for j in 0..=across_n {
                         let x = x0 + (x1 - x0) * j as f64 / across_n as f64;
                         let p = q.truncate() + across * x;
-                        let top = profile_top(&m.def, if s.mirror { -x } else { x });
+                        let x_own = if s.mirror { -x } else { x };
+                        let top = if by_height_profile { crate::wall_pick::height_profile_at(&m.def, x_own) } else { profile_top(&m.def, x_own) };
                         if track {
                             let cap = top.map(|t| q.z + t - 0.01).unwrap_or(f64::MAX).max(q.z + set.bed_top);
                             want.push(Want { p, z: q.z + set.bed_top, cap: cap.min(q.z + set.bed_top + 0.04) });

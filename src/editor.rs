@@ -691,6 +691,9 @@ pub struct Editor {
     /// A spline's end dragged (or a road drawn) onto an object's face takes that face's place
     /// and height: over a bridge's deck, a platform, a ramp or a shed.
     pub snap_surface: bool,
+    /// The status bar's Walls switch (`wall_pick`): a spline drawn more than 0.5 m up from its
+    /// line is a wall (on) or a road met at its height profile (off).
+    pub walls_stand: bool,
     /// Where the cursor meets the surface of an object this frame (the nearest face it draws).
     pub surface: Option<DVec3>,
     /// The open history step is the properties panel's.
@@ -1034,6 +1037,7 @@ impl Default for Editor {
             angle_step: 15.0,
             rot_drag: crate::install::default_rot_drag(),
             snap_surface: false,
+            walls_stand: true,
             surface: None,
             panel_step: false,
             cursor: None,
@@ -2166,3 +2170,5 @@ mod bus_lane_tests;
 mod path_snap_tests;
 #[cfg(test)]
 mod flip_tests;
+#[cfg(test)]
+mod wall_pick_tests;

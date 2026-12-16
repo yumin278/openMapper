@@ -239,6 +239,7 @@ impl Editor {
             angle: self.snap_angle,
             angle_step: self.angle_step,
             rot_drag: self.rot_drag,
+            walls: self.walls_stand,
         }
     }
 
@@ -251,6 +252,7 @@ impl Editor {
         self.auto_switches = s.auto_switch;
         self.auto_terrain = s.auto_terrain;
         self.snap_surface = s.surface;
+        self.walls_stand = s.walls;
         self.cutting = s.knife;
         self.ruler = if s.ruler { Some((None, None)) } else { None };
         self.snap_grid = s.grid;
