@@ -691,7 +691,7 @@ pub struct Editor {
     /// A spline's end dragged (or a road drawn) onto an object's face takes that face's place
     /// and height: over a bridge's deck, a platform, a ramp or a shed.
     pub snap_surface: bool,
-    /// The status bar's Walls switch (`wall_pick`): a spline drawn more than 0.5 m up from its
+    /// The status bar's pick mode switch (wall mode / paving mode) (`wall_pick`): a spline drawn more than 0.5 m up from its
     /// line is a wall (on) or a road met at its height profile (off).
     pub walls_stand: bool,
     /// Where the cursor meets the surface of an object this frame (the nearest face it draws).

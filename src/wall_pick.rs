@@ -1,4 +1,4 @@
-//! The status bar's Walls switch: whether a spline drawn more than half a metre up from its
+//! The status bar's pick mode switch (wall mode / paving mode): whether a spline drawn more than half a metre up from its
 //! line counts as a wall, or as a road one can click on, snap to and shape the ground under.
 //!
 //! On (the default, as openMapper has always done it): such a spline is a wall, a fence or a
@@ -68,13 +68,13 @@ pub fn height_profile_at(def: &Spline, x: f64) -> Option<f64> {
 }
 
 impl SplineModel {
-    /// Whether the spline is met as a wall: drawn higher than `STANDING_TOP`, with the Walls
-    /// switch (`walls`) on.
+    /// Whether the spline is met as a wall: drawn higher than `STANDING_TOP`, in wall mode
+    /// (`walls` on).
     pub fn stands(&self, walls: bool) -> bool {
         walls && self.top() > STANDING_TOP
     }
 
-    /// `surface_span` with the Walls switch: on, the same; off, a spline that would stand is
+    /// `surface_span` with the pick mode switch: on, the same; off, a spline that would stand is
     /// a road at the lowest stretch of its height profile (`deck_span`), or at its drawn top
     /// when it has none. `(x0, x1, height, standing)`, not mirrored.
     pub fn pick_span(&self, walls: bool) -> (f32, f32, f32, bool) {

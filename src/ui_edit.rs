@@ -228,7 +228,8 @@ fn snap_unit_width(ui: &egui::Ui, i: usize) -> f32 {
         1 => GRID_W + gap + chip_width(ui, tr("Grid", "Сетка"), false) + gap,
         2 => GRID_W + gap + radius_label_width(ui) + gap,
         3 => chip_width(ui, tr("Surface", "Поверхность"), false) + gap,
-        4 => chip_width(ui, tr("Walls", "Стены"), false) + gap,
+        // (the wider of its two names, so the bar does not shift when it is switched)
+        4 => chip_width(ui, pick_mode_label(true), false).max(chip_width(ui, pick_mode_label(false), false)) + gap,
         _ => chip_width(ui, &auto_label(5), true) + gap,
     }
 }
@@ -276,11 +277,20 @@ fn step_combo(ui: &mut egui::Ui, id: &str, value: &mut f64, presets: &[f64], uni
         .on_hover_text(hover);
 }
 
-/// What the Walls switch does (`wall_pick`).
-fn walls_help() -> &'static str {
+/// The name the pick mode switch shows (`wall_pick`): wall mode while on, paving mode while off.
+fn pick_mode_label(walls: bool) -> &'static str {
+    if walls {
+        tr("Pick: wall mode", "Выбор: режим стен")
+    } else {
+        tr("Pick: paving mode", "Выбор: режим покрытия")
+    }
+}
+
+/// What the pick mode switch does (`wall_pick`).
+fn pick_mode_help() -> &'static str {
     tr(
-        "On: a spline drawn more than 0.5 m above its line (a wall, a fence, a bridge with a railing) is a wall: a click meets the face standing on its line, and road ends, Surface and ground shaping pass it by. Off: it is a road: one with a [heightprofile] lies at the lowest stretch of it (a bridge's roadway), one without at its top.",
-        "Вкл.: сплайн выше 0,5 м над своей линией (стена, забор, мост с ограждением) — это стена: щелчок попадает в её грань на линии, а концы дорог, Поверхность и формирование рельефа её обходят. Выкл.: это дорога: сплайн с [heightprofile] лежит на его самом низком участке (проезжая часть моста), без него — на своей верхней точке.",
+        "Wall mode (default): a spline drawn more than 0.5 m above its line (a wall, a fence, a bridge with a railing) is picked only by the face standing on its line, and snapping and ground shaping pass it by. Paving mode: it is picked as a flat road, at the lowest stretch of its [heightprofile] (a bridge's roadway), or at its top when it has none. Click to switch.",
+        "Режим стен (по умолчанию): сплайн выше 0,5 м над своей линией (стена, забор, мост с ограждением) выбирается только по грани, стоящей на линии, а привязка и формирование рельефа его обходят. Режим покрытия: он выбирается как плоская дорога, на самом низком участке своего [heightprofile] (проезжая часть моста), а без него — на своей верхней точке. Щелчок переключает.",
     )
 }
 
@@ -349,7 +359,7 @@ fn snap_unit(ui: &mut egui::Ui, ed: &mut Editor, i: usize, in_menu: bool) {
             }
         }
         4 => {
-            if chip(ui, ed.walls_stand, Icon::Fence, tr("Walls", "Стены"), false).on_hover_text(walls_help()).clicked() {
+            if chip(ui, ed.walls_stand, Icon::Fence, pick_mode_label(ed.walls_stand), false).on_hover_text(pick_mode_help()).clicked() {
                 ed.walls_stand = !ed.walls_stand;
             }
         }

@@ -1,4 +1,4 @@
-//! The Walls switch in the editor: a click, the Surface snap, the heights a road is laid at
+//! The pick mode switch (wall mode / paving mode) in the editor: a click, the Surface snap, the heights a road is laid at
 //! over a surface and ground shaping, on the road maker's bridge with its 1.1 m railing. Each
 //! test prints what it meets with the switch on (before) and off (after).
 

@@ -1,4 +1,4 @@
-//! The Walls switch on the splines themselves: what a spline is met as, with the switch on
+//! The pick mode switch (wall mode / paving mode) on the splines themselves: what a spline is met as, with the switch on
 //! (as before) and off. Each test prints what it compares, before (on) and after (off).
 
 use super::*;
