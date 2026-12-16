@@ -36,6 +36,7 @@ mod ed_lean;
 mod editor;
 mod edge_placement;
 mod end_snap;
+mod wall_pick;
 mod gpu;
 mod heightmap;
 mod lidar;

@@ -5798,3 +5798,6 @@ Connected to a skipped junction:	連接至已跳過的路口：
 Conflicting junction heights	路口高度衝突
 Junctions with changed arms, not rebuilt:	臂被改到、未重建的路口：
 Maximum height change	最大高度變化
+Pick: wall mode	選取：牆面模式
+Pick: paving mode	選取：鋪面模式
+Wall mode (default): a spline drawn more than 0.5 m above its line (a wall, a fence, a bridge with a railing) is picked only by the face standing on its line, and snapping and ground shaping pass it by. Paving mode: it is picked as a flat road, at the lowest stretch of its [heightprofile] (a bridge's roadway), or at its top when it has none. Click to switch.	牆面模式（預設）：比自身線高出 0.5 m 以上的 spline（牆、圍欄、有護欄的橋）只會選取到立在線上的那一面，吸附和地形塑形都會略過它。鋪面模式：當作平的道路來選取，高度用其 [heightprofile] 最低的一段（橋的行車面），沒有的則用最高點。點一下切換。

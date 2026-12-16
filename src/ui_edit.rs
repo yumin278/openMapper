@@ -190,7 +190,7 @@ pub fn ruler_help() -> &'static str {
 }
 
 /// How many of the status bar's snapping units there are (see `snap_unit`).
-const SNAP_UNITS: usize = 5;
+const SNAP_UNITS: usize = 6;
 
 /// The size of the status bar's switches' text.
 const CHIP_TEXT: f32 = 11.5;
@@ -228,6 +228,8 @@ fn snap_unit_width(ui: &egui::Ui, i: usize) -> f32 {
         1 => GRID_W + gap + chip_width(ui, tr("Grid", "Сетка"), false) + gap,
         2 => GRID_W + gap + radius_label_width(ui) + gap,
         3 => chip_width(ui, tr("Surface", "Поверхность"), false) + gap,
+        // (the wider of its two names, so the bar does not shift when it is switched)
+        4 => chip_width(ui, pick_mode_label(true), false).max(chip_width(ui, pick_mode_label(false), false)) + gap,
         _ => chip_width(ui, &auto_label(5), true) + gap,
     }
 }
@@ -273,6 +275,23 @@ fn step_combo(ui: &mut egui::Ui, id: &str, value: &mut f64, presets: &[f64], uni
         })
         .response
         .on_hover_text(hover);
+}
+
+/// The name the pick mode switch shows (`wall_pick`): wall mode while on, paving mode while off.
+fn pick_mode_label(walls: bool) -> &'static str {
+    if walls {
+        tr("Pick: wall mode", "Выбор: режим стен")
+    } else {
+        tr("Pick: paving mode", "Выбор: режим покрытия")
+    }
+}
+
+/// What the pick mode switch does (`wall_pick`).
+fn pick_mode_help() -> &'static str {
+    tr(
+        "Wall mode (default): a spline drawn more than 0.5 m above its line (a wall, a fence, a bridge with a railing) is picked only by the face standing on its line, and snapping and ground shaping pass it by. Paving mode: it is picked as a flat road, at the lowest stretch of its [heightprofile] (a bridge's roadway), or at its top when it has none. Click to switch.",
+        "Режим стен (по умолчанию): сплайн выше 0,5 м над своей линией (стена, забор, мост с ограждением) выбирается только по грани, стоящей на линии, а привязка и формирование рельефа его обходят. Режим покрытия: он выбирается как плоская дорога, на самом низком участке своего [heightprofile] (проезжая часть моста), а без него — на своей верхней точке. Щелчок переключает.",
+    )
 }
 
 /// The Automation button's name: how many of its five switches are on.
@@ -337,6 +356,11 @@ fn snap_unit(ui: &mut egui::Ui, ed: &mut Editor, i: usize, in_menu: bool) {
             let tip = tr("A road drawn or a spline's end dragged onto a road lands on its edge (the ground just beside it counts, so an edge is easy to hold) and at the road's own height; over an object it lands on the object's own face (a kerb, a pavement, a bridge's deck, a platform - a ring marks the place).", "Дорога или конец сплайна, наведённые на дорогу, ложатся на её край (земля рядом тоже считается, чтобы за край было легко взяться) и на её высоту; над объектом - на его грань (бордюр, тротуар, настил моста, платформа; место отмечено кольцом).");
             if chip(ui, ed.snap_surface, Icon::Layers, tr("Surface", "Поверхность"), false).on_hover_text(tip).clicked() {
                 ed.snap_surface = !ed.snap_surface;
+            }
+        }
+        4 => {
+            if chip(ui, ed.walls_stand, Icon::Fence, pick_mode_label(ed.walls_stand), false).on_hover_text(pick_mode_help()).clicked() {
+                ed.walls_stand = !ed.walls_stand;
             }
         }
         _ if in_menu => auto_switches(ui, ed),

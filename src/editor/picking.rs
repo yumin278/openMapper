@@ -129,7 +129,7 @@ impl Editor {
                 if model.is_ai_path() {
                     continue;
                 }
-                let (sx0, sx1, top, standing) = model.surface_span();
+                let (sx0, sx1, top, standing) = model.pick_span(self.walls_stand);
                 if standing {
                     continue;
                 }
@@ -484,7 +484,7 @@ impl Editor {
                 // (the drawn surface, not the centre line: a kerb sits beside its line, a road
                 // fills the metres either side of it. A wall or a fence is the face at that
                 // offset. Mirrored, the profile flips across the line, as the mesh does.)
-                let (sx0, sx1, top, standing) = model.as_ref().map(|m| m.surface_span()).unwrap_or((-3.0, 3.0, 0.0, false));
+                let (sx0, sx1, top, standing) = model.as_ref().map(|m| m.pick_span(self.walls_stand)).unwrap_or((-3.0, 3.0, 0.0, false));
                 let (x0, x1) = if s.mirror { (-sx1 as f64, -sx0 as f64) } else { (sx0 as f64, sx1 as f64) };
                 let hw = x0.abs().max(x1.abs()).max(0.25);
                 let c = omsi_geometry::SplineCurve::from_map(s, org);

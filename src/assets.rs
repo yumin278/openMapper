@@ -161,7 +161,7 @@ impl SplineModel {
         if !any {
             return (-1.5, 1.5, 0.0, false);
         }
-        let standing = top > 0.5;
+        let standing = top > crate::wall_pick::STANDING_TOP;
         let slack = if standing { 0.06 } else { 0.2 };
         if x1 - x0 < slack {
             let mid = (x0 + x1) * 0.5;

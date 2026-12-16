@@ -243,6 +243,9 @@ pub struct SnapBar {
     /// How far (m) from a road Auto-Align pulls an object to it.
     #[serde(default = "default_align_reach")]
     pub align_reach: f64,
+    /// Walls: a spline drawn more than 0.5 m up is a wall (off: a road at its height profile).
+    #[serde(default = "default_on")]
+    pub walls: bool,
 }
 
 fn default_on() -> bool {
@@ -274,7 +277,7 @@ pub fn default_rot_drag() -> f64 {
 
 impl Default for SnapBar {
     fn default() -> Self {
-        Self { auto_align: true, auto_adapt: true, auto_junction: true, min_road_radius: default_min_road_radius(), auto_switch: true, auto_terrain: true, surface: false, knife: false, ruler: false, grid: false, grid_step: 1.0, angle: false, angle_step: 15.0, rot_drag: default_rot_drag(), align_reach: default_align_reach() }
+        Self { auto_align: true, auto_adapt: true, auto_junction: true, min_road_radius: default_min_road_radius(), auto_switch: true, auto_terrain: true, surface: false, knife: false, ruler: false, grid: false, grid_step: 1.0, angle: false, angle_step: 15.0, rot_drag: default_rot_drag(), align_reach: default_align_reach(), walls: true }
     }
 }
 
